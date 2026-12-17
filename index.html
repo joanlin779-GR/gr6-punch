@@ -283,17 +283,21 @@ async function doPunch(kind){
   const g = await gps();
   let extra = {kind};
   if (g.error){
-    const go = confirm(`${g.error}.\n\nTurn on Location for this browser and try again.\n\nPress OK to clock ${kind === 'IN' ? 'in' : 'out'} anyway (it will be marked red and your boss will check CCTV).`);
-    if (!go){ btn.disabled = false; btn.textContent = kind === 'IN' ? 'CLOCK IN' : 'CLOCK OUT'; return; }
-    extra.gpsError = g.error;
-  } else extra.gps = g;
+    // 没有 GPS 不能打卡（老板的决定）：教员工打开定位
+    m.innerHTML = `<b>${esc(g.error)}.</b> You must turn on Location to clock ${kind === 'IN' ? 'in' : 'out'}.<br>`
+      + `<b>iPhone:</b> Settings → Privacy &amp; Security → Location Services → ON → Safari Websites → While Using the App.<br>`
+      + `<b>Android:</b> turn on Location, then allow Location for Chrome.<br>Then press the button again.`;
+    m.className = 'msg err';
+    btn.disabled = false; btn.textContent = kind === 'IN' ? 'CLOCK IN' : 'CLOCK OUT'; return;
+  }
+  extra.gps = g;
   btn.textContent = 'Saving…';
   try {
     const r = await call('punch', extra);
     if (loginAgain(r)) return;
     if (!r.ok) msg(m, r.error);
-    else if (kind === 'IN') msg(m, `Clocked in at ${r.time}.` + (r.late ? ` You are ${r.late} min late.` : '') + (r.gps ? '' : ' (No GPS)'), !r.late);
-    else msg(m, `Clocked out at ${r.time}. Result: ${r.cell}` + (r.gps ? '' : ' (No GPS)'), !r.late && !r.early);
+    else if (kind === 'IN') msg(m, `Clocked in at ${r.time}.` + (r.late ? ` You are ${r.late} min late.` : ''), !r.late);
+    else msg(m, `Clocked out at ${r.time}. Result: ${r.cell}`, !r.late && !r.early);
     const again = await call('me'); if (again.ok) renderMe(again);
   } catch (e){ netError(m)(e); }
   btn.disabled = false; btn.textContent = kind === 'IN' ? 'CLOCK IN' : 'CLOCK OUT';
