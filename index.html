@@ -55,14 +55,27 @@
   .tabs { display:flex; gap:6px; margin-bottom:14px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:5px; }
   .tabs button { flex:1; padding:10px 6px; border:0; background:none; color:var(--mute); border-radius:10px; font-size:15px; font-weight:700; }
   .tabs button.on { background:var(--orange); color:#111; }
-  /* 排班 */
-  .day { padding:12px 0; border-top:1px solid var(--line); }
-  .day:first-of-type { border-top:0; }
-  .day .d { font-weight:800; display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+  /* 分行切换（老板 / 股东） */
+  .branchbar { display:flex; gap:6px; margin:-4px 0 14px; }
+  .branchbar button { flex:1; padding:8px 6px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--mute); font-size:13px; font-weight:800; letter-spacing:.5px; }
+  .branchbar button.on { border-color:var(--orange); color:var(--orange2); background:#FF8A0018; }
+  /* 排班：每天一张卡，按班次分组 */
+  .sched-title { font-size:13px; margin:2px 4px 10px; color:var(--orange2); font-weight:800; text-transform:uppercase; letter-spacing:1.5px; }
+  .day { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin-bottom:10px; }
+  .day.past { opacity:.55; }
+  .day .d { font-weight:800; display:flex; align-items:center; gap:8px; margin-bottom:4px; }
   .day .d .wd { display:inline-block; min-width:42px; text-align:center; font-size:12px; letter-spacing:1px; padding:3px 0; border-radius:6px; background:var(--card2); color:var(--mute); }
-  .day.today { margin:0 -10px; padding:12px 10px; border-radius:14px; background:#FF8A0012; border:1px solid #FF8A0055; }
-  .day.today + .day { border-top:0; }
+  .day.today { background:#1F1710; border-color:#FF8A0077; }
   .day.today .d .wd { background:var(--orange); color:#111; }
+  .grp { margin-top:8px; }
+  .gh { display:flex; align-items:center; gap:8px; font-size:11px; font-weight:800; letter-spacing:1px; color:var(--mute); text-transform:uppercase;
+        padding-bottom:3px; border-bottom:1px dashed var(--line); margin-bottom:2px; }
+  .gh .time { font-size:13px; text-transform:none; letter-spacing:0; }
+  .grp .row { padding:4px 0 4px 2px; }
+  .rest { margin-top:10px; padding-top:8px; border-top:1px solid var(--line); font-size:13px; color:var(--mute); line-height:1.9; }
+  .rest .chip { margin-right:4px; }
+  .rest .nm { color:var(--text); margin-right:10px; }
+  .rest .nm.me { color:var(--orange2); font-weight:800; }
   .tag-today { font-size:11px; font-weight:800; color:var(--orange); letter-spacing:1px; }
   .row { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:15px; padding:5px 0; }
   .row.me { color:var(--orange2); font-weight:800; }
@@ -154,17 +167,18 @@
         <div class="msg" id="punch-msg"></div>
       </div>
     </div>
-    <div id="t-sched" class="hide"><div class="card" id="sched"></div></div>
+    <div id="t-sched" class="hide"><div id="sched"></div></div>
   </section>
 
   <!-- 老板 / 股东 -->
   <section id="v-boss" class="hide">
     <div class="tabs"><button data-tab="today" class="on">Today</button><button data-tab="sched">Schedule</button><button data-tab="staff" id="tab-staff">Staff</button></div>
+    <div class="branchbar hide" id="b-branch"></div>
     <div id="t-today">
       <div class="card"><h2 id="b-title">Today</h2><div id="b-rows"></div><button class="btn light" id="b-refresh">Refresh</button></div>
       <div class="card"><h2>Last 7 days — please check</h2><div id="b-recent"></div></div>
     </div>
-    <div id="t-bsched" class="hide"><div class="card" id="bsched"></div></div>
+    <div id="t-bsched" class="hide"><div id="bsched"></div></div>
     <div id="t-staff" class="hide"><div class="card"><h2>Staff phones</h2><p class="mute">Reset = staff changed phone or forgot PIN. They will set a new PIN on next log in.</p><div id="b-staff"></div></div></div>
   </section>
 
@@ -309,12 +323,51 @@ async function doPunch(kind){
 $('#b-in').onclick = () => doPunch('IN');
 $('#b-out').onclick = () => doPunch('OUT');
 
+// 一天的排班 → 分组：全职按班次（DAY / NIGHT / OT，同一个时间一组）、兼职一组、没上班的（OFF / LEAVE / MC…）放最下面一行
+function dayGroups(items){
+  const work = items.filter(x => splitShift(x.text).works), rest = items.filter(x => !splitShift(x.text).works);
+  const ft = {}, pt = work.filter(x => x.part);
+  work.filter(x => !x.part).forEach(x => (ft[x.text] = ft[x.text] || []).push(x));
+  const groups = Object.keys(ft).sort((a, b) => shiftOrder(a) - shiftOrder(b)).map(text => {
+    const x = splitShift(text), start = shiftOrder(text);
+    const label = x.type === 'OT' ? 'OT' : !x.time ? 'Work' : start < 15 * 60 ? 'Day' : 'Night';
+    return {label, time:x.time, people:ft[text], part:false};
+  });
+  if (pt.length) groups.push({label:'Part-time', time:'', people:pt.sort((a, b) => shiftOrder(a.text) - shiftOrder(b.text)), part:true});
+  const off = {}; rest.forEach(x => { const t = splitShift(x.text).type; (off[t] = off[t] || []).push(x.name); });
+  return {groups, off};
+}
 function renderSchedule(el, r, myName){
-  el.innerHTML = '<h2>Schedule — 2 weeks</h2>' + r.days.map(d => `
-    <div class="day ${d.date === r.today ? 'today' : ''}">
-      <div class="d"><span class="wd">${esc(d.wd || DAY[new Date(d.date + 'T00:00:00').getDay()].slice(0, 3).toUpperCase())}</span>${esc(shortDate(d.date))}${d.date === r.today ? ' <span class="tag-today">TODAY</span>' : ''}</div>
-      ${d.items.length ? [...d.items].sort((a, b) => shiftOrder(a.text) - shiftOrder(b.text)).map(x => `<div class="row ${myName && x.name === myName ? 'me' : ''}"><span class="who">${esc(x.name)}</span><span class="sh">${shiftHTML(x.text)}</span></div>`).join('') : '<div class="mute">No schedule yet</div>'}
-    </div>`).join('');
+  const br = branchNow(r), mine = n => myName && n === myName ? ' me' : '';
+  el.innerHTML = `<div class="sched-title">Schedule — 2 weeks${br && r.branches && r.branches.length > 1 ? ' · ' + esc(titleCase(br)) : ''}</div>` + r.days.map(d => {
+    const items = d.items.filter(x => !br || !x.branch || x.branch === br), g = dayGroups(items);
+    const body = !items.length ? '<div class="mute">No schedule yet</div>' : g.groups.map(gr => `
+      <div class="grp"><div class="gh"><span>${esc(gr.label)}</span>${gr.time ? `<span class="time">${esc(gr.time)}</span>` : ''}</div>
+        ${gr.people.map(x => `<div class="row${mine(x.name)}"><span class="who">${esc(x.name)}</span>${gr.part ? `<span class="sh">${splitShift(x.text).type === 'WORK' && splitShift(x.text).time ? `<span class="time">${esc(splitShift(x.text).time)}</span>` : shiftHTML(x.text)}</span>` : ''}</div>`).join('')}</div>`).join('')
+      + (Object.keys(g.off).length ? `<div class="rest">${Object.keys(g.off).map(t => `<span class="chip c-${['OFF','MC','LEAVE','UNPAID','OTHER'].includes(t) ? t : 'OTHER'}">${esc(t)}</span>${g.off[t].map(n => `<span class="nm${mine(n)}">${esc(n)}</span>`).join('')}`).join('<br>')}</div>` : '');
+    return `<div class="day${d.date === r.today ? ' today' : d.date < r.today ? ' past' : ''}">
+      <div class="d"><span class="wd">${esc(d.wd || DAY[new Date(d.date + 'T00:00:00').getDay()].slice(0, 3).toUpperCase())}</span>${esc(shortDate(d.date))}${d.date === r.today ? ' <span class="tag-today">TODAY</span>' : ''}</div>${body}</div>`;
+  }).join('');
+}
+// 老板 / 股东：现在看哪一个分行（记在手机；第一次 = 自己的分行，ALL = 第一个）
+const titleCase = b => String(b).toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+function branchNow(r){
+  const list = (r && r.branches) || [];
+  if (list.length < 2) return '';
+  const saved = store.get('branch');
+  if (list.includes(saved)) return saved;
+  return list.includes(r.myBranch) ? r.myBranch : list[0];
+}
+function renderBranchBar(r){
+  const bar = $('#b-branch'), list = (r && r.branches) || [], now = branchNow(r);
+  bar.classList.toggle('hide', list.length < 2);
+  bar.innerHTML = list.map(b => `<button data-br="${esc(b)}" class="${b === now ? 'on' : ''}">${esc(titleCase(b))}</button>`).join('');
+  bar.querySelectorAll('button').forEach(x => x.onclick = () => {
+    store.set('branch', x.dataset.br);
+    const d = cache.get('dashboard'), sc = cache.get('schedule');
+    if (d) renderBoss(d);
+    if (sc && !$('#t-bsched').classList.contains('hide')) renderSchedule($('#bsched'), sc);
+  });
 }
 function loadSchedule(el, myName){
   const old = cache.get('schedule');
@@ -332,22 +385,23 @@ document.querySelectorAll('#v-staff .tabs button').forEach(b => b.onclick = () =
 /* ---------- 老板 / 股东 ---------- */
 const ST = {done:'Done', in:'Working', notIn:'Not in', noOut:'No clock-out', notYet:'Not yet'};
 function renderBoss(r){
+  renderBranchBar(r);
+  const br = branchNow(r), inBr = x => !br || !x.branch || x.branch === br;
   $('#b-title').textContent = 'Today — ' + niceDate(r.today);
-  const multi = new Set(r.rows.map(x => x.branch).filter(Boolean)).size > 1;
-  const tag = b => multi && b ? ` <span class="mute">· ${esc(String(b).split(/\s+/).map(w => w[0]).join(''))}</span>` : '';
-  $('#b-rows').innerHTML = r.rows.length ? r.rows.map(x => `
+  const rows = r.rows.filter(inBr), recent = r.recent.filter(inBr), staff = r.staff.filter(inBr);
+  $('#b-rows').innerHTML = rows.length ? rows.map(x => `
     <div class="person">
-      <div class="row"><b>${esc(x.name)}${tag(x.branch)}${x.date !== r.today ? ' <span class="mute">(yesterday)</span>' : ''}</b><span class="st ${x.status}">${ST[x.status] || ''}</span></div>
+      <div class="row"><b>${esc(x.name)}${x.date !== r.today ? ' <span class="mute">(yesterday)</span>' : ''}</b><span class="st ${x.status}">${ST[x.status] || ''}</span></div>
       <div class="mute"><span class="sh" style="display:inline-flex">${shiftHTML(x.plan)}</span>${x.in ? ' · in ' + esc(x.in) : ''}${x.out ? ' · out ' + esc(x.out) : ''}${x.cell ? ' · <b>' + esc(x.cell) + '</b>' : ''}</div>
       ${x.flags.map(f => `<div class="flag">● ${esc(f)}</div>`).join('')}
     </div>`).join('') : '<p class="mute">Nobody works today.</p>';
-  $('#b-recent').innerHTML = r.recent.length ? r.recent.map(x => `
+  $('#b-recent').innerHTML = recent.length ? recent.map(x => `
     <div class="person"><div class="row"><b>${esc(x.name)}</b><span class="mute">${esc(niceDate(x.date))}</span></div>
       <div class="mute">${esc(x.in)} – ${esc(x.out)} · <b>${esc(x.cell)}</b></div>${x.flags.map(f => `<div class="flag">● ${esc(f)}</div>`).join('')}</div>`).join('') : '<p class="mute">Nothing to check.</p>';
   $('#tab-staff').classList.toggle('hide', r.role !== 'boss');
-  $('#b-staff').innerHTML = r.staff.map(x => `
+  $('#b-staff').innerHTML = staff.length ? staff.map(x => `
     <div class="person row"><span>${esc(x.name)}<br><span class="mute">${x.locked ? 'Locked (wrong PIN)' : x.linked ? 'Phone linked' : 'Not set up yet'}</span></span>
-      <button class="btn light" style="width:auto;margin:0;padding:8px 14px" data-reset="${esc(x.name)}">Reset</button></div>`).join('');
+      ${x.canReset === false ? '<span class="mute">View only</span>' : `<button class="btn light" style="width:auto;margin:0;padding:8px 14px" data-reset="${esc(x.name)}">Reset</button>`}</div>`).join('') : '<p class="mute">No staff.</p>';
   document.querySelectorAll('[data-reset]').forEach(b => b.onclick = () => {
     if (!confirm(`Reset ${b.dataset.reset}? They must set a new PIN on their phone.`)) return;
     call('reset', {name: b.dataset.reset}).then(x => { alert(x.ok ? 'Done.' : x.error); loadBoss(); });
