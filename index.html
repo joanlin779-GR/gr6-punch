@@ -172,8 +172,8 @@
 </main>
 
 <script>
-// Apps Script 的网址（…/exec）。放在 GitHub Pages 时用这个连后台；在 Google 上直接打开时用 google.script.run，不用这个。
-const API_URL = 'https://script.google.com/macros/s/AKfycbyzDiQi0LRdyaw2sQcEeIyaxCVx3fH2ZxVmF9TwVl9OQ9WJA22z_xYANBQMrEE1KHQE/exec';
+// 后台：Supabase Edge Function「punch」（2026-12-18 从 Google Apps Script 搬过来，快很多）
+const API_URL = 'https://efocqikyqxrbtocpxyoj.supabase.co/functions/v1/punch';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -189,15 +189,19 @@ function deviceId(){
 }
 function call(action, extra){
   const req = Object.assign({action, phone: store.get('phone'), device: deviceId()}, extra || {});
-  if (window.google && google.script && google.script.run){
-    return new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(e => no(e)).api(req));
-  }
   return fetch(API_URL, {method:'POST', body: JSON.stringify(req)}).then(r => r.json());
 }
+// 上次的资料先显示（打开就看得到），后台回来再更新；换号码 / 登出就清掉
+const cache = {
+  key: k => 'c_' + k + '_' + store.get('phone'),
+  get: k => { try { return JSON.parse(store.get(cache.key(k)) || 'null'); } catch (e){ return null; } },
+  set: (k, v) => { if (v && v.ok) store.set(cache.key(k), JSON.stringify(v)); },
+  clear(){ try { Object.keys(localStorage).filter(k => k.startsWith('gr6punch_c_')).forEach(k => localStorage.removeItem(k)); } catch (e){} }
+};
 function show(id){ document.body.classList.toggle('login', id === 'v-login'); ['v-login', 'v-staff', 'v-boss', 'v-wait'].forEach(v => $('#' + v).classList.toggle('hide', v !== id)); $('#logout').classList.toggle('hide', id === 'v-login' || id === 'v-wait'); }
 function msg(el, text, ok){ el.className = 'msg ' + (text ? (ok ? 'ok' : 'err') : ''); el.textContent = text || ''; }
 function netError(el){ return e => msg(el, 'No connection. Please check your mobile data and try again. (' + (e && e.message || e) + ')'); }
-function loginAgain(r){ if (r && r.error === 'LOGIN_AGAIN'){ store.del('in'); show('v-login'); msg($('#login-msg'), 'Please log in again.'); return true; } return false; }
+function loginAgain(r){ if (r && r.error === 'LOGIN_AGAIN'){ store.del('in'); cache.clear(); show('v-login'); msg($('#login-msg'), 'Please log in again.'); return true; } return false; }
 const DAY = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 // 排班文字（例 "WORK 1:30pm-10:30pm"、"OFF"）→ 颜色标签 + 时间
@@ -252,7 +256,7 @@ $('#b-login').onclick = () => {
     store.set('in', '1'); $('#pin').value = $('#pin2').value = ''; start();
   }).catch(e => { $('#b-login').disabled = false; netError($('#login-msg'))(e); });
 };
-$('#logout').onclick = () => { store.del('in'); $('#pin-box').classList.add('hide'); $('#b-next').classList.remove('hide'); $('#phone').readOnly = false; $('#phone').value = store.get('phone'); show('v-login'); };
+$('#logout').onclick = () => { store.del('in'); cache.clear(); $('#pin-box').classList.add('hide'); $('#b-next').classList.remove('hide'); $('#phone').readOnly = false; $('#phone').value = store.get('phone'); show('v-login'); };
 
 /* ---------- 员工 ---------- */
 let me = null;
@@ -298,7 +302,7 @@ async function doPunch(kind){
     if (!r.ok) msg(m, r.error);
     else if (kind === 'IN') msg(m, `Clocked in at ${r.time}.` + (r.late ? ` You are ${r.late} min late.` : ''), !r.late);
     else msg(m, `Clocked out at ${r.time}. Result: ${r.cell}`, !r.late && !r.early);
-    const again = await call('me'); if (again.ok) renderMe(again);
+    const again = await call('me'); if (again.ok){ cache.set('me', again); renderMe(again); }
   } catch (e){ netError(m)(e); }
   btn.disabled = false; btn.textContent = kind === 'IN' ? 'CLOCK IN' : 'CLOCK OUT';
 }
@@ -313,9 +317,10 @@ function renderSchedule(el, r, myName){
     </div>`).join('');
 }
 function loadSchedule(el, myName){
-  el.innerHTML = '<p class="mute">Loading…</p>';
-  call('schedule').then(r => { if (loginAgain(r)) return; if (!r.ok) el.innerHTML = `<p class="flag">${esc(r.error)}</p>`; else renderSchedule(el, r, myName); })
-    .catch(e => el.innerHTML = '<p class="flag">No connection.</p>');
+  const old = cache.get('schedule');
+  if (old) renderSchedule(el, old, myName); else el.innerHTML = '<p class="mute">Loading…</p>';
+  call('schedule').then(r => { if (loginAgain(r)) return; if (!r.ok) el.innerHTML = `<p class="flag">${esc(r.error)}</p>`; else { cache.set('schedule', r); renderSchedule(el, r, myName); } })
+    .catch(e => { if (!old) el.innerHTML = '<p class="flag">No connection.</p>'; });
 }
 document.querySelectorAll('#v-staff .tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#v-staff .tabs button').forEach(x => x.classList.toggle('on', x === b));
@@ -328,9 +333,11 @@ document.querySelectorAll('#v-staff .tabs button').forEach(b => b.onclick = () =
 const ST = {done:'Done', in:'Working', notIn:'Not in', noOut:'No clock-out', notYet:'Not yet'};
 function renderBoss(r){
   $('#b-title').textContent = 'Today — ' + niceDate(r.today);
+  const multi = new Set(r.rows.map(x => x.branch).filter(Boolean)).size > 1;
+  const tag = b => multi && b ? ` <span class="mute">· ${esc(String(b).split(/\s+/).map(w => w[0]).join(''))}</span>` : '';
   $('#b-rows').innerHTML = r.rows.length ? r.rows.map(x => `
     <div class="person">
-      <div class="row"><b>${esc(x.name)}${x.date !== r.today ? ' <span class="mute">(yesterday)</span>' : ''}</b><span class="st ${x.status}">${ST[x.status] || ''}</span></div>
+      <div class="row"><b>${esc(x.name)}${tag(x.branch)}${x.date !== r.today ? ' <span class="mute">(yesterday)</span>' : ''}</b><span class="st ${x.status}">${ST[x.status] || ''}</span></div>
       <div class="mute"><span class="sh" style="display:inline-flex">${shiftHTML(x.plan)}</span>${x.in ? ' · in ' + esc(x.in) : ''}${x.out ? ' · out ' + esc(x.out) : ''}${x.cell ? ' · <b>' + esc(x.cell) + '</b>' : ''}</div>
       ${x.flags.map(f => `<div class="flag">● ${esc(f)}</div>`).join('')}
     </div>`).join('') : '<p class="mute">Nobody works today.</p>';
@@ -347,8 +354,10 @@ function renderBoss(r){
   });
 }
 function loadBoss(){
-  call('dashboard').then(r => { if (loginAgain(r)) return; if (!r.ok) $('#b-rows').innerHTML = `<p class="flag">${esc(r.error)}</p>`; else renderBoss(r); })
-    .catch(() => $('#b-rows').innerHTML = '<p class="flag">No connection.</p>');
+  const old = cache.get('dashboard');
+  if (old) renderBoss(old);
+  call('dashboard').then(r => { if (loginAgain(r)) return; if (!r.ok) $('#b-rows').innerHTML = `<p class="flag">${esc(r.error)}</p>`; else { cache.set('dashboard', r); renderBoss(r); } })
+    .catch(() => { if (!old) $('#b-rows').innerHTML = '<p class="flag">No connection.</p>'; });
 }
 $('#b-refresh').onclick = loadBoss;
 document.querySelectorAll('#v-boss .tabs button').forEach(b => b.onclick = () => {
@@ -363,13 +372,15 @@ document.querySelectorAll('#v-boss .tabs button').forEach(b => b.onclick = () =>
 $('#logo-big').src = $('.logo-img').src;   // 登入画面的大 logo（跟上方同一张图）
 function start(){
   if (!store.get('in') || !store.get('phone')){ $('#phone').value = store.get('phone'); return show('v-login'); }
-  show('v-wait');
+  // 上次的资料先显示，后台回来再更新
+  const old = cache.get('me'), view = r => { if (r.role === 'staff'){ renderMe(r); show('v-staff'); } else { show('v-boss'); loadBoss(); } };
+  if (old) view(old); else show('v-wait');
   call('me').then(r => {
     if (loginAgain(r)) return;
-    if (!r.ok){ show('v-login'); return msg($('#login-msg'), r.error); }
-    if (r.role === 'staff'){ renderMe(r); show('v-staff'); }
-    else { show('v-boss'); loadBoss(); }
-  }).catch(e => { show('v-login'); netError($('#login-msg'))(e); });
+    if (!r.ok){ cache.clear(); show('v-login'); return msg($('#login-msg'), r.error); }
+    cache.set('me', r);
+    if (!old || old.role !== r.role) view(r); else if (r.role === 'staff') renderMe(r);
+  }).catch(e => { if (!old){ show('v-login'); netError($('#login-msg'))(e); } });
 }
 start();
 </script>
