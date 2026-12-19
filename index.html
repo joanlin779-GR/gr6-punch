@@ -86,6 +86,7 @@
   .rday:first-child { margin-top:0; }
   .person.bad { border-left:3px solid var(--red); padding-left:10px; }
   .res { font-size:13px; color:#6FE0A3; text-align:right; }
+  .res.bad { color:#FF8E86; }
   .pb { font-size:10px; font-weight:800; letter-spacing:1px; color:var(--cyan); border:1px solid #35C4D866; border-radius:6px; padding:1px 5px; margin-left:6px; vertical-align:2px; }
   /* 员工资料表单、设定 */
   .form input[type=text], .form input[type=tel], .form input[type=number], .form select, .shop input, #b-newbr input {
@@ -120,7 +121,10 @@
   .tag-today { font-size:11px; font-weight:800; color:var(--orange); letter-spacing:1px; }
   .row { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:15px; padding:5px 0; }
   .row.me { color:var(--orange2); font-weight:800; }
-  .row .who { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .who { overflow-wrap:anywhere; min-width:0; }
+  .row .sh, .row .time { white-space:nowrap; flex-shrink:0; }
+  #logout, .vo { white-space:nowrap; }
+  @media (max-width:340px){ .brand .sub { display:none; } }
   .sh { display:flex; align-items:center; gap:6px; flex-shrink:0; }
   .time { font-size:14px; font-weight:700; color:var(--text); font-variant-numeric:tabular-nums; }
   .time.none { color:var(--mute); font-weight:400; font-size:12px; }
@@ -475,7 +479,7 @@ function renderBoss(r){
     const head = x.date !== lastDay ? `<div class="rday">${esc(niceDate(x.date))}</div>` : ''; lastDay = x.date;
     const bad = x.flags.length || (x.status && x.status !== 'done');
     const time = x.in || x.out ? `${esc(x.in || '?')} – ${esc(x.out || '?')}` : '';
-    return head + `<div class="person${bad ? ' bad' : ''}"><div class="row"><b>${esc(x.name)}</b>${x.status && x.status !== 'done' ? `<span class="st ${x.status}">${ST[x.status] || ''}</span>` : x.cell ? `<b class="res">${esc(x.cell)}</b>` : ''}</div>
+    return head + `<div class="person${bad ? ' bad' : ''}"><div class="row"><b>${esc(x.name)}</b>${x.status && x.status !== 'done' ? `<span class="st ${x.status}">${ST[x.status] || ''}</span>` : x.cell ? `<b class="res${bad ? ' bad' : ''}">${esc(x.cell)}</b>` : ''}</div>
       <div class="mute">${x.plan ? `Plan ${esc(x.plan)}` : 'Not on schedule'}${time ? ' · ' + time : ''}</div>${x.flags.map(f => `<div class="flag">● ${esc(f)}</div>`).join('')}</div>`;
   }).join('') : '<p class="mute">No records.</p>';
   $('#tab-staff').classList.toggle('hide', r.role !== 'boss');
@@ -525,7 +529,7 @@ function renderStaffList(){
   const left = m.staff.filter(x => !x.active && (x.branch === 'ALL' || inBr(x)));
   const row = x => `<div class="person row"${x.canEdit ? ` data-edit="${x.id}"` : ''}><span>${esc(x.name)}${typ(x) === 'pb' && !hasPB(x.name) ? '<span class="pb">PB</span>' : ''}<br>
     <span class="mute">${x.role !== 'staff' ? esc(ROLE_L[x.role]) + ' · ' + (x.branch === 'ALL' ? 'All branches' : esc(titleCase(x.branch))) + ' · ' : ''}${x.locked ? 'Locked (wrong PIN)' : x.linked ? 'Phone linked' : 'Not set up yet'}${x.syncing ? ' · <span class="sync">saving to Sheet…</span>' : ''}</span></span>
-    ${x.canEdit ? '<button class="btn light mini">Edit</button>' : '<span class="mute">View only</span>'}</div>`;
+    ${x.canEdit ? '<button class="btn light mini">Edit</button>' : '<span class="mute vo">View only</span>'}</div>`;
   el.innerHTML = `<button class="btn" id="b-add" style="margin:0 0 4px">+ Add staff</button>`
     + groups.map(([t, l]) => `<div class="sgrp">${t} · ${l.length}</div>` + l.map(row).join('')).join('')
     + (left.length ? `<details class="left"><summary class="sgrp">Left · ${left.length}</summary>${left.map(row).join('')}</details>` : '');
