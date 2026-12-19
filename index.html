@@ -109,15 +109,22 @@
   .day .d .wd { display:inline-block; min-width:42px; text-align:center; font-size:12px; letter-spacing:1px; padding:3px 0; border-radius:6px; background:var(--card2); color:var(--mute); }
   .day.today { background:#1F1710; border-color:#FF8A0077; }
   .day.today .d .wd { background:var(--orange); color:#111; }
-  .grp { margin-top:8px; }
+  /* 每一组（班次 / 兼职 / OFF / LEAVE / MC）一样的样子：彩色点 + 名称 + 时间 + 人数，下面一人一行 */
+  .grp { margin-top:14px; --k:var(--mute); }
+  .day .d + .grp { margin-top:10px; }
+  .grp.k-day { --k:var(--orange2); } .grp.k-night { --k:#7AA7FF; } .grp.k-ot { --k:#FF8E86; } .grp.k-part { --k:#6FE0A3; }
+  .grp.k-leave { --k:var(--orange2); } .grp.k-mc { --k:#FF8E86; } .grp.k-off, .grp.k-other, .grp.k-unpaid { --k:var(--mute); }
+  .gh .dot { width:8px; height:8px; border-radius:50%; background:var(--k); flex-shrink:0; }
+  .gh .lb { color:var(--k); }
+  .gh .cnt { margin-left:auto; font-size:11px; color:var(--mute); letter-spacing:.5px; }
+  .grp .row { font-size:15px; padding:8px 0 8px 16px; border-top:1px solid #ffffff0c; min-height:22px; }
+  .grp .gh + .row { border-top:0; }
+  .grp .row .time { font-size:14px; font-weight:700; color:var(--text); }
+  .day .sep { height:1px; background:var(--line); margin:16px 0 0; }
   .gh { display:flex; align-items:center; gap:8px; font-size:11px; font-weight:800; letter-spacing:1px; color:var(--mute); text-transform:uppercase;
         padding-bottom:3px; border-bottom:1px dashed var(--line); margin-bottom:2px; }
-  .gh .time { font-size:13px; text-transform:none; letter-spacing:0; }
-  .grp .row { padding:4px 0 4px 2px; }
-  .rest { margin-top:10px; padding-top:8px; border-top:1px solid var(--line); font-size:13px; color:var(--mute); line-height:1.9; }
-  .rest .chip { margin-right:4px; }
-  .rest .nm { color:var(--text); margin-right:10px; }
-  .rest .nm.me { color:var(--orange2); font-weight:800; }
+  .gh .time { font-size:13px; text-transform:none; letter-spacing:0; color:var(--text); }
+
   .tag-today { font-size:11px; font-weight:800; color:var(--orange); letter-spacing:1px; }
   .row { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:15px; padding:5px 0; }
   .row.me { color:var(--orange2); font-weight:800; }
@@ -386,13 +393,20 @@ function dayGroups(items){
   const off = {}; rest.forEach(x => { const t = splitShift(x.text).type; (off[t] = off[t] || []).push(x.name); });
   return {groups, off};
 }
-// 一天的卡：班次分组 + 没上班的放最下面
+// 一天的卡：班次分组 + 没上班的放最下面；每一组样子一样（名字一样大小）
+const OFF_K = {OFF:'off', LEAVE:'leave', MC:'mc', UNPAID:'unpaid'};
+function grpHTML(kind, label, time, rows, extraCls){
+  return `<div class="grp k-${kind}${extraCls || ''}"><div class="gh"><span class="dot"></span><span class="lb">${esc(label)}</span>${time ? `<span class="time">${esc(time)}</span>` : ''}<span class="cnt">${rows.length}</span></div>${rows.join('')}</div>`;
+}
 function dayCardHTML(d, r, items, myName, hasPrev, hasNext){
   const mine = n => myName && n === myName ? ' me' : '', g = dayGroups(items);
-  const body = !items.length ? '<div class="mute">No schedule yet</div>' : g.groups.map(gr => `
-    <div class="grp"><div class="gh"><span>${esc(gr.label)}</span>${gr.time ? `<span class="time">${esc(gr.time)}</span>` : ''}</div>
-      ${gr.people.map(x => `<div class="row${mine(x.name)}"><span class="who">${esc(x.name)}</span>${gr.part ? `<span class="sh">${splitShift(x.text).type === 'WORK' && splitShift(x.text).time ? `<span class="time">${esc(splitShift(x.text).time)}</span>` : shiftHTML(x.text)}</span>` : ''}</div>`).join('')}</div>`).join('')
-    + (Object.keys(g.off).length ? `<div class="rest">${Object.keys(g.off).map(t => `<span class="chip c-${['OFF','MC','LEAVE','UNPAID','OTHER'].includes(t) ? t : 'OTHER'}">${esc(t)}</span>${g.off[t].map(n => `<span class="nm${mine(n)}">${esc(n)}</span>`).join('')}`).join('<br>')}</div>` : '');
+  const row = (n, right) => `<div class="row${mine(n)}"><span class="who">${esc(n)}</span>${right || ''}</div>`;
+  const ptTime = x => { const p = splitShift(x.text); return `<span class="sh">${p.type === 'WORK' && p.time ? `<span class="time">${esc(p.time)}</span>` : shiftHTML(x.text)}</span>`; };
+  const offTypes = Object.keys(g.off);
+  const body = !items.length ? '<div class="mute" style="margin-top:8px">No schedule yet</div>'
+    : g.groups.map(gr => grpHTML(gr.part ? 'part' : gr.label === 'OT' ? 'ot' : gr.label === 'Night' ? 'night' : 'day', gr.label, gr.time,
+        gr.people.map(x => row(x.name, gr.part ? ptTime(x) : '')))).join('')
+      + (offTypes.length ? `<div class="rest">${g.groups.length ? '<div class="sep"></div>' : ''}${offTypes.map(t => grpHTML(OFF_K[t] || 'other', t === 'MC' ? 'MC' : t.charAt(0) + t.slice(1).toLowerCase(), '', g.off[t].map(n => row(n)), ' off')).join('')}</div>` : '');
   return `<div class="day${d.date === r.today ? ' today' : d.date < r.today ? ' past' : ''}">
     <div class="d"><span class="wd">${esc(wdOf(d))}</span>${esc(shortDate(d.date))}${d.date === r.today ? ' <span class="tag-today">TODAY</span>' : ''}
       <span class="nav"><button data-step="-1" aria-label="Previous day"${hasPrev ? '' : ' disabled'}>‹</button><button data-step="1" aria-label="Next day"${hasNext ? '' : ' disabled'}>›</button></span></div>${body}</div>`;
