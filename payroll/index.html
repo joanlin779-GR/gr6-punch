@@ -1,0 +1,3051 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>薪资系统</title>
+<style>
+  :root{
+    --paper:#F2F4F3; --surface:#FFFFFF; --ink:#18202B; --muted:#5F6B78; --faint:#8C96A1; --line:#DCE1E5;
+    --side:#1F2A36; --side-ink:#C9D2DB;
+    --go:#0B7A55; --go-soft:#E2F2EA; --go-ink:#075C40;
+    --amber:#C98A00; --amber-soft:#FFF4D1;
+    --stop:#B4381F; --stop-soft:#FBE9E4;
+    --num:"DIN Alternate","DIN Condensed","Bahnschrift","Roboto Condensed",-apple-system,sans-serif;
+    --r-s:6px; --r-m:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:var(--paper);color:var(--ink);font-size:14px;line-height:1.5}
+  button,input,select{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--go);outline-offset:2px}
+  input.invalid{border-color:var(--stop)!important;background:var(--stop-soft)!important;box-shadow:0 0 0 3px #F6D3CA!important}
+  .num{font-family:var(--num);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+
+  /* ---------- layout ---------- */
+  .app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+  .side{background:var(--side);color:var(--side-ink);padding:22px 14px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh}
+  .brand b{display:block;color:#fff;font-size:15px;line-height:1.3}
+  .brand span{font-size:12px;color:#8FA0B1}
+  .side nav{display:flex;flex-direction:column;gap:2px}
+  .side nav button{background:none;border:0;text-align:left;padding:9px 12px;border-radius:var(--r-s);cursor:pointer;color:var(--side-ink);font-size:14px}
+  .side nav button:hover{background:rgba(255,255,255,.06)}
+  .side nav button[aria-current=page]{background:#fff;color:var(--ink);font-weight:600}
+  .side .foot{margin-top:auto;font-size:12px;color:#8FA0B1;line-height:1.6}
+  .side .foot b{color:#fff;font-weight:500}
+  .side .foot.late b{color:#FFC94D}
+  .side .cloud{margin-top:auto;font-size:12px;line-height:1.5;display:flex;flex-direction:column;gap:4px;color:#8FA0B1}
+  .side .cloud + .foot{margin-top:0}
+  .side .cloud .cs.ok{color:#7FD7AE} .side .cloud .cs.saving{color:#C9D2DB} .side .cloud .cs.fail{color:#FFC94D;font-weight:600}
+  .side .cloud .who{word-break:break-all}
+  .side .cloud .acts{display:flex;gap:6px}
+  .side .cloud .acts button{background:none;border:1px solid #3A4856;color:var(--side-ink);border-radius:var(--r-s);padding:2px 8px;font-size:12px;cursor:pointer}
+  .login{position:fixed;inset:0;z-index:50;background:var(--side);display:flex;align-items:center;justify-content:center;padding:20px}
+  .login-card{background:var(--surface);border-radius:14px;padding:28px 26px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  .login-card h1{font-size:22px}
+  .login-card .lede{margin:0 0 4px}
+  .login-card .btn{justify-content:center;padding:10px}
+  .lg-brand{font-weight:800;letter-spacing:.18em;color:#E8730C;font-size:13px}
+  #lg-msg{min-height:1.5em;margin:0}
+  #lg-msg.err{color:var(--stop);font-weight:600}
+  /* 股东：只能看 */
+  body.viewonly #m-save, body.viewonly #a-save, body.viewonly #att-import, body.viewonly #s-add, body.viewonly #c-save,
+  body.viewonly #f-delete, body.viewonly #s-form button[type=submit], body.viewonly [data-del], body.viewonly [data-adel],
+  body.viewonly #a-close, body.viewonly #a-reopen, body.viewonly [data-tab="backup"], body.viewonly .notice .btn{display:none!important}
+  body.viewonly .switch, body.viewonly [data-status], body.viewonly .chip, body.viewonly [data-step]{pointer-events:none}
+  body.viewonly #m-status{visibility:hidden}
+  main{min-width:0;padding:28px 36px 120px;max-width:1180px}
+  .page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+  h1{font-size:24px;margin:0;font-weight:650;letter-spacing:.01em}
+  .lede{margin:4px 0 0;color:var(--muted)}
+  h2{font-size:16px;margin:0 0 2px;font-weight:600}
+  .hint{color:var(--muted);font-size:12.5px;margin:0}
+  [hidden]{display:none!important}
+
+  /* ---------- controls ---------- */
+  .btn{border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:var(--r-s);cursor:pointer;white-space:nowrap}
+  .btn:hover{border-color:#B9C1C8}
+  .btn.primary{background:var(--go);border-color:var(--go);color:#fff;font-weight:600}
+  .btn.primary:hover{background:var(--go-ink)}
+  .btn.danger{color:var(--stop);border-color:#EBC3B8}
+  .btn.ghost{border-color:transparent;background:none;color:var(--muted)}
+  .btn.sm{padding:5px 10px;font-size:13px}
+  .field{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted)}
+  .field input,.field select{padding:8px 10px;border:1px solid #CBD2D8;border-radius:var(--r-s);background:#fff;color:var(--ink);min-width:0;width:100%}
+  .field input:focus,.field select:focus{border-color:var(--go);outline:none;box-shadow:0 0 0 3px var(--go-soft)}
+  .money{position:relative}
+  .money::before{content:"RM";position:absolute;left:10px;bottom:9px;color:var(--faint);font-size:13px;pointer-events:none}
+  .money input{padding-left:36px;font-family:var(--num);font-size:15px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px 18px}
+  .chip{border:1px solid #CBD2D8;background:#fff;border-radius:99px;padding:6px 14px;cursor:pointer;color:var(--muted)}
+  .chip[aria-pressed=true]{background:var(--go-soft);border-color:#8CCCB0;color:var(--go-ink);font-weight:600}
+  .chip[aria-pressed=true]::before{content:"✓ "}
+  .switch{border:1px solid #CBD2D8;background:#F6F7F8;border-radius:99px;padding:5px 12px;cursor:pointer;font-size:13px;color:var(--muted);min-width:96px}
+  .switch.on{background:var(--go-soft);border-color:#8CCCB0;color:var(--go-ink);font-weight:600}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-s);overflow:hidden;background:#fff}
+  .seg button{border:0;background:none;padding:6px 14px;cursor:pointer;color:var(--muted)}
+  .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+
+  /* ---------- month picker ---------- */
+  .picker{display:flex;align-items:center;gap:6px}
+  .picker input{border:1px solid #CBD2D8;border-radius:var(--r-s);padding:7px 10px;background:#fff}
+  .picker .btn{padding:7px 11px}
+
+  /* ---------- steps (每月薪资是真的顺序) ---------- */
+  .step{display:grid;grid-template-columns:34px 1fr;gap:16px;margin-bottom:26px}
+  .step-no{width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-family:var(--num);font-size:15px;margin-top:2px}
+  .step-body{min-width:0}
+  .step-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m)}
+  .sources{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden}
+  .source{background:var(--surface);padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+  .source h3{margin:0;font-size:14px;font-weight:600}
+  .source .out{margin-top:auto;padding-top:10px;border-top:1px dashed var(--line);font-size:13px;color:var(--muted);min-height:44px}
+  .source .out b{color:var(--ink);font-family:var(--num);font-size:16px;font-weight:600}
+
+  /* ---------- 员工输入 ---------- */
+  .people .person{display:grid;grid-template-columns:minmax(180px,1.1fr) 2fr minmax(120px,auto);gap:14px;align-items:center;padding:14px 18px;border-top:1px solid var(--line)}
+  .people .person:first-child{border-top:0}
+  .who b{display:block;font-weight:600}
+  .who span{font-size:12.5px;color:var(--muted)}
+  .ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .stepper{display:inline-flex;align-items:center;border:1px solid #CBD2D8;border-radius:var(--r-s);overflow:hidden;background:#fff}
+  .stepper span{padding:0 8px 0 10px;color:var(--muted);font-size:13px}
+  .stepper button{border:0;border-left:1px solid var(--line);background:#F6F7F8;width:30px;height:32px;cursor:pointer;font-size:16px}
+  .stepper input{border:0;width:42px;text-align:center;font-family:var(--num);font-size:15px;height:32px;-moz-appearance:textfield}
+  .stepper input::-webkit-inner-spin-button{-webkit-appearance:none}
+  .hours{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+  .hours input{width:84px;padding:6px 8px;border:1px solid #CBD2D8;border-radius:var(--r-s);font-family:var(--num);font-size:15px}
+  .linkbtn{border:0;background:none;color:var(--go-ink);cursor:pointer;padding:4px 2px;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+  .net{text-align:right}
+  .net span{display:block;font-size:12px;color:var(--muted)}
+  .net b{font-family:var(--num);font-size:20px;font-weight:600}
+  .net b.neg{color:var(--stop)}
+  .more{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;background:#F8F9F9;border:1px solid var(--line);border-radius:var(--r-s);padding:12px 14px}
+  .more .pair{display:grid;grid-template-columns:110px 1fr;gap:6px}
+  .more .pair input{padding:6px 8px;border:1px solid #CBD2D8;border-radius:var(--r-s);min-width:0;width:100%}
+  .more .pair input[type=number]{font-family:var(--num);font-size:14px}
+  .more .lbl{grid-column:1/-1;font-size:12.5px;color:var(--muted)}
+  .more .pair .calc{align-self:center;font-size:12.5px;color:var(--muted)}
+  .att{padding:14px 16px}
+  .att-in{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .att-in textarea{padding:8px 10px;border:1px solid #CBD2D8;border-radius:var(--r-s);width:100%;font:inherit;font-size:13px;resize:vertical;color:var(--ink)}
+  .att-btns{grid-column:1/-1;display:flex;gap:12px;align-items:center}
+  #att-out table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
+  #att-out th,#att-out td{text-align:left;padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}
+  #att-out th{font-weight:600;color:var(--muted);font-size:12.5px}
+  #att-out .yes{color:var(--go)} #att-out .no, #ov-body .no{color:#7A2412}
+  #att-out .warnline{color:#6B4A00}
+  #att-out h3{font-size:14px;margin:18px 0 6px}
+  #att-out input.reason{padding:5px 8px;border:1px solid #CBD2D8;border-radius:var(--r-s);width:100%;font:inherit}
+  #att-out input.reason.need{border-color:#B4381F;background:#FFF5F2}
+
+  /* ---------- 核对 ---------- */
+  .totals{display:grid;grid-template-columns:1.4fr repeat(3,1fr);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden;background:var(--line);gap:1px;margin-bottom:14px}
+  .totals div{background:var(--surface);padding:14px 18px}
+  .totals span{display:block;font-size:12.5px;color:var(--muted)}
+  .totals b{font-family:var(--num);font-size:20px;font-weight:600}
+  .totals div:first-child{background:var(--ink);color:#fff}
+  .totals div:first-child span{color:#AEB9C4}
+  .totals div:first-child b{font-size:30px}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{font-size:12px;color:var(--muted);font-weight:500;background:#F8F9F9}
+  td.r,th.r{text-align:right}
+  td.r{font-family:var(--num);font-variant-numeric:tabular-nums;font-size:14.5px}
+  tbody tr.click{cursor:pointer}
+  tbody tr.click:hover td{background:#F8FAF9}
+  tfoot td{font-weight:600;background:#F8F9F9}
+  .scroll{overflow-x:auto}
+  .detail td{background:#FAFBFB;white-space:normal;padding:12px 16px}
+  .breakdown{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:18px}
+  .breakdown h4{margin:0 0 6px;font-size:12.5px;color:var(--muted);font-weight:500}
+  .breakdown dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:3px 14px;font-size:13px}
+  .breakdown dd{margin:0;text-align:right;font-family:var(--num)}
+  .breakdown dd.minus{color:var(--stop)}
+  .caret{display:inline-block;width:14px;color:var(--faint);transition:transform .15s}
+  tr.open .caret{transform:rotate(90deg)}
+
+  /* ---------- notices ---------- */
+  .notice{border-radius:var(--r-s);padding:10px 14px;margin-bottom:10px;font-size:13.5px;display:flex;gap:10px;align-items:flex-start}
+  .notice.warn{background:var(--amber-soft);color:#6B4A00}
+  .notice.bad{background:var(--stop-soft);color:#7A2412}
+  .notice.info{background:#E8EEF4;color:#2B3C4E}
+  .notice.lock{background:#1F2A36;color:#E6ECF2}
+  .notice.lock .btn{background:#fff}
+  input:disabled,select:disabled,button:disabled{cursor:not-allowed}
+  input:disabled{background:#F1F3F4!important;color:#5F6B78}
+  .chip:disabled,.stepper button:disabled{opacity:.55}
+  .btn:disabled{opacity:.55}
+  .notice .btn{margin-left:auto}
+
+  /* ---------- action bar ---------- */
+  .actionbar{position:fixed;left:220px;right:0;bottom:0;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:12px 36px;display:flex;gap:10px;align-items:center;z-index:5}
+  .status{display:flex;align-items:center;gap:8px;margin-right:auto;font-size:13.5px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--amber)}
+  .status.saved .dot{background:var(--go)}
+  .menu{position:relative}
+  .menu-list{position:absolute;bottom:calc(100% + 6px);right:0;background:#fff;border:1px solid var(--line);border-radius:var(--r-s);box-shadow:0 8px 24px rgba(24,32,43,.12);padding:4px;min-width:190px}
+  .menu-list button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 12px;border-radius:4px;cursor:pointer}
+  .menu-list button:hover{background:var(--paper)}
+
+  /* ---------- 员工 ---------- */
+  .staff-row{display:grid;grid-template-columns:minmax(200px,1.4fr) 1fr 1fr auto auto auto;gap:14px;align-items:center;padding:13px 18px;border-top:1px solid var(--line)}
+  .staff-row:first-child{border-top:0}
+  .staff-row.left{opacity:.55}
+  .staff-row .pay{font-family:var(--num);font-size:15px}
+  .staff-row .sub{font-size:12.5px;color:var(--muted)}
+  .col-label{font-size:11.5px;color:var(--faint);display:block}
+  .empty{padding:36px 20px;text-align:center;color:var(--muted)}
+  .empty .btn{margin-top:10px}
+
+  /* drawer */
+  .scrim{position:fixed;inset:0;background:rgba(24,32,43,.38);z-index:20;display:flex;justify-content:flex-end}
+  .drawer{width:min(560px,100%);height:100%;background:var(--surface);overflow:auto;padding:24px 26px 100px;box-shadow:-10px 0 30px rgba(0,0,0,.12)}
+  .drawer fieldset{border:0;padding:0;margin:0 0 22px}
+  .drawer legend{font-weight:600;margin-bottom:10px;font-size:14px}
+  .drawer .grid{grid-template-columns:1fr 1fr}
+  .drawer .full{grid-column:1/-1}
+  .checks{display:flex;gap:8px;flex-wrap:wrap}
+  .drawer-foot{position:sticky;bottom:-100px;background:#fff;border-top:1px solid var(--line);padding:14px 0 0;display:flex;gap:8px}
+
+  /* settings */
+  .set-block{display:grid;grid-template-columns:240px 1fr;gap:24px;padding:22px 0;border-top:1px solid var(--line)}
+  .set-block:first-of-type{border-top:0;padding-top:0}
+  .tiers{display:grid;grid-template-columns:auto 140px auto 120px;gap:10px 10px;align-items:center;max-width:520px}
+  .tiers input{padding:7px 9px;border:1px solid #CBD2D8;border-radius:var(--r-s);font-family:var(--num);font-size:15px;width:100%}
+  .tiers span{color:var(--muted);font-size:13px}
+
+  /* toast */
+  #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:var(--r-s);font-size:14px;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:opacity .2s}
+  #toast.hide{opacity:0;pointer-events:none}
+
+  /* slips modal */
+  .modal{position:fixed;inset:0;background:rgba(24,32,43,.5);z-index:30;overflow:auto;padding:28px 12px}
+  .modal-bar{position:sticky;top:0;display:flex;gap:8px;justify-content:center;margin-bottom:16px}
+  #printArea{display:none}
+  .slip{background:#fff;color:#000;width:190mm;max-width:100%;margin:0 auto 10mm;padding:10mm 12mm;font-size:12px;font-family:-apple-system,"PingFang SC",sans-serif}
+  .slip h3{margin:0;font-size:17px;text-align:center}
+  .slip .sub{text-align:center;margin:2px 0;font-size:12px}
+  .slip .title{text-align:center;font-weight:700;margin:10px 0;letter-spacing:1px}
+  .slip table td,.slip table th{border:1px solid #999;padding:4px 6px;white-space:normal;font-family:inherit;font-size:12px;color:#000;background:none}
+  .slip table th{background:#eee}
+  .slip .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .slip .sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:30px}
+  .slip .sign div{border-top:1px solid #000;padding-top:4px;text-align:center}
+
+  /* ---------- 月账 ---------- */
+  .pl-hero{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden;margin-bottom:16px}
+  .pl-hero > div{background:var(--surface);padding:16px 20px}
+  .pl-hero span{display:block;font-size:12.5px;color:var(--muted)}
+  .pl-hero b{font-family:var(--num);font-size:20px;font-weight:600}
+  .pl-hero .verdict{background:var(--go-soft)}
+  .pl-hero .verdict.loss{background:var(--stop-soft)}
+  .pl-hero .verdict span{color:var(--go-ink);font-size:13.5px;font-weight:600}
+  .pl-hero .verdict.loss span{color:#7A2412}
+  .pl-hero .verdict b{font-size:32px;color:var(--go-ink)}
+  .pl-hero .verdict.loss b{color:var(--stop)}
+  .pl-cols{display:grid;grid-template-columns:1fr 1.25fr;gap:16px;margin-bottom:16px;align-items:start}
+  .pl-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .pl-head b{font-family:var(--num);font-size:18px}
+  .pl-group{padding:10px 18px 4px;font-size:12.5px;color:var(--faint);background:#F8F9F9;border-bottom:1px solid var(--line)}
+  .pl-row{display:grid;grid-template-columns:1fr 150px;gap:10px;align-items:center;padding:9px 18px;border-bottom:1px solid var(--line)}
+  .pl-row:last-child{border-bottom:0}
+  .pl-row .lbl small{display:block;font-size:12px;color:var(--faint)}
+  .pl-row .amt{text-align:right;font-family:var(--num);font-size:15px}
+  .pl-row .money input{width:100%;padding:6px 10px 6px 36px;text-align:right;border:1px solid #CBD2D8;border-radius:var(--r-s);background:#fff;min-width:0}
+  .pl-row .money input:focus{border-color:var(--go);outline:none;box-shadow:0 0 0 3px var(--go-soft)}
+  .pl-row .money input::placeholder{font-family:-apple-system,"PingFang SC",sans-serif;font-size:12.5px}
+  .pl-row .money::before{bottom:7px}
+  .pl-row.note{grid-template-columns:1fr;padding-top:0}
+  .pl-row.note input{padding:6px 9px;border:1px solid #CBD2D8;border-radius:var(--r-s);width:100%}
+  .tag{display:inline-block;font-size:11.5px;color:#2B5C8F;background:#E8F0F8;border-radius:4px;padding:0 6px;margin-left:6px;vertical-align:1px}
+  .pl-group.record-group{background:#FFF4D1;color:#6B4A00;border-top:2px dashed #E8C766}
+  .pl-row.record{background:#FFFBEB}
+  .tag.rec{color:#6B4A00;background:#FDE8A8}
+  .pl-foot{padding:10px 18px;font-size:12.5px;color:var(--muted);background:#F8F9F9}
+  .chart-panel{margin-bottom:16px}
+  .asset-row{display:grid;grid-template-columns:1fr 230px 170px;gap:12px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line)}
+  .asset-row .lbl small{display:block;font-size:12px;color:var(--faint)}
+  .asset-row .date{display:flex;gap:6px;align-items:center}
+  .asset-row .date input,.asset-row .note{padding:6px 8px;border:1px solid #CBD2D8;border-radius:var(--r-s);background:#fff;min-width:0;width:100%}
+  .asset-row .date input.blank{color:var(--faint)}
+  .asset-row .money input{width:100%;padding:6px 10px 6px 36px;text-align:right;border:1px solid #CBD2D8;border-radius:var(--r-s);background:#fff;min-width:0}
+  .asset-row .money::before{bottom:7px}
+  .asset-row .amt{text-align:right;font-family:var(--num);font-size:16px;font-weight:600}
+  .asset-row.total{background:#F8F9F9}
+  .asset-row.nav{background:var(--ink);color:#fff;border-bottom:0;border-radius:0 0 var(--r-m) var(--r-m)}
+  .asset-row.nav .lbl small{color:#AEB9C4}
+  .asset-row.nav .amt{font-size:24px}
+  .asset-row.nav .amt.neg{color:#FF9B85}
+  .chart-body{padding:14px 18px 18px;position:relative}
+  .where{display:grid;grid-template-columns:minmax(120px,190px) 1fr 150px;gap:8px 14px;align-items:center}
+  .where .lbl{font-size:13.5px}
+  .where .track{height:14px}
+  .where .bar{height:14px;background:#D0722A;border-radius:0 4px 4px 0;min-width:2px}
+  .where .val{text-align:right;font-family:var(--num);font-size:14.5px}
+  .where .val small{color:var(--muted);font-family:inherit;font-size:12px;margin-left:6px}
+  .legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted)}
+  .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+  .legend i.sq{height:10px;width:10px}
+  .trend svg{width:100%;height:auto;display:block}
+  .trend text{font-size:11px;fill:#5F6B78;font-family:var(--num)}
+  .trend .cap{font-size:12px;fill:#5F6B78;font-family:-apple-system,"PingFang SC",sans-serif}
+  .tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:var(--r-s);box-shadow:0 6px 18px rgba(24,32,43,.14);padding:8px 12px;font-size:12.5px;min-width:170px;z-index:3}
+  .tip b{display:block;margin-bottom:4px}
+  .tip div{display:flex;justify-content:space-between;gap:16px}
+  .tip span.n{font-family:var(--num)}
+
+  /* ---------- 状态 ---------- */
+  .st{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;vertical-align:1px}
+  .st-draft{background:#EEF1F4;color:#4A5563}
+  .st-pending{background:#FFF4D1;color:#6B4A00}
+  .st-closed{background:#1F2A36;color:#fff}
+  .st-reopen{background:#FBE9E4;color:#7A2412}
+  .statusbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px 18px;margin-bottom:14px}
+  .statusbar .sb-main{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
+  .pending-note{padding:7px 10px;border:1px solid #E8C766;background:#FFFBEB;border-radius:var(--r-s);min-width:280px}
+  .cat-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
+  .split-grid{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+  .split-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+  .split-head span{color:var(--muted);font-size:13px}
+  .split-head b{font-family:var(--num);font-size:18px}
+  .split-bar{display:flex;gap:2px;height:16px;border-radius:4px;overflow:hidden;background:#fff}
+  .split-empty{height:16px;border-radius:4px;background:#F1F3F4;font-size:11.5px;color:var(--faint);padding-left:8px;line-height:16px}
+  .split-legend{display:grid;gap:4px;margin-top:10px;font-size:13px}
+  .split-legend div{display:grid;grid-template-columns:auto 1fr auto 56px;align-items:center;gap:6px}
+  .split-legend i{margin-right:0}
+  .split-legend b{font-family:var(--num);font-weight:500}
+  .split-legend small{color:var(--muted);text-align:right;font-family:var(--num)}
+  .ver-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .ver-grid td,.ver-grid th{padding:5px 8px;font-size:13px;white-space:normal}
+  /* ---------- 对话框 ---------- */
+  .modal#dlg{display:flex;align-items:flex-start;justify-content:center;padding-top:10vh}
+  .modal#dlg[hidden]{display:none!important}
+  .dlg-box{background:#fff;border-radius:var(--r-m);padding:22px 24px;width:min(480px,100%);box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  .dlg-box.wide{width:min(820px,100%)}
+  .dlg-box h2{font-size:18px;margin-bottom:12px}
+  .dlg-box p{margin:0}
+  .dlg-box textarea{padding:8px 10px;border:1px solid #CBD2D8;border-radius:var(--r-s);width:100%;font:inherit;resize:vertical}
+  .dlg-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+  /* ---------- Overview ---------- */
+  .ov-mlabel{min-width:110px;text-align:center;font-weight:600}
+  .ov-hero{background:#1F2A36;color:#fff;border-radius:var(--r-m);padding:20px 22px 12px;margin-bottom:16px}
+  .ov-hero-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start}
+  .ov-hero .ov-k{color:#AEB9C4}
+  .ov-k{display:block;font-size:13px;color:var(--muted)}
+  .ov-big{display:block;font-family:var(--num);font-size:40px;font-weight:600;line-height:1.15;margin:2px 0 4px}
+  .ov-delta{font-size:13px;color:#AEB9C4}
+  .ov-delta.up{color:#7FD8B0}
+  .ov-delta.down{color:#FF9B85}
+  .ov-st{display:flex;flex-direction:column;align-items:flex-end;gap:6px;font-size:12.5px;color:#C9D2DB}
+  .ov-hero .st-closed{background:#fff;color:#1F2A36}
+  .ov-chart{margin-top:6px}
+  .ov-chart svg{width:100%;height:auto;display:block}
+  .ov-chart .ov-val{font-size:11px;fill:#ddd;font-family:var(--num)}
+  .ov-chart .ov-val.cur{fill:#FAD117;font-weight:600;font-size:12px}
+  .ov-chart .ov-mon{font-size:11.5px;fill:#aaa}
+  .ov-foot{margin:2px 0 0;font-size:12px;color:#8FA0B1}
+  .ov-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+  .ov-tile{padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+  .ov-tile > b{font-family:var(--num);font-size:22px;font-weight:600}
+  .ov-tile .split-legend{margin-top:0}
+  .ov-tile .split-legend div{grid-template-columns:auto 1fr auto;font-size:12.5px}
+  .ov-tile .split-legend small{display:none}
+  .ov-dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:12.5px;color:var(--muted)}
+  .ov-dl dd{margin:0;text-align:right;font-family:var(--num);color:var(--ink)}
+
+  @media (max-width:1100px){ .ov-tiles{grid-template-columns:1fr 1fr} }
+  @media (max-width:860px){
+    .app{grid-template-columns:1fr}
+    .side{position:sticky;height:auto;flex-direction:row;align-items:center;padding:10px 14px;gap:12px;overflow-x:auto;z-index:6}
+    .side nav{flex-direction:row}
+    .side nav button{white-space:nowrap;padding:7px 10px}
+    .brand b{white-space:nowrap}
+    .notice{flex-wrap:wrap}
+    .notice .btn{margin-left:0}
+    .totals b{font-size:17px}
+    .totals div:first-child b{font-size:26px}
+    h1{font-size:21px}
+    .side .foot,.brand span{display:none}
+    .side .cloud{margin-top:0;flex-direction:row;align-items:center;white-space:nowrap}
+    .side .cloud .who{display:none}
+    main{padding:20px 16px 140px}
+    .actionbar{left:0;padding:10px 16px;flex-wrap:wrap}
+    .people .person{grid-template-columns:1fr auto}
+    .people .person .ctl{grid-column:1/-1;order:3}
+    .more{grid-template-columns:1fr}
+    .att-in{grid-template-columns:1fr}
+    .totals{grid-template-columns:1fr 1fr}
+    .totals div:first-child{grid-column:1/-1}
+    .breakdown{grid-template-columns:1fr}
+    .staff-row{grid-template-columns:1fr auto}
+    .set-block{grid-template-columns:1fr;gap:10px}
+    .drawer .grid{grid-template-columns:1fr}
+    .pl-hero{grid-template-columns:1fr 1fr}
+    .pl-hero .verdict{grid-column:1/-1}
+    .pl-hero > div:last-child{grid-column:1/-1}
+    .pl-cols{grid-template-columns:1fr}
+    .split-grid,.ver-grid{grid-template-columns:1fr}
+    .ov-tiles{grid-template-columns:1fr}
+    .ov-big{font-size:32px}
+    .pending-note{min-width:0;width:100%}
+    .where{grid-template-columns:1fr 110px}
+    .asset-row{grid-template-columns:1fr 1fr}
+    .asset-row .lbl{grid-column:1/-1}
+    .where .track{grid-column:1/-1;order:3}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  @media print{
+    body{background:#fff}
+    .app,.actionbar,.modal,#toast,.scrim{display:none!important}
+    #printArea{display:block!important}
+    .slip{margin:0;page-break-after:always;width:auto;padding:0}
+    @page{size:A4;margin:12mm}
+  }
+</style>
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <form id="lg-form" class="login-card" autocomplete="on">
+    <div class="lg-brand">GR6 HQ</div>
+    <h1>薪资系统</h1>
+    <p class="lede">请用老板开给你的 Email 和密码登入</p>
+    <label class="field">Email<input id="lg-email" type="email" autocomplete="username" inputmode="email"></label>
+    <label class="field">密码<input id="lg-pass" type="password" autocomplete="current-password"></label>
+    <button class="btn primary" id="lg-go" type="submit">登入</button>
+    <p class="hint" id="lg-msg" role="status"></p>
+  </form>
+</div>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><b id="brandName">薪资系统</b><span id="brandBranch">薪资与月账</span></div>
+    <nav aria-label="主选单">
+      <button data-tab="overview" aria-current="page">Overview</button>
+      <button data-tab="month">每月薪资</button>
+      <button data-tab="accounts">月账</button>
+      <button data-tab="staff">员工</button>
+      <button data-tab="history">历史记录</button>
+      <button data-tab="settings">设定</button>
+      <button data-tab="backup">备份</button>
+    </nav>
+    <div class="cloud" id="sideCloud" hidden></div>
+    <div class="foot" id="sideBackup"></div>
+  </aside>
+
+  <main>
+    <!-- ================= 每月薪资 ================= -->
+    <section id="tab-month" hidden>
+      <div class="page-head">
+        <div><h1 id="m-title">薪资</h1><p class="lede" id="m-lede"></p></div>
+        <div class="picker">
+          <button class="btn" id="m-prev" aria-label="上个月">‹</button>
+          <input type="month" id="m-month" aria-label="月份">
+          <button class="btn" id="m-next" aria-label="下个月">›</button>
+        </div>
+      </div>
+      <div id="m-notices"></div>
+
+      <div class="step">
+        <div class="step-no">1</div>
+        <div class="step-body">
+          <div class="step-head"><h2>本月业绩</h2><p class="hint">从 StoreHub 报表抄过来</p></div>
+          <div class="sources">
+            <div class="source">
+              <h3>TCG卡牌 + 烟 + 饮料</h3>
+              <label class="field">总业绩<div class="money"><input type="number" step="0.01" min="0" id="m-salesA" inputmode="decimal"></div></label>
+              <label class="field">Gross Profit<div class="money"><input type="number" step="0.01" min="0" id="m-gpA" inputmode="decimal"></div></label>
+              <div class="out" id="out-comm"></div>
+            </div>
+            <div class="source">
+              <h3>赛车模拟器 + PS5</h3>
+              <label class="field">总业绩<div class="money"><input type="number" step="0.01" min="0" id="m-salesB" inputmode="decimal"></div></label>
+              <div class="out" id="out-allow"></div>
+            </div>
+            <div class="source">
+              <h3>货物损失 Stock Loss</h3>
+              <label class="field">损失总额（没有就留空）<div class="money"><input type="number" step="0.01" min="0" id="m-stockLoss" inputmode="decimal"></div></label>
+              <div class="out" id="out-loss"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-no">2</div>
+        <div class="step-body">
+          <div class="step-head"><h2>考勤</h2><p class="hint">从 Google Sheet 贴上来，系统自动算加班、迟到、无薪假、兼职工时和全勤</p></div>
+          <div class="panel att">
+            <div class="att-in">
+              <label class="field">这个月的考勤<textarea id="att-actual" rows="3" placeholder="在 Google Sheet 打开这个月的分页 → 按 ⌘A 全选 → ⌘C 复制 → 回来这里按 ⌘V 贴上"></textarea></label>
+              <label class="field">原本排班（可以不贴）<textarea id="att-plan" rows="3" placeholder="打开「原本排班」分页，一样 ⌘A、⌘C，再贴到这里。贴了会列出改动，每一项都要写原因"></textarea></label>
+              <div class="att-btns"><button type="button" class="btn primary" id="att-import">导入考勤</button><span class="hint" id="att-when"></span></div>
+            </div>
+            <div id="att-out"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-no">3</div>
+        <div class="step-body">
+          <div class="step-head"><h2>每位员工</h2><p class="hint">全勤、加班、工时、迟到、无薪假，以及其他加减和报销</p></div>
+          <div class="panel people" id="m-people"></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-no">4</div>
+        <div class="step-body">
+          <div class="step-head"><h2>核对</h2>
+            <div class="seg" role="group" aria-label="显示方式"><button id="v-simple" aria-pressed="true">简单</button><button id="v-full" aria-pressed="false">完整表格</button></div>
+          </div>
+          <div class="totals" id="m-totals"></div>
+          <div class="panel scroll" id="m-result"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Overview ================= -->
+    <section id="tab-overview" hidden>
+      <div class="page-head">
+        <div><h1>Overview</h1><p class="lede" id="ov-lede"></p></div>
+        <div class="picker" id="ov-nav">
+          <button class="btn" id="ov-prev" aria-label="上个月">‹</button>
+          <span class="ov-mlabel" id="ov-month"></span>
+          <button class="btn" id="ov-next" aria-label="下个月">›</button>
+        </div>
+      </div>
+      <div id="ov-body"></div>
+    </section>
+
+    <!-- ================= 月账 ================= -->
+    <section id="tab-accounts" hidden>
+      <div class="page-head">
+        <div><h1 id="a-title">月账</h1><p class="lede" id="a-lede"></p></div>
+        <div class="picker">
+          <button class="btn" id="a-prev" aria-label="上个月">‹</button>
+          <input type="month" id="a-month" aria-label="月份">
+          <button class="btn" id="a-next" aria-label="下个月">›</button>
+        </div>
+      </div>
+      <div class="panel statusbar" id="a-statusbar"></div>
+      <div id="a-notices"></div>
+      <div class="pl-hero" id="a-hero"></div>
+      <div class="panel chart-panel">
+        <div class="pl-head"><h2>销售与毛利（分两类）</h2><span class="hint">赛车模拟器 + PS5 的毛利算 100%</span></div>
+        <div class="chart-body" id="a-split"></div>
+      </div>
+      <div class="pl-cols">
+        <div class="panel"><div class="pl-head"><h2>收入</h2><b id="a-inTotal"></b></div><div id="a-income"></div></div>
+        <div class="panel"><div class="pl-head"><h2>支出</h2><b id="a-exTotal"></b></div><div id="a-expense"></div></div>
+      </div>
+      <div class="panel chart-panel">
+        <div class="pl-head"><h2>资产 Assets</h2><span class="hint">不算进 Net Profit，用来记录这个月的资产状况</span></div>
+        <div id="a-assets"></div>
+      </div>
+      <div class="panel chart-panel">
+        <div class="pl-head"><h2>钱花在哪里</h2><span class="hint">每一项占这个月支出的比例</span></div>
+        <div class="chart-body" id="a-where"></div>
+      </div>
+      <div class="panel chart-panel">
+        <div class="pl-head"><h2>每月走势</h2>
+          <div class="legend"><span><i class="sq" style="background:#2E6DB4"></i>赛车模拟器 + PS5</span><span><i class="sq" style="background:#1FA39B"></i>TCG卡牌 + 烟 + 饮料</span><span><i class="sq" style="background:#9AA4AE"></i>其他收入</span><span><i style="background:#D0722A"></i>支出</span><span><i class="sq" style="background:#0B7A55"></i>赚</span><span><i class="sq" style="background:#B4381F"></i>亏</span></div>
+        </div>
+        <div class="chart-body trend" id="a-trend"></div>
+      </div>
+      <div class="panel scroll chart-panel" id="a-table"></div>
+      <div class="panel chart-panel" id="a-logpanel" hidden>
+        <div class="pl-head"><h2>Closing 记录</h2><span class="hint">Close、Reopen 和 Reopen 前的旧版本</span></div>
+        <div class="scroll" id="a-log"></div>
+      </div>
+    </section>
+
+    <!-- ================= 员工 ================= -->
+    <section id="tab-staff" hidden>
+      <div class="page-head">
+        <div><h1>员工</h1><p class="lede">员工离职时，把状态切换成「已离职」就好，旧月份的记录会保留。</p></div>
+        <button class="btn primary" id="s-add">新增员工</button>
+      </div>
+      <div style="margin-bottom:12px" class="seg" role="group" aria-label="筛选">
+        <button data-filter="active" aria-pressed="true">在职</button><button data-filter="left" aria-pressed="false">已离职</button><button data-filter="all" aria-pressed="false">全部</button>
+      </div>
+      <div class="panel" id="s-list"></div>
+    </section>
+
+    <!-- ================= 历史 ================= -->
+    <section id="tab-history" hidden>
+      <div class="page-head"><div><h1>历史记录</h1><p class="lede">已保存的月份。打开后可以重印薪水单或修改。</p></div></div>
+      <div class="panel scroll" id="h-list"></div>
+    </section>
+
+    <!-- ================= 设定 ================= -->
+    <section id="tab-settings" hidden>
+      <div class="page-head"><div><h1>设定</h1><p class="lede">改了设定只影响还没保存的月份，已保存的月份会维持当时的算法。</p></div></div>
+      <div class="panel" style="padding:24px 26px">
+        <div class="set-block">
+          <div><h2>公司资料</h2><p class="hint">会出现在薪水单最上面</p></div>
+          <div class="grid">
+            <label class="field" style="grid-column:1/-1">公司名字<input id="c-name"></label>
+            <label class="field">Company Register ID<input id="c-reg"></label>
+            <label class="field">EPF 雇主号码<input id="c-epf"></label>
+            <label class="field" style="grid-column:1/-1">Company Address<input id="c-addr"></label>
+          </div>
+        </div>
+        <div class="set-block">
+          <div><h2>月账</h2><p class="hint">新的月份会自动填入租金和网络，每个月还是可以改。</p></div>
+          <div class="grid">
+            <label class="field">分行名字<input id="c-branch"></label>
+            <label class="field">网络 (RM / 月)<input type="number" step="0.01" min="0" id="ac-internet"></label>
+            <label class="field">租金 (RM / 月)<input type="number" step="0.01" min="0" id="ac-rent"></label>
+            <label class="field">新租金 (RM / 月)<input type="number" step="0.01" min="0" id="ac-rentNew"></label>
+            <label class="field">新租金从这个月份起<input type="month" id="ac-rentNewFrom"></label>
+          </div>
+        </div>
+        <div class="set-block">
+          <div><h2>抽成</h2><p class="hint">TCG卡牌 + 烟 + 饮料。每位员工各拿 Gross Profit 的这个巴仙。</p></div>
+          <div class="tiers">
+            <span>业绩不超过</span><input type="number" min="0" id="r-t1"><span>→</span><input type="number" step="0.01" min="0" id="r-r1">
+            <span>介于两者之间</span><span></span><span>→</span><input type="number" step="0.01" min="0" id="r-r2">
+            <span>业绩达到或超过</span><input type="number" min="0" id="r-t2"><span>→</span><input type="number" step="0.01" min="0" id="r-r3">
+          </div>
+          <p class="hint" style="margin-top:8px">左边是业绩 (RM)，右边是巴仙 (%)。</p>
+        </div>
+        <div class="set-block">
+          <div><h2>津贴</h2><p class="hint">赛车模拟器 + PS5。每位员工拿同样的数目。</p></div>
+          <div class="tiers">
+            <span>业绩高于</span><input type="number" min="0" id="a-t1"><span>→ RM</span><input type="number" min="0" id="a-v1">
+            <span>业绩高于</span><input type="number" min="0" id="a-t2"><span>→ RM</span><input type="number" min="0" id="a-v2">
+            <span>业绩高于</span><input type="number" min="0" id="a-t3"><span>→ RM</span><input type="number" min="0" id="a-v3">
+          </div>
+        </div>
+        <div class="set-block">
+          <div><h2>货物损失</h2><p class="hint">员工那一份只由「有扣 EPF/SOCSO」的在职员工分担，名额没人的那一份算公司。</p></div>
+          <div class="grid">
+            <label class="field">公司承担 (%)<input type="number" step="1" min="0" id="sl-pct"></label>
+            <label class="field">员工那一份分成几份<input type="number" step="1" min="1" id="sl-slots"></label>
+          </div>
+        </div>
+        <div class="set-block">
+          <div><h2>其他</h2></div>
+          <div class="grid">
+            <label class="field">全勤奖 (RM)<input type="number" min="0" id="o-att"></label>
+            <label class="field">新员工的预设加班费 (RM / 次)<input type="number" min="0" id="o-ot"></label>
+            <label class="field">打卡 App 开始日期（这天起：OT 按小时 ×1.5、兼职迟到只标记；空 = 还没用）<input type="date" id="o-punchFrom"></label>
+            <label class="field" style="grid-column:1/-1">EPF / SOCSO / EIS 用什么来算
+              <select id="o-mode">
+                <option value="basic">只算底薪（目前的做法）</option>
+                <option value="law">依法：EPF 含抽成、津贴、全勤；SOCSO/EIS 再含加班</option>
+              </select></label>
+          </div>
+        </div>
+        <div class="set-block">
+          <div></div>
+          <div><button class="btn primary" id="c-save">保存设定</button></div>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:12px">EPF 依 KWSP 第三附表（员工 11%，雇主 13%；月薪超过 RM5,000 雇主 12%）。SOCSO / EIS 依 PERKESO 表，上限 RM6,000。只适用于 60 岁以下的马来西亚公民 / PR。</p>
+    </section>
+
+    <!-- ================= 备份 ================= -->
+    <section id="tab-backup" hidden>
+      <div class="page-head"><div><h1>备份</h1><p class="lede" id="b-lede">员工资料和每月记录只存在这台电脑的浏览器里。清除浏览器资料、换电脑或换浏览器都会不见。</p></div></div>
+      <div class="panel" id="b-cloud" style="padding:22px 24px;margin-bottom:14px" hidden>
+        <h2>云端每日备份</h2>
+        <p class="hint" style="margin:4px 0 14px">每天第一次保存之前，云端会自动留一份前一次的资料。要回到某一天：下载那一份，再用下面的「读取全部…」读进去。</p>
+        <div id="b-cloudList" class="hint">载入中…</div>
+      </div>
+      <div class="panel" style="padding:22px 24px;margin-bottom:14px">
+        <h2>下载备份</h2>
+        <p class="hint" style="margin:4px 0 14px">每个月出完薪水后下载一次，把文件放进 SALARY APP 里的 data 文件夹。这个文件夹不会上传到 GitHub。</p>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn primary" id="b-export">下载备份</button><span class="hint" id="b-last"></span></div>
+      </div>
+      <div class="panel" style="padding:22px 24px">
+        <h2>读取备份</h2>
+        <p class="hint" style="margin:4px 0 14px">「读取全部」会取代现在所有资料。「只更新员工」只更新文件里的员工，设定和每月记录都保留。</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <label class="btn">读取全部…<input type="file" id="b-import" accept=".json" hidden></label>
+          <label class="btn">只更新员工…<input type="file" id="b-importStaff" accept=".json" hidden></label>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="actionbar" id="actionbar">
+  <div class="status" id="m-status"><span class="dot"></span><span id="m-statusText"></span></div>
+  <div class="menu">
+    <button class="btn" id="dl-btn" aria-haspopup="true" aria-expanded="false">下载 ▾</button>
+    <div class="menu-list" id="dl-menu" hidden>
+      <button id="m-csv">薪资表 (Excel / CSV)</button>
+      <button id="m-bank">银行转账清单</button>
+    </div>
+  </div>
+  <button class="btn" id="m-printall">薪水单</button>
+  <button class="btn primary" id="m-save">保存这个月</button>
+</div>
+
+<div class="actionbar" id="accbar" hidden>
+  <div class="status" id="a-status"><span class="dot"></span><span id="a-statusText"></span></div>
+  <button class="btn" id="a-csv">下载月账 (Excel / CSV)</button>
+  <button class="btn primary" id="a-save">保存这个月账</button>
+</div>
+
+<!-- 员工表单 -->
+<div class="scrim" id="drawer" hidden>
+  <form class="drawer" id="s-form" novalidate>
+    <h1 id="s-formtitle" style="font-size:20px;margin-bottom:18px">新增员工</h1>
+    <fieldset><legend>基本资料</legend>
+      <div class="grid">
+        <label class="field full">名字<input id="f-name" autocomplete="off"></label>
+        <label class="field">身份证 IC<input id="f-ic" placeholder="990101-01-1234"></label>
+        <label class="field">职位<input id="f-position"></label>
+        <label class="field">入职日期<input type="date" id="f-joined"></label>
+        <label class="field">转正日期（空着 = 还在 PB）<input type="date" id="f-confirmed"></label>
+        <label class="field">分行（薪水单不显示）<input id="f-branch"></label>
+      </div>
+    </fieldset>
+    <fieldset><legend>银行</legend>
+      <div class="grid">
+        <label class="field">银行<input id="f-bank" placeholder="Maybank"></label>
+        <label class="field">户口号码<input id="f-acc"></label>
+      </div>
+    </fieldset>
+    <fieldset><legend>薪资</legend>
+      <div class="grid">
+        <label class="field">全职 / 兼职（月账用）<select id="f-employment"><option value="full">全职</option><option value="part">兼职</option></select></label>
+        <label class="field">薪资类型<select id="f-payType"><option value="monthly">月薪（固定底薪）</option><option value="hourly">时薪（按工时）</option></select></label>
+        <label class="field" data-for="monthly">底薪 (RM / 月)<input type="number" step="0.01" min="0" id="f-basic"></label>
+        <label class="field" data-for="hourly">时薪 (RM / 小时)<input type="number" step="0.01" min="0" id="f-hourlyRate"></label>
+        <label class="field">每次加班费 (RM，没有填 0)<input type="number" step="0.01" min="0" id="f-ot"></label>
+        <div class="field full">可以拿
+          <div class="checks">
+            <button type="button" class="chip" id="f-elComm" aria-pressed="false">抽成</button>
+            <button type="button" class="chip" id="f-elAllow" aria-pressed="false">津贴</button>
+            <button type="button" class="chip" id="f-elAtt" aria-pressed="false">全勤奖</button>
+          </div>
+        </div>
+      </div>
+    </fieldset>
+    <fieldset><legend>EPF / SOCSO / EIS</legend>
+      <div class="grid">
+        <label class="field">扣 EPF + SOCSO + EIS<select id="f-statutory"><option value="1">要扣</option><option value="0">不扣（例如 probation、兼职）</option></select></label>
+        <label class="field" data-for="statutory">LINDUNG 24 Jam<select id="f-lindung"><option value="1">有参加</option><option value="0">没参加 / 已退出</option></select></label>
+        <label class="field" data-for="statutory">EPF 号码<input id="f-epfno"></label>
+        <label class="field" data-for="statutory">SOCSO 号码<input id="f-socsono"></label>
+      </div>
+    </fieldset>
+    <fieldset><legend>状态</legend>
+      <label class="field" style="max-width:260px"><select id="f-active"><option value="1">在职</option><option value="0">已离职</option></select></label>
+    </fieldset>
+    <div class="drawer-foot">
+      <button type="submit" class="btn primary">保存员工</button>
+      <button type="button" class="btn" id="f-cancel">取消</button>
+      <button type="button" class="btn danger" id="f-delete" style="margin-left:auto">删除员工</button>
+    </div>
+  </form>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-bar"><button class="btn primary" id="p-print">打印 / 存成 PDF</button><button class="btn" id="p-close">关闭</button></div>
+  <div id="p-content"></div>
+</div>
+<div class="modal" id="dlg" hidden><div class="dlg-box" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+  <h2 id="dlg-title"></h2><div id="dlg-body"></div>
+  <div class="dlg-foot"><button class="btn" id="dlg-cancel">取消</button><button class="btn primary" id="dlg-ok">确定</button></div>
+</div></div>
+<div id="printArea"></div>
+<div id="toast" class="hide" role="status" aria-live="polite"></div>
+
+<!-- ================= 计算逻辑（可单独测试） ================= -->
+<script id="calc">
+const Calc = (() => {
+  // 金额全部用「仙」(sen) 整数计算，避免小数误差
+  const toSen = rm => Math.round((Number(rm) || 0) * 100);
+  const toRM = sen => sen / 100;
+
+  // ---- PERKESO：Akta 4 第一类（60岁以下）及 LINDUNG 24 Jam，RM1,000 以上的级距 ----
+  // [级距上限, 雇主, 员工(Keilatan), 员工 LINDUNG 24 Jam]（单位 RM）
+  const SOCSO = [
+    [1100,18.35,5.25,7.85],[1200,20.15,5.75,8.65],[1300,21.85,6.25,9.35],[1400,23.65,6.75,10.15],
+    [1500,25.35,7.25,10.85],[1600,27.15,7.75,11.65],[1700,28.85,8.25,12.35],[1800,30.65,8.75,13.15],
+    [1900,32.35,9.25,13.85],[2000,34.15,9.75,14.65],[2100,35.85,10.25,15.35],[2200,37.65,10.75,16.15],
+    [2300,39.35,11.25,16.85],[2400,41.15,11.75,17.65],[2500,42.85,12.25,18.35],[2600,44.65,12.75,19.15],
+    [2700,46.35,13.25,19.85],[2800,48.15,13.75,20.65],[2900,49.85,14.25,21.35],[3000,51.65,14.75,22.15],
+    [3100,53.35,15.25,22.85],[3200,55.15,15.75,23.65],[3300,56.85,16.25,24.35],[3400,58.65,16.75,25.15],
+    [3500,60.35,17.25,25.85],[3600,62.15,17.75,26.65],[3700,63.85,18.25,27.35],[3800,65.65,18.75,28.15],
+    [3900,67.35,19.25,28.85],[4000,69.15,19.75,29.65],[4100,70.85,20.25,30.35],[4200,72.65,20.75,31.15],
+    [4300,74.35,21.25,31.85],[4400,76.15,21.75,32.65],[4500,77.85,22.25,33.35],[4600,79.65,22.75,34.15],
+    [4700,81.35,23.25,34.85],[4800,83.15,23.75,35.65],[4900,84.85,24.25,36.35],[5000,86.65,24.75,37.15],
+    [5100,88.35,25.25,37.85],[5200,90.15,25.75,38.65],[5300,91.85,26.25,39.35],[5400,93.65,26.75,40.15],
+    [5500,95.35,27.25,40.85],[5600,97.15,27.75,41.65],[5700,98.85,28.25,42.35],[5800,100.65,28.75,43.15],
+    [5900,102.35,29.25,43.85],[6000,104.15,29.75,44.65]
+  ];
+
+  function band100(wageSen){
+    // 「超过 X 但不超过 X+100」→ 级距上限
+    const w = Math.min(wageSen, 600000);
+    return Math.ceil(w / 10000) * 100; // RM
+  }
+
+  function socso(wageRM, lindung){
+    const s = toSen(wageRM);
+    if (s <= 0) return {er:0, ee:0, lindung:0, ok:true};
+    if (s <= 100000) return {er:0, ee:0, lindung:0, ok:false}; // RM1,000 以下：系统未收录，请手动查表
+    const up = band100(s);
+    const row = SOCSO.find(r => r[0] === up);
+    return {er: toSen(row[1]), ee: toSen(row[2]), lindung: lindung ? toSen(row[3]) : 0, ok:true};
+  }
+
+  function eis(wageRM){
+    // Akta 800：员工、雇主各 0.2%，用级距中间值（上限 - RM50），上限 RM6,000
+    const s = toSen(wageRM);
+    if (s <= 0) return {er:0, ee:0, ok:true};
+    if (s <= 100000) return {er:0, ee:0, ok:false};
+    const mid = band100(s) - 50;      // RM
+    const amt = Math.round(mid * 0.2); // sen：mid × 0.2% × 100
+    return {er: amt, ee: amt, ok:true};
+  }
+
+  function epf(wageRM){
+    // KWSP 第三附表（A部分，60岁以下公民/PR）
+    // RM5,000 以下：每 RM20 一级，用级距上限 × 巴仙，进位到整数令吉
+    // RM5,000.01 - RM20,000：每 RM100 一级；超过 RM20,000：照实际工资
+    const s = toSen(wageRM);
+    if (s <= 1000) return {er:0, ee:0};
+    let baseSen, erRate;
+    if (s <= 500000){ baseSen = Math.ceil(s / 2000) * 2000; erRate = 13; }
+    else if (s <= 2000000){ baseSen = Math.ceil(s / 10000) * 10000; erRate = 12; }
+    else { baseSen = s; erRate = 12; }
+    const ceilRM = x => Math.ceil(Math.round(x) / 100) * 100; // 先算到仙，再进位到整数令吉（单位 sen）
+    return {ee: ceilRM(baseSen * 11 / 100), er: ceilRM(baseSen * erRate / 100)};
+  }
+
+  function commissionRate(salesA, cfg){
+    const s = Number(salesA) || 0;
+    if (s <= cfg.t1) return cfg.r1;
+    if (s >= cfg.t2) return cfg.r3;
+    return cfg.r2;
+  }
+
+  function allowance(salesB, tiers){
+    const s = Number(salesB) || 0;
+    const sorted = [...tiers].filter(t => t.above > 0).sort((a,b) => b.above - a.above);
+    for (const t of sorted) if (s > t.above) return Number(t.amount) || 0;
+    return 0;
+  }
+
+  // 计算一位员工
+  // emp.payType: 'monthly'（月薪）或 'hourly'（时薪）
+  // emp.eligible: {commission, allowance, attendance} 有没有资格拿
+  // emp.statutory: false = 不扣 EPF / SOCSO / EIS
+  // 货物损失：公司承担 companyPct%，其余由「名额」平分（预设 3 个全职名额）
+  // 只有扣 EPF/SOCSO 的员工才分担；名额没人 → 那一份算公司
+  function stockLossSplit(totalRM, cfg, n){
+    cfg = cfg || {companyPct:50, slots:3};
+    const t = toSen(totalRM);
+    const staffPart = Math.round(t * (100 - (Number(cfg.companyPct) || 0)) / 100);
+    const div = Math.max(Number(cfg.slots) || 1, n);
+    const each = n > 0 ? Math.round(staffPart / div) : 0;
+    return {total:toRM(t), each:toRM(each), staffCount:n, staffTotal:toRM(each * n), company:toRM(t - each * n)};
+  }
+  function sharesStockLoss(emp){ return emp.statutory !== false && emp.active !== false; }
+
+  function payslip(emp, entry, month, settings, extra){
+    entry = entry || {}; extra = extra || {};
+    const hourly = emp.payType === 'hourly';
+    const el = emp.eligible || {commission:true, allowance:true, attendance:true};
+    const statutory = emp.statutory !== false;
+    const rate = commissionRate(month.salesA, settings.commission);
+    const hours = Number(entry.hours) || 0;
+    const hourlyRate = toSen(emp.hourlyRate);
+    const basic = hourly ? Math.round(hourlyRate * hours) : toSen(emp.basic);
+    const commission = el.commission ? Math.round(toSen(month.gpA) * rate / 100) : 0;
+    const allow = el.allowance ? toSen(allowance(month.salesB, settings.allowance)) : 0;
+    const attendance = (el.attendance && entry.attendance) ? toSen(settings.attendanceBonus) : 0;
+    const otRate = toSen(emp.otRate);
+    const otCount = Number(entry.otCount) || 0;
+    // 打卡 App 之后的加班：几小时 × 底薪÷26÷8 × 1.5（只有月薪员工）
+    const otHours = hourly ? 0 : Math.max(0, Number(entry.otHours) || 0);
+    const otHoursPay = Math.round(toSen(emp.basic) * 1.5 * otHours / 208);
+    const overtime = Math.round(otRate * otCount) + otHoursPay;
+    const otherAdd = toSen(entry.otherAdd);
+    // AL/PH Encashment：几天 × 底薪 ÷ 26 × 1.5（只有月薪员工）；算进总薪，不算进 EPF / SOCSO 的工资
+    const encashDays = hourly ? 0 : Math.max(0, Number(entry.encashDays) || 0);
+    const encash = Math.round(toSen(emp.basic) * 1.5 * encashDays / 26);
+    const gross = basic + commission + allow + attendance + overtime + otherAdd + encash;
+    // 迟到：扣几小时 × 每小时工资（全职 / PB：底薪 ÷ 26 ÷ 8；兼职：时薪）
+    // 无薪假：几天 × 底薪 ÷ 26（只有月薪员工）
+    // Digital Marketing（WFH）：固定薪资 + Claim，不看排班，不扣迟到、无薪假
+    const fixed = isDigitalMarketing(emp);
+    const lateHours = fixed ? 0 : (Number(entry.lateHours) || 0);
+    const earlyHours = fixed || hourly ? 0 : Math.max(0, Number(entry.earlyHours) || 0);   // 早退：跟迟到一样扣（只有月薪员工）
+    const unpaidDays = hourly || fixed ? 0 : (Number(entry.unpaidDays) || 0);
+    const late = Math.round((hourly ? hourlyRate : toSen(emp.basic) / 208) * lateHours);
+    const early = Math.round(toSen(emp.basic) / 208 * earlyHours);
+    const unpaid = hourly ? 0 : Math.round(toSen(emp.basic) * unpaidDays / 26);
+
+    let epfBase, socsoBase;
+    if (settings.mode === 'law'){
+      epfBase = Math.max(0, basic + commission + allow + attendance + otherAdd - late - early - unpaid);   // 加班费不算 EPF
+      socsoBase = Math.max(0, basic + commission + allow + attendance + overtime + otherAdd - late - early - unpaid);
+    } else {
+      epfBase = basic; socsoBase = basic;   // 老板的决定：按原本的底薪算，不扣迟到 / 无薪假
+    }
+    const e = statutory ? epf(toRM(epfBase)) : {ee:0, er:0};
+    const so = statutory ? socso(toRM(socsoBase), !!emp.lindung) : {er:0, ee:0, lindung:0, ok:true};
+    const ei = statutory ? eis(toRM(socsoBase)) : {er:0, ee:0, ok:true};
+    const otherDeduct = toSen(entry.otherDeduct);
+    const stockLoss = sharesStockLoss(emp) ? toSen(extra.stockLossEach) : 0;
+    const totalDeduct = e.ee + so.ee + so.lindung + ei.ee + stockLoss + otherDeduct + late + early + unpaid;
+    const claimAds = toSen(entry.claim);          // 报销广告费：不算工资、不扣任何东西
+    const claimShop = toSen(entry.claimShop);     // 报销店内杂货 Claim Shop
+    const claim = claimAds + claimShop;
+    const net = gross - totalDeduct + claim;
+
+    const R = toRM;
+    return {
+      hourly, hours, hourlyRate:R(hourlyRate), eligible:el, statutory,
+      claim:R(claim), claimAds:R(claimAds), claimShop:R(claimShop), claimNote: entry.claimNote || '', claimShopNote: entry.claimShopNote || '',
+      belowMinWage: hourly ? (hourlyRate > 0 && hourlyRate < 872) : false,
+      rate, basic:R(basic), commission:R(commission), allowance:R(allow), attendance:R(attendance),
+      otCount, otRate:R(otRate), overtime:R(overtime), otherAdd:R(otherAdd), otherAddNote: entry.otherAddNote || '',
+      gross:R(gross), epfBase:R(epfBase), socsoBase:R(socsoBase),
+      epfEe:R(e.ee), socsoEe:R(so.ee), lindungEe:R(so.lindung), eisEe:R(ei.ee),
+      stockLoss:R(stockLoss), otherDeduct:R(otherDeduct), otherDeductNote: entry.otherDeductNote || '',
+      totalDeduct:R(totalDeduct), net:R(net),
+      epfEr:R(e.er), socsoEr:R(so.er), eisEr:R(ei.er),
+      employerCost:R(gross - late - early - unpaid + e.er + so.er + ei.er + claim),
+      tableOk: so.ok && ei.ok,
+      // 有迟到 / 无薪假才加这几项：旧的已保存月份结果完全不变
+      ...(late || unpaid ? {lateHours, late:R(late), unpaidDays, unpaid:R(unpaid)} : {}),
+      ...(encash ? {encashDays, encash:R(encash)} : {}),
+      ...(otHoursPay ? {otHours, otHoursPay:R(otHoursPay)} : {}),
+      ...(early ? {earlyHours, early:R(early)} : {})
+    };
+  }
+
+  // 算一整个月（每月页面和历史记录都用这个）
+  function month(mo, staff, settings){
+    const sl = stockLossSplit(mo.stockLoss, settings.stockLoss, staff.filter(sharesStockLoss).length);
+    const rows = staff.map(emp => ({emp, p: payslip(emp, (mo.entries||{})[emp.id], mo, settings, {stockLossEach: sl.each})}));
+    return {rows, stockLoss: sl};
+  }
+
+  // 全职 / 兼职（员工资料没设定的话：时薪或职位有 Part 就当兼职）
+  function employmentOf(emp){
+    if (emp.employment === 'full' || emp.employment === 'part') return emp.employment;
+    return (emp.payType === 'hourly' || /part/i.test(emp.position || '')) ? 'part' : 'full';
+  }
+
+  // 广告 Claim 只算 Digital Marketing 职位的员工
+  function isDigitalMarketing(emp){ return /digital\s*marketing/i.test(emp.position || ''); }
+
+  // 那个月的租金：到了「新租金起算月份」就用新租金
+  function rentFor(m, a){
+    if (a && a.rentNewFrom && a.rentNew > 0 && m >= a.rentNewFrom) return Number(a.rentNew);
+    return Number(a && a.rent) || 0;
+  }
+
+  // 月账：acc = 手动填的项目；pay = 那个月已保存的薪资（Calc.month 的结果 + 月份资料），没有就 null
+  function accounts(acc, pay){
+    acc = acc || {}; const items = acc.items || {};
+    const rows = pay ? pay.rows : [];
+    const sum = (f, k) => rows.filter(f).reduce((a, r) => a + toSen(r.p[k]), 0);
+    const all = () => true, full = r => employmentOf(r.emp) === 'full';
+    const dm = r => isDigitalMarketing(r.emp);
+    const L = (key, label, sen, src) => ({key, label, amount: toRM(sen), src});
+    // 销售分两类：赛车模拟器 + PS5（毛利 100%）、TCG卡牌 + 烟 + 饮料（毛利 = 老板提供的 Gross Profit）
+    // 旧资料只有一个「销售金额」，当作 TCG卡牌 + 烟 + 饮料
+    const retailRaw = items.salesRetail !== undefined ? items.salesRetail : items.sales;
+    const gpRaw = items.gpRetail !== undefined ? items.gpRetail : items.gp;
+    const salesSim = toSen(items.salesSim), salesRetail = toSen(retailRaw);
+    const gpBlank = gpRaw === undefined || gpRaw === null || gpRaw === '';
+    const cost = gpBlank ? 0 : salesRetail - toSen(gpRaw);   // COST = TCG卡牌+烟+饮料 销售 − Gross Profit（没填 GP 先当 0）
+    const water = items.water !== undefined ? items.water : items.tax;   // 旧资料的「税费」当水费
+    const income = [
+      {...L('salesSim', '赛车模拟器 + PS5', salesSim, 'manual'), cat:'sim'},
+      {...L('salesRetail', 'TCG卡牌 + 烟 + 饮料', salesRetail, 'manual'), cat:'retail'},
+      L('stockLossStaff', '员工分担货损（从薪水扣）', sum(all, 'stockLoss'), 'pay'),
+      L('otherIncome', '其他收入', toSen(items.otherIncome), 'manual')
+    ];
+    const expenses = [
+      L('rent', '租金', toSen(items.rent), 'fixed'),
+      L('electric', '电费', toSen(items.electric), 'fixed'),
+      L('water', '水费', toSen(water), 'fixed'),
+      L('internet', '网络', toSen(items.internet), 'fixed'),
+      // 薪资 = 总薪 − 迟到扣 − 早退扣 − 无薪假扣（公司实际要付的）
+      L('wagesFull', '员工薪资（全职）', sum(full, 'gross') - sum(full, 'late') - sum(full, 'early') - sum(full, 'unpaid'), 'pay'),
+      L('wagesPart', '兼职员工薪资', sum(r => !full(r), 'gross') - sum(r => !full(r), 'late') - sum(r => !full(r), 'early') - sum(r => !full(r), 'unpaid'), 'pay'),
+      L('epfEr', 'EPF（公司部分）', sum(all, 'epfEr'), 'pay'),
+      L('socsoEisEr', 'SOCSO + EIS（公司部分）', sum(all, 'socsoEr') + sum(all, 'eisEr'), 'pay'),
+      L('claimAds', '广告 Claim（Digital Marketing）', sum(dm, 'claim'), 'pay'),
+      L('cost', 'COST（TCG卡牌 + 烟 + 饮料：销售 − Gross Profit）', cost, 'calc'),
+      L('claimShop', 'Claim Shop（店内杂货）', toSen(items.claimShop), 'manual'),
+      L('other', '其他支出', toSen(items.other), 'manual')
+    ];
+    // 只记录、不算进 Net Profit 的项目
+    const records = [
+      L('tcgPurchase', 'TCG Purchase', toSen(items.tcgPurchase), 'record'),
+      L('vapePurchase', 'Vape Purchase', toSen(items.vapePurchase), 'record'),
+      L('inventoryPurchase', 'Inventory Purchase', toSen(items.inventoryPurchase), 'record')
+    ];
+    const ti = income.reduce((a, x) => a + toSen(x.amount), 0);
+    const te = expenses.reduce((a, x) => a + toSen(x.amount), 0);
+    return {
+      income, expenses, records, totalIncome: toRM(ti), totalExpense: toRM(te), net: toRM(ti - te),
+      margin: ti > 0 ? (ti - te) / ti : null,
+      epfEe: toRM(sum(all, 'epfEe')), socsoEisEe: toRM(sum(all, 'socsoEe') + sum(all, 'eisEe') + sum(all, 'lindungEe')),
+      otherClaims: rows.filter(r => !dm(r) && r.p.claim !== 0).map(r => ({name: r.emp.name, amount: r.p.claim})),
+      gpBlank: gpBlank && salesRetail > 0, gpOverSales: !gpBlank && toSen(gpRaw) > salesRetail,
+      sales: {sim: toRM(salesSim), retail: toRM(salesRetail), total: toRM(salesSim + salesRetail)},
+      grossProfit: {sim: toRM(salesSim), retail: toRM(salesRetail - cost), total: toRM(salesSim + salesRetail - cost)},
+      otherIncomeTotal: toRM(ti - salesSim - salesRetail),
+      paySales: pay ? {retail: String(pay.month.salesA ?? ''), gp: String(pay.month.gpA ?? ''), sim: String(pay.month.salesB ?? '')} : null,
+      hasPayroll: !!pay
+    };
+  }
+
+  // 资产：Cash on hand + Stock on hand + Bank Balance = Gross Asset；Gross Asset − Outstanding = Net Assets Value
+  function assets(items){
+    items = items || {};
+    const cash = toSen(items.cash), stock = toSen(items.stockOH), bank = toSen(items.bank), out = toSen(items.outstanding);
+    const filled = ['cash','stockOH','bank','outstanding'].some(k => items[k] !== undefined && items[k] !== '');
+    return {cash:toRM(cash), stock:toRM(stock), bank:toRM(bank), gross:toRM(cash + stock + bank), outstanding:toRM(out), nav:toRM(cash + stock + bank - out), filled};
+  }
+
+  /* ===== 考勤：读 Google Sheet 贴上来的排班 =====
+     Sheet 格式：A 栏是员工名字，下面 7 行 SUN..SAT；每星期两栏（日期、状态）。
+     状态格子的写法：WORK / OT / OFF / MC / LEAVE >2 / LEAVE <2 / LEAVE / UNPAID / OTHER
+       + LATE 20（迟到分钟）、OPEN LATE 15（开店迟到）、5 hours（兼职工时）、(原因) */
+  const WD = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+
+  // 把贴上来的表格（Google Sheet 复制 = 用 Tab 分开；CSV = 用逗号分开）变成二维阵列
+  function parseTable(text){
+    text = String(text || '').replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+    const delim = text.indexOf('\t') >= 0 ? '\t' : ',';
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++){
+      const ch = text[i];
+      if (q){ if (ch === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += ch; }
+      else if (ch === '"' && cell === '') q = true;
+      else if (ch === delim){ row.push(cell); cell = ''; }
+      else if (ch === '\n'){ row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += ch;
+    }
+    if (cell !== '' || row.length){ row.push(cell); rows.push(row); }
+    return rows;
+  }
+
+  // 一个格子 → {type, late, open, hours, reason, leaveEarly}；空格子 → null
+  function parseCell(raw){
+    let s = String(raw ?? '').replace(/\s+/g, ' ').trim();
+    if (!s) return null;
+    let reason = '';
+    // 括号：里面有 LATE 的是旧写法 OT(LATE 30min)，其他的是原因
+    s = s.replace(/[（(]([^）)]*)[）)]/g, (m, inner) => {
+      if (/late/i.test(inner)) return ' ' + inner + ' ';
+      if (inner.trim()) reason += (reason ? '；' : '') + inner.trim();
+      return ' ';
+    });
+    let U = s.toUpperCase().replace(/\s+/g, ' ').trim();
+    // 「MC NO SLIP」= 没有 MC slip（扣 AL/PH）；「扣AL」「扣 AL/PH」= 老板决定另外扣 1 天 AL/PH
+    let noSlip = false, deductAL = false;
+    U = U.replace(/\bNO\s*-?\s*SLIP\b/, () => { noSlip = true; return ' '; });
+    U = U.replace(/扣\s*(AL|PH)(\s*\/\s*(AL|PH|PB))?/, () => { deductAL = true; return ' '; }).replace(/\s+/g, ' ').trim();
+    const m0 = U.match(/^(UNPAID|OTHERS?|LEAVE|WORK|OFF|MC|OVERTIME|OT)\b/);
+    let type = m0 ? ({OTHERS:'OTHER', OVERTIME:'OT'}[m0[1]] || m0[1]) : null;
+    let late = 0, open = false, lateMissing = false, hours = null, early = 0, span = null;
+    // 班的时间（打卡 App 用）：1:30PM-10:30PM、8PM-1AM → 几小时（span），本身不影响计算
+    const tm = U.match(/(\d{1,2})(?:[:.](\d{2}))?\s*([AP])M\s*(?:-|–|—|TO)\s*(\d{1,2})(?:[:.](\d{2}))?\s*([AP])M/);
+    if (tm){
+      const clk = (h, m, ap) => (Number(h) % 12 + (ap === 'P' ? 12 : 0)) * 60 + (Number(m) || 0);
+      let a = clk(tm[1], tm[2], tm[3]), b = clk(tm[4], tm[5], tm[6]); if (b <= a) b += 1440;
+      span = (b - a) / 60; U = U.replace(tm[0], ' ');
+    }
+    // 早退（打卡 App 写的）：EARLY 30 = 提早 30 分钟走
+    const em = U.match(/EARLY\s*(\d+)\s*(?:MINUTES?|MINS?|M)?(?![A-Z])/);
+    if (em){ early = Number(em[1]); U = U.replace(em[0], ' '); }
+    const lm = U.match(/(OPEN\s*)?LATE\s*(\d+(?:\.\d+)?)?\s*(HOURS?|HRS?|H|MINUTES?|MINS?|M)?(?![A-Z])/);
+    if (lm){
+      open = !!lm[1];
+      if (lm[2] === undefined) lateMissing = true;
+      else late = Math.round(Number(lm[2]) * (/^H/.test(lm[3] || '') ? 60 : 1));
+      U = U.replace(lm[0], ' ');
+    }
+    const hm = U.match(/(\d+(?:\.\d+)?)\s*(HOURS?|HRS?|H)(?![A-Z])/);
+    if (hm) hours = Number(hm[1]);
+    if (!type) type = (hours !== null || lm || deductAL || span !== null) ? 'WORK' : 'UNKNOWN';
+    return {type, late, open, lateMissing, hours, reason, ...(early ? {early} : {}), ...(span !== null ? {span} : {}), leaveEarly: type === 'LEAVE' && />\s*2/.test(U), noSlip: type === 'MC' && noSlip, deductAL, raw: String(raw).trim()};
+  }
+
+  // 名字比对用：去掉 (PT)/(PB)、大小写、符号
+  function normName(s){ return String(s || '').toUpperCase().replace(/[（(][^）)]*[）)]/g, ' ').replace(/[^A-Z0-9一-鿿]+/g, ' ').trim(); }
+
+  // 整张表 → 每位员工每天的格子
+  // ym = 'YYYY-MM'；branch = 只读这个分行的部分（Sheet 有分行标题才用得到）
+  function parseRoster(text, ym, branch){
+    let rows = parseTable(text);
+    // 星期几（SUN..SAT）那一栏当 A 栏：复制时没从 A 栏开始也读得到
+    const wdCol = {}; rows.forEach(row => row.forEach((v, c) => { if (/^(SUN|MON|TUE|WED|THU|FRI|SAT)[A-Z]*$/i.test(String(v).trim())) wdCol[c] = (wdCol[c] || 0) + 1; }));
+    const c0 = Object.keys(wdCol).map(Number).sort((a, b) => wdCol[b] - wdCol[a] || a - b)[0] || 0;
+    if (c0) rows = rows.map(row => row.slice(c0));
+    const [Y, M] = ym.split('-').map(Number);
+    const dim = new Date(Y, M, 0).getDate();
+    const A = r => String((rows[r] || [])[0] ?? '').trim();
+    const wdOf = r => { const m = A(r).toUpperCase().match(/^(SUN|MON|TUE|WED|THU|FRI|SAT)[A-Z]*$/); return m ? WD.indexOf(m[1]) : -1; };
+    const starts = [];
+    for (let r = 0; r < rows.length; r++) if (wdOf(r) >= 0 && (r === 0 || wdOf(r-1) < 0)) starts.push(r);
+    // 名字 = 星期几上面最近的 A 栏文字；其他 A 栏文字当分行标题
+    const nameRows = new Set(); const blocks = [];
+    starts.forEach(r0 => {
+      let nr = -1; for (let r = r0 - 1; r >= Math.max(0, r0 - 3); r--){ if (wdOf(r) >= 0) break; if (A(r)){ nr = r; break; } }
+      if (nr >= 0) nameRows.add(nr);
+      blocks.push({r0, nr});
+    });
+    const sectionAt = r => { for (let k = r; k >= 0; k--) if (A(k) && wdOf(k) < 0 && !nameRows.has(k)) return A(k); return ''; };
+    const warnings = []; let out = [];
+    blocks.forEach(({r0, nr}) => {
+      if (nr < 0) return;
+      const days = {}; const dup = [];
+      let r1 = r0; while (r1 < rows.length && wdOf(r1) >= 0) r1++;
+      // 日期栏：有 2 格以上是数字（第一个星期可以只有 1 格）。旁边说明栏偶尔的数字不算
+      const isNum = v => /^\d{1,2}$/.test(String(v ?? '').trim());
+      const cnt = {}; for (let r = r0; r < r1; r++) (rows[r] || []).forEach((v, c) => { if (c > 0 && isNum(v)) cnt[c] = (cnt[c] || 0) + 1; });
+      const cols = Object.keys(cnt).map(Number).sort((a, b) => a - b);
+      const dateCols = new Set(cols.filter((c, i) => cnt[c] >= 2 || i === 0));
+      for (let r = r0; r < r1; r++){
+        const w = wdOf(r); const row = rows[r];
+        for (let c = 1; c < row.length; c++){
+          const v = String(row[c] ?? '').trim();
+          if (!dateCols.has(c) || !isNum(v)) continue;
+          const d = Number(v);
+          // 日期要对得上星期几，才算这个月的（排除上个月、下个月的日期）
+          if (d < 1 || d > dim || new Date(Y, M-1, d).getDay() !== w) continue;
+          const cell = parseCell(row[c+1]);
+          if (days[d] && cell) dup.push(d);      // 同一天写了两次：用第一个
+          else if (!days[d]) days[d] = cell;
+        }
+      }
+      out.push({name: A(nr), section: sectionAt(nr), days, dup});
+    });
+    const sections = [...new Set(out.map(b => b.section).filter(Boolean))];
+    if (branch && sections.length){
+      const nb = normName(branch);
+      const mine = out.filter(b => { const ns = normName(b.section); return ns && (ns.includes(nb) || nb.includes(ns)); });
+      if (mine.length) out = mine;
+      else warnings.push(`Sheet 上的分行（${sections.join('、')}）跟设定的分行「${branch}」对不上，所以全部都读了。`);
+    }
+    const filled = out.reduce((a, b) => a + Object.values(b.days).filter(Boolean).length, 0);
+    return {blocks: out, dim, warnings, filled};
+  }
+
+  // Google Sheet 复制出来的 HTML 表格 → 用 Tab 分开的文字（合并的格子要占位）
+  function htmlTableToTsv(html){
+    if (typeof DOMParser === 'undefined') return '';
+    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    const table = doc.querySelector('table'); if (!table) return '';
+    const grid = []; const taken = {};
+    [...table.querySelectorAll('tr')].forEach((tr, r) => {
+      grid[r] = grid[r] || []; let c = 0;
+      [...tr.children].forEach(td => {
+        while (taken[r + ',' + c]) c++;
+        const rs = Number(td.getAttribute('rowspan')) || 1, cs = Number(td.getAttribute('colspan')) || 1;
+        for (let i = 0; i < rs; i++) for (let j = 0; j < cs; j++){ taken[(r + i) + ',' + (c + j)] = 1; (grid[r + i] = grid[r + i] || [])[c + j] = (i || j) ? '' : td.textContent.replace(/[\t\n\r]+/g, ' ').trim(); }
+        c += cs;
+      });
+    });
+    return grid.map(row => Array.from(row, v => v ?? '').join('\t')).join('\n');
+  }
+
+  // Sheet 上的名字 ↔ 系统员工
+  function matchRoster(blocks, staff){
+    const map = {}; const used = new Set();
+    staff.forEach(emp => {
+      const n = normName(emp.name); if (!n) return;
+      let i = blocks.findIndex((b, k) => !used.has(k) && normName(b.name) === n);
+      if (i < 0){
+        const c = blocks.map((b, k) => k).filter(k => { const bn = normName(blocks[k].name); return !used.has(k) && bn && (bn.startsWith(n + ' ') || n.startsWith(bn + ' ')); });
+        if (c.length === 1) i = c[0];
+      }
+      if (i >= 0){ map[emp.id] = blocks[i]; used.add(i); }
+    });
+    return {map, unmatchedSheet: blocks.filter((b, k) => !used.has(k)).map(b => b.name), unmatchedStaff: staff.filter(e => !map[e.id]).map(e => e.name)};
+  }
+
+  // 迟到：5 分钟内不扣；之后每 30 分钟算半小时（6–30 分钟扣 0.5 小时，31–60 分钟扣 1 小时……）
+  function lateHalfHours(min){ return min > 5 ? Math.ceil(min / 30) : 0; }
+
+  // 一位员工一个月的考勤结果
+  // days = parseRoster 的 days；plan = 原本排班的 days（可以没有）
+  /* opts.punchFrom = 打卡 App 开始的日期（'YYYY-MM-DD'，设定里填）。那天起：
+       - 全职「OT 2.5 hours」= 加班 2.5 小时，每小时 底薪÷26÷8×1.5（只写 OT 没写小时的照旧算一次）
+       - 兼职 LATE / EARLY 只标记，不另外扣（工时本来就按打卡算）
+     EARLY n（早退，打卡 App 写的）：全职跟迟到一样，每 30 分钟扣半小时，没有全勤 */
+  function attendanceOf(emp, days, ym, plan, opts){
+    const punchFrom = (opts && opts.punchFrom) || '';
+    const [Y, M] = ym.split('-').map(Number);
+    const dim = new Date(Y, M, 0).getDate();
+    const hourly = emp.payType === 'hourly';
+    const eligible = !!(emp.eligible || {}).attendance;
+    const r = {hourly, eligible, workDays:0, otCount:0, otHours:0, hours:0, off:0, late:[], halfHours:0, early:[], earlyHalf:0, lateFlag:[], openLate:[], mc:[], mcNoSlip:[], leaveEarly:[], leaveLate:[], unpaid:[], other:[],
+      deductAL:[], leaveEvents:[], missing:[], unknown:[], lateMissing:[], notes:[], diffs:[]};
+    const defHours = d => { const w = new Date(Y, M-1, d).getDay(); return (w === 0 || w === 6) ? 6 : 5; };   // 兼职：平日 5 小时、周末 6 小时
+    for (let d = 1; d <= dim; d++){
+      const c = days ? days[d] : null;
+      if (!c){ r.missing.push(d); continue; }
+      const t = c.type;
+      const punched = !!punchFrom && `${ym}-${String(d).padStart(2, '0')}` >= punchFrom;
+      if (t === 'UNKNOWN'){ r.unknown.push({d, raw: c.raw}); continue; }
+      if (t === 'WORK' || t === 'OT' || t === 'OTHER'){
+        r.workDays++;
+        if (t === 'OT' && !hourly){ if (punched && c.hours !== null) r.otHours += c.hours; else r.otCount++; }
+        if (hourly){
+          let h = c.hours;
+          if (h === null && c.span != null){ h = c.span; r.notes.push(`${d}日 没有打卡结果，按排班时间算 ${h} 小时`); }
+          if (h === null){
+            h = defHours(d) + (t === 'OT' ? 3 : 0);
+            if (t === 'OTHER') r.notes.push(`${d}日 OTHER 没写做了几小时，先算 ${h} 小时`);
+            else if (t === 'OT') r.notes.push(`${d}日 OT 没写小时，先算 ${h} 小时`);
+          }
+          r.hours += h;
+        }
+      }
+      if (t === 'OTHER') r.other.push(d);
+      if (t === 'OFF') r.off++;
+      if (t === 'MC'){ r.mc.push(d); if (c.noSlip) r.mcNoSlip.push(d); r.leaveEvents.push({d, k: c.noSlip ? 'MCNS' : 'MC'}); }
+      if (t === 'LEAVE'){ (c.leaveEarly ? r.leaveEarly : r.leaveLate).push(d); r.leaveEvents.push({d, k: c.leaveEarly ? 'L>2' : 'L<2'}); }
+      if (c.deductAL){ r.deductAL.push(d); r.leaveEvents.push({d, k:'AL'}); }
+      if (t === 'UNPAID') r.unpaid.push(d);
+      if (c.lateMissing) r.lateMissing.push(d);
+      const h = lateHalfHours(c.late);
+      if (h && hourly && punched) r.lateFlag.push({d, min: c.late});      // 兼职（打卡后）：只标记
+      else if (h){ r.late.push({d, min: c.late, half: h}); r.halfHours += h; if (c.open) r.openLate.push(d); }
+      if (c.early){
+        if (hourly) r.lateFlag.push({d, min: c.early, early: true});
+        else { const e = Math.ceil(c.early / 30); r.early.push({d, min: c.early, half: e}); r.earlyHalf += e; }
+      }
+      // 跟原本排班比较：上班种类不同（兼职再比工时）就要写原因
+      const p = plan ? plan[d] : null;
+      if (p && p.type !== 'UNKNOWN'){
+        const kind = x => x.type === 'LEAVE' ? 'LEAVE' : x.type;
+        const changed = kind(p) !== kind(c) || (hourly && p.hours !== null && c.hours !== null && p.hours !== c.hours);
+        if (changed) r.diffs.push({d, plan: p.raw, actual: c.raw, reason: c.reason});
+      }
+    }
+    r.hours = Math.round(r.hours * 100) / 100;
+    r.otHours = Math.round(r.otHours * 100) / 100;
+    r.lateHours = r.halfHours / 2;
+    r.earlyHours = r.earlyHalf / 2;
+    const why = [];
+    if (r.late.length) why.push('迟到 ' + r.late.map(x => x.d + '日').join('、'));
+    if (r.early.length) why.push('早退 ' + r.early.map(x => x.d + '日').join('、'));
+    if (r.mc.length) why.push('MC ' + r.mc.map(d => d + '日').join('、'));
+    if (r.leaveLate.length) why.push('两星期内请假 ' + r.leaveLate.map(d => d + '日').join('、'));
+    if (r.unpaid.length) why.push('无薪假 ' + r.unpaid.map(d => d + '日').join('、'));
+    if (r.other.length) why.push('早退 / 其他 ' + r.other.map(d => d + '日').join('、'));
+    if (r.deductAL.length) why.push('扣 AL/PH ' + r.deductAL.map(d => d + '日').join('、'));
+    if (r.lateMissing.length) why.push('迟到没写几分钟 ' + r.lateMissing.map(d => d + '日').join('、'));
+    if (r.missing.length) why.push(`有 ${r.missing.length} 天没写`);
+    if (r.unknown.length) why.push('有格子看不懂');
+    r.noFullReasons = why;
+    r.fullAttendance = eligible && !why.length;
+    return r;
+  }
+
+  /* ===== 假期 AL/PH/MC（2027 年 1 月起）=====
+     - 只有「已转正的全职员工」可以用。还没转正（PB）/ 兼职：LEAVE、MC 都当无薪假。
+     - 从入职起，每个月 1 号 +1 AL、+1 PH（还没转正也照算，转正后才能用）。
+       AL 最多 12 天，任职满 1 年 13、满 2 年 14……最多 16；PH 最多 11。AL 和 PH 合在一起扣。
+     - MC：转正后一次过 7 天。
+     - 每年 1 月 1 日刷新：前一年用过的不算，AL/PH = 累计到当天的天数，MC = 7 天（前一年剩下的作废）。
+     - 扣法（按日期顺序）：LEAVE >2 / LEAVE <2 / MC NO SLIP / 扣AL → 扣 AL/PH；MC → 先扣 MC，MC 完了扣 AL/PH。
+       都不够 → 变无薪假（底薪 ÷ 26）。
+     - Encashment：任职满 1 年，12 月（或离职那个月）用剩下的 AL/PH 换钱，最多 10 天，每天 底薪 ÷ 26 × 1.5。 */
+  const LEAVE_FROM = '2027-01';
+  const pad2 = n => String(n).padStart(2, '0');
+  const isoDay = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
+  const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+  // 入职后到 date 为止经过了几个「1 号」（入职那天不算：5/1 入职 → 6/1 才 +1）
+  function leaveCredits(joined, date){
+    if (!isDate(joined) || !isDate(date) || date <= joined) return 0;
+    const [jy, jm] = joined.split('-').map(Number), [y, m] = date.split('-').map(Number);
+    return Math.max(0, (y * 12 + m) - (jy * 12 + jm));
+  }
+  // 到 date 为止任职满几年
+  function yearsServed(joined, date){
+    if (!isDate(joined) || !isDate(date) || date < joined) return 0;
+    const [jy, jm, jd] = joined.split('-').map(Number), [y, m, d] = date.split('-').map(Number);
+    let n = y - jy; if (m < jm || (m === jm && d < jd)) n--;
+    return Math.max(0, n);
+  }
+  // 已转正的全职员工（date 那天）
+  function leaveEligible(emp, date){ return employmentOf(emp) === 'full' && isDate(emp.confirmed) && emp.confirmed <= date; }
+  // date 那天：今年累计的 AL、PH，MC 有几天，能不能用
+  function leaveEntitled(emp, date){
+    const n = leaveCredits(emp.joined, date), eligible = leaveEligible(emp, date);
+    const alCap = Math.min(16, 12 + yearsServed(emp.joined, date));
+    return {al: Math.min(n, alCap), ph: Math.min(n, 11), mc: eligible ? 7 : 0, eligible, alCap};
+  }
+  const ENCASH_MAX = 10;
+  // 这个月可以填 Encashment 吗？（月底那天任职满 1 年、已转正的全职月薪员工）
+  function encashAllowed(emp, ym){
+    if (ym < LEAVE_FROM || emp.payType === 'hourly') return {ok:false, why:''};
+    const [Y, M] = ym.split('-').map(Number); const last = isoDay(Y, M, new Date(Y, M, 0).getDate());
+    if (!leaveEligible(emp, last)) return {ok:false, why: employmentOf(emp) === 'full' ? '还没转正' : '兼职没有假期'};
+    if (yearsServed(emp.joined, last) < 1) return {ok:false, why: isDate(emp.joined) ? '任职未满 1 年' : '员工资料没有入职日期'};
+    return {ok:true, why:''};
+  }
+  // 一个月的假期。events = attendanceOf 的 leaveEvents；used = 今年在这个月之前用了多少 {ap, mc}
+  // 回传：paid（扣了假期的日子）、unpaid（变无薪假的日子）、noFull（因此没全勤）、月底余额、encashment
+  function leaveMonth(emp, ym, events, used, encashDays){
+    if (ym < LEAVE_FROM || emp.payType === 'hourly') return null;
+    const [Y, M] = ym.split('-').map(Number); const dim = new Date(Y, M, 0).getDate();
+    const u = {ap: (used && used.ap) || 0, mc: (used && used.mc) || 0};
+    const r = {paid: [], unpaid: [], noFull: []};
+    [...(events || [])].sort((a, b) => a.d - b.d).forEach(ev => {
+      const e = leaveEntitled(emp, isoDay(Y, M, ev.d));
+      const ap = e.eligible ? e.al + e.ph - u.ap : 0, mc = e.eligible ? e.mc - u.mc : 0;
+      let from = '';
+      if (ev.k === 'MC' && mc >= 1){ u.mc++; from = 'MC'; }
+      else if (ap >= 1){ u.ap++; from = 'AL/PH'; }
+      if (from){ r.paid.push({d: ev.d, k: ev.k, from}); return; }
+      const why = !e.eligible ? (employmentOf(emp) === 'full' ? '还没转正' : '兼职没有假期') : ev.k === 'MC' ? 'MC 和 AL/PH 都用完了' : 'AL/PH 用完了';
+      r.unpaid.push({d: ev.d, k: ev.k, why});
+      if (ev.k === 'L>2') r.noFull.push(ev.d);   // LEAVE >2 本来有全勤，变无薪假就没有
+    });
+    const end = leaveEntitled(emp, isoDay(Y, M, dim));
+    const apBefore = end.al + end.ph - u.ap;          // 月底、encashment 之前剩下的 AL/PH
+    const enc = Math.max(0, Number(encashDays) || 0);
+    const allow = encashAllowed(emp, ym);
+    r.encash = enc;
+    r.encashError = !enc ? '' : !allow.ok ? `${allow.why}，不能 Encashment` : enc > ENCASH_MAX ? `Encashment 最多 ${ENCASH_MAX} 天` :
+      enc !== Math.floor(enc) ? 'Encashment 要填整数天' : enc > apBefore ? `Encashment 不能超过剩下的 AL/PH（${apBefore} 天）` : '';
+    if (allow.ok && !r.encashError) u.ap += enc;
+    r.used = u;
+    r.end = {eligible: end.eligible, al: end.al, ph: end.ph, mc: end.mc, ap: end.al + end.ph - u.ap, mcLeft: end.mc - u.mc, apBefore};
+    return r;
+  }
+  // 同一年连续几个月：months = [{ym, events, encashDays}]（按月份排好）
+  function leaveRun(emp, months){
+    let used = {ap: 0, mc: 0}; const byMonth = {};
+    (months || []).forEach(x => { const r = leaveMonth(emp, x.ym, x.events, used, x.encashDays); if (r){ used = r.used; byMonth[x.ym] = r; } });
+    return {byMonth, used};
+  }
+
+  const VERSION = '2027.01-3';   // 计算方式版本：保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记）
+  return {VERSION, epf, socso, eis, commissionRate, allowance, payslip, assets, stockLossSplit, month, employmentOf, isDigitalMarketing, rentFor, accounts,
+    parseTable, parseCell, parseRoster, matchRoster, lateHalfHours, attendanceOf, htmlTableToTsv,
+    LEAVE_FROM, ENCASH_MAX, leaveCredits, yearsServed, leaveEligible, leaveEntitled, encashAllowed, leaveMonth, leaveRun};
+})();
+if (typeof module !== 'undefined') module.exports = Calc;
+</script>
+
+<!-- ================= 介面 ================= -->
+<script>
+const KEY = 'salaryApp_v1';
+const DEFAULTS = {
+  settings: {
+    company:{name:'', reg:'', addr:'', epf:'', branch:'Kebun Teh'},
+    accounts:{rent:0, rentNew:0, rentNewFrom:'', internet:0},
+    commission:{t1:75000, r1:1.67, t2:130000, r2:1.84, r3:2.34},
+    allowance:[{above:45000, amount:300},{above:52000, amount:450},{above:65000, amount:800}],
+    attendanceBonus:200, defaultOt:50, mode:'basic', punchFrom:'',
+    stockLoss:{companyPct:50, slots:3}
+  },
+  employees: [], months: {}, accounts: {}, meta: {}
+};
+
+/* ---------- 资料 ---------- */
+function normalize(d){
+  const b = structuredClone(DEFAULTS.settings); const s = (d && d.settings) || {};
+  return {
+    settings: {...b, ...s,
+      company:{...b.company, ...(s.company||{})},
+      commission:{...b.commission, ...(s.commission||{})},
+      stockLoss:{...b.stockLoss, ...(s.stockLoss||{})},
+      accounts:{...b.accounts, ...(s.accounts||{})},
+      allowance: Array.isArray(s.allowance) && s.allowance.length ? s.allowance : b.allowance},
+    employees: Array.isArray(d && d.employees) ? d.employees : [],
+    months: (d && d.months && typeof d.months === 'object') ? d.months : {},
+    accounts: (d && d.accounts && typeof d.accounts === 'object') ? d.accounts : {},
+    meta: {...((d && d.meta) || {})}
+  };
+}
+/* ---------- 小工具 ---------- */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const fmt = n => (Number(n)||0).toLocaleString('en-MY',{minimumFractionDigits:2, maximumFractionDigits:2});
+const rm = n => 'RM ' + fmt(n);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const ym = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;  // 用本地时间，不用 UTC
+const shiftMonth = (m, k) => { const [y,mo] = m.split('-').map(Number); return ym(new Date(y, mo-1+k, 1)); };
+const monthLabel = m => { if(!m) return ''; const [y,mo] = m.split('-'); return `${y}年${Number(mo)}月`; };
+const daysSince = t => t ? Math.floor((Date.now() - t) / 86400000) : null;
+const when = t => new Date(t).toLocaleString('zh-CN', {year:'numeric', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'});
+let toastTimer;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.remove('hide'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hide'), 3200); }
+
+let db = (() => { if (!window.__CLOUD_OFF__) return normalize({}); try{ const raw = localStorage.getItem(KEY); if (raw) return normalize(JSON.parse(raw)); }catch(e){ console.warn(e); } return normalize({}); })();
+
+/* ---------- 云端（Supabase GR6-HQ）：登入、读取、保存（2026-12-20 起）----------
+   资料存在云端 payroll_state（整份就是以前的 salaryApp_v1）。老板 (owner) 能改；股东 (viewer) 只能看。
+   每次保存送整份资料 + rev，rev 对不上 = 别的电脑改过 → 不盖掉。云端每天自动备份，每次保存都记进 LOG（audit_log）。
+   这台电脑的 localStorage 只当作老板的暂存：还没上传成功的改动记在 salaryApp_pending。测试用 window.__CLOUD_OFF__ = true 关掉云端。 */
+const CLOUD_URL = 'https://efocqikyqxrbtocpxyoj.supabase.co';
+const CLOUD_KEY = 'sb_publishable_BUYMT01KKP1Bf_a5HRwPrQ_HUQhm7m3';
+const SESSION_KEY = 'gr6hq_session', PENDING_KEY = 'salaryApp_pending';
+const cloudOn = !window.__CLOUD_OFF__;
+const cloud = {session:null, role:'', email:'', name:'', rev:0, data:null, saving:false, queued:[], failed:false, savedAt:0, retryT:null};
+const isViewer = () => cloudOn && cloud.role !== 'owner';
+
+function saveSession(s){ cloud.session = s; if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); }
+async function authToken(grant, body){
+  let r;
+  try{ r = await fetch(`${CLOUD_URL}/auth/v1/token?grant_type=${grant}`, {method:'POST', headers:{apikey:CLOUD_KEY, 'Content-Type':'application/json'}, body:JSON.stringify(body)}); }
+  catch(e){ return {error:'连不上网络，请检查网络再试'}; }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) return {error: /invalid/i.test(j.error_description || j.msg || j.error || '') ? 'Email 或密码不对' : '登入失败，请再试一次', status:r.status};
+  const s = {access_token:j.access_token, refresh_token:j.refresh_token, expires_at:j.expires_at || Math.floor(Date.now()/1000) + (j.expires_in || 3600), user:{id:j.user.id, email:j.user.email}};
+  saveSession(s); return {session:s};
+}
+async function freshToken(){
+  const s = cloud.session; if (!s) return null;
+  if (s.expires_at * 1000 - Date.now() > 60000) return s.access_token;
+  const r = await authToken('refresh_token', {refresh_token:s.refresh_token});
+  if (r.session) return r.session.access_token;
+  if (r.status && r.status < 500) saveSession(null);   // refresh token 不能用了 → 要重新登入
+  return null;
+}
+// 叫云端：回传 {ok, status, json}；没登入 / 登入过期 → status 401
+async function api(path, opt = {}){
+  const tok = await freshToken();
+  if (!tok) return {ok:false, status: cloud.session ? 0 : 401, json:null};
+  let r;
+  try{ r = await fetch(CLOUD_URL + path, {method:opt.method || 'GET', headers:{apikey:CLOUD_KEY, Authorization:'Bearer ' + tok, 'Content-Type':'application/json', ...(opt.headers || {})}, body: opt.body === undefined ? undefined : JSON.stringify(opt.body)}); }
+  catch(e){ return {ok:false, status:0, json:null}; }
+  const json = await r.json().catch(() => null);
+  return {ok:r.ok, status:r.status, json};
+}
+
+// 读云端：谁登入、资料
+async function cloudLoad(){
+  const uid = cloud.session.user.id;
+  const u = await api(`/rest/v1/hq_users?select=role,email,name&user_id=eq.${uid}`);
+  if (!u.ok) return {error: u.status === 401 ? 'login' : '连不上云端，请检查网络再试'};
+  if (!u.json.length) return {error:'这个账号还没有权限用薪资系统，请老板开通'};
+  Object.assign(cloud, {role:u.json[0].role, email:u.json[0].email, name:u.json[0].name});
+  const st = await api('/rest/v1/payroll_state?select=data,rev,updated_at,updated_by&id=eq.1');
+  if (!st.ok || !st.json.length) return {error: st.status === 401 ? 'login' : '连不上云端，请检查网络再试'};
+  cloud.rev = st.json[0].rev; cloud.data = st.json[0].data;
+  return {ok:true};
+}
+
+// 老板第一次登入 / 这台电脑有还没上传的改动 → 决定用哪一份
+function localCopy(){ try{ const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; }catch(e){ return null; } }
+function backupName(tag){ const d = new Date(); return `薪资备份_${tag}_${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`; }
+// 这台电脑云端以前的资料（从来没跟云端对过的）要被换掉之前：下载一份 + 在这台电脑留一份
+const SYNCED_KEY = 'salaryApp_cloudSynced', BEFORE_CLOUD_KEY = 'salaryApp_v1_beforeCloud';
+function keepLocal(local, why){
+  if (!localStorage.getItem(BEFORE_CLOUD_KEY)) localStorage.setItem(BEFORE_CLOUD_KEY, JSON.stringify(local));
+  download(backupName('这台电脑原本的资料'), JSON.stringify(local, null, 2), 'application/json');
+  alert(why + '\n\n为了安全，系统已下载一份这台电脑原本的资料（文件名「薪资备份_这台电脑原本的资料」），这台电脑也另外留了一份。需要的话把那份文件交给 Claude。');
+}
+async function pickData(){
+  if (cloud.role !== 'owner'){ db = normalize(structuredClone(cloud.data || {})); return; }
+  const local = localCopy(); let pending = null; try{ pending = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); }catch(e){}
+  const hasLocal = local && ((local.employees || []).length || Object.keys(local.months || {}).length || Object.keys(local.accounts || {}).length);
+  const synced = localStorage.getItem(SYNCED_KEY);
+  if (!cloud.data){
+    if (hasLocal){
+      if (confirm(`云端还没有资料。\n这台电脑有 ${(local.employees || []).length} 位员工、${Object.keys(local.months || {}).length} 个月的薪资、${Object.keys(local.accounts || {}).length} 个月的月账。\n\n按「确定」把这台电脑的资料上传到云端。`)){
+        db = normalize(local); localStorage.setItem(SYNCED_KEY, '1'); persist('第一次上传（这台电脑的资料）'); return;
+      }
+      keepLocal(local, '你选了不上传。这台电脑的资料没有删掉，但现在显示的是空的云端。');
+    } else {
+      alert('云端还没有资料，这台电脑也没有。\n\n如果薪资资料在另一台电脑，请先在那台电脑打开并上传；上传前这里先不要改任何东西。');
+    }
+    db = normalize({}); return;
+  }
+  if (pending && hasLocal){
+    if (pending.rev === cloud.rev){ db = normalize(local); localStorage.setItem(SYNCED_KEY, '1'); persist('上传之前没存到云端的改动'); return; }
+    download(backupName('这台电脑没上传的'), JSON.stringify(local, null, 2), 'application/json');
+    alert('这台电脑有之前没存到云端的改动，但云端已经被别的电脑改过。\n\n为了不盖掉，系统已下载一份这台电脑的资料（文件名「薪资备份_这台电脑没上传的」），现在用云端最新的资料。需要的话把那份文件交给 Claude 对照。');
+    localStorage.removeItem(PENDING_KEY);
+  } else if (hasLocal && !synced && JSON.stringify(normalize(structuredClone(local))) !== JSON.stringify(normalize(structuredClone(cloud.data)))){
+    keepLocal(local, '云端已经有资料，跟这台电脑原本的资料不一样。现在改用云端的资料。');
+  }
+  db = normalize(structuredClone(cloud.data));
+  localStorage.setItem(KEY, JSON.stringify(db)); localStorage.setItem(SYNCED_KEY, '1');
+}
+
+// 保存到云端：一次只送一个，最后一次一定送最新的资料
+function cloudQueue(label){
+  if (!localStorage.getItem(PENDING_KEY)) localStorage.setItem(PENDING_KEY, JSON.stringify({rev: cloud.rev}));
+  cloud.queued.push(label || '保存'); cloudFlush();
+}
+async function cloudFlush(){
+  if (cloud.saving || !cloud.queued.length) return;
+  clearTimeout(cloud.retryT); cloud.saving = true; renderCloud();
+  const labels = cloud.queued.splice(0), snap = JSON.parse(JSON.stringify(db));
+  const r = await api('/rest/v1/rpc/payroll_save', {method:'POST', body:{p_data:snap, p_rev:cloud.rev, p_action:[...new Set(labels)].join('；').slice(0, 200)}});
+  cloud.saving = false;
+  if (r.ok && r.json && r.json.conflict){ cloud.queued = []; return onConflict(); }
+  if (r.ok && r.json && r.json.ok){
+    cloud.rev = r.json.rev; cloud.data = snap; cloud.failed = false; cloud.savedAt = Date.now();
+    if (cloud.queued.length) localStorage.setItem(PENDING_KEY, JSON.stringify({rev: cloud.rev})); else localStorage.removeItem(PENDING_KEY);
+    renderCloud(); cloudFlush(); return;
+  }
+  cloud.queued.unshift(...labels); cloud.failed = true; renderCloud();
+  if (r.status === 401){ showLogin('登入过期了，请重新登入（你的改动还在，登入后会自动存到云端）'); return; }
+  cloud.retryT = setTimeout(cloudFlush, 15000);
+}
+async function onConflict(){
+  download(backupName('这台电脑没存到的'), JSON.stringify(db, null, 2), 'application/json');
+  alert('另一台电脑（或另一个窗口）刚刚改过资料。\n\n为了不盖掉，你这台电脑刚才的改动没有存到云端：系统已下载一份这台电脑的资料，现在载入云端最新的资料。请重新做刚才那一步。');
+  localStorage.removeItem(PENDING_KEY);
+  const r = await cloudLoad(); if (r.ok){ db = normalize(structuredClone(cloud.data || {})); localStorage.setItem(KEY, JSON.stringify(db)); }
+  cloud.failed = false; restart();
+}
+window.addEventListener('beforeunload', e => { if (cloudOn && (cloud.saving || cloud.queued.length)){ e.preventDefault(); e.returnValue = ''; } });
+
+// LOG 用：员工哪些栏位改了（改之前 → 改之后）
+const STAFF_LABEL = {name:'名字', ic:'IC', position:'职位', branch:'分行', joined:'入职', confirmed:'转正', bank:'银行', acc:'户口', epfNo:'EPF号码', socsoNo:'SOCSO号码',
+  payType:'薪资方式', employment:'全职/兼职', basic:'底薪', hourlyRate:'时薪', otRate:'加班费', statutory:'EPF/SOCSO', lindung:'LINDUNG', active:'在职', eligible:'抽成/津贴/全勤'};
+function staffDiff(a, b){
+  const v = x => typeof x === 'object' && x ? JSON.stringify(x) : String(x ?? '');
+  return Object.keys(b).filter(k => v(a[k]) !== v(b[k])).map(k => `${STAFF_LABEL[k] || k} ${v(a[k]) || '空'}→${v(b[k]) || '空'}`).join('，').slice(0, 150);
+}
+function persist(label){
+  if (isViewer()){
+    toast('你只能看，不能改');
+    db = normalize(structuredClone(cloud.data || {})); setTimeout(restart, 0);
+    return false;
+  }
+  try{ localStorage.setItem(KEY, JSON.stringify(db)); }
+  catch(e){ if (!cloudOn){ toast('浏览器无法保存资料，请马上到「备份」下载备份'); return false; } }
+  if (cloudOn) cloudQueue(label);
+  return true;
+}
+
+// 侧边：云端状态、谁登入、登出、改密码
+function renderCloud(){
+  const box = $('#sideCloud'); if (!box) return;
+  if (!cloudOn || !cloud.role){ box.hidden = true; return; }
+  box.hidden = false;
+  const st = cloud.saving ? '<span class="cs saving">正在存到云端…</span>'
+    : cloud.failed ? '<span class="cs fail">⚠ 还没存到云端，正在重试</span>'
+    : cloud.role !== 'owner' ? '<span class="cs ok">☁ 云端资料（只能看）</span>'
+    : `<span class="cs ok">☁ 已存到云端${cloud.savedAt ? ' · ' + new Date(cloud.savedAt).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}) : ''}</span>`;
+  box.innerHTML = `${st}<span class="who">${esc(cloud.email)}${cloud.role !== 'owner' ? ' · 股东' : ''}</span>
+    <span class="acts"><button type="button" id="cl-pw">改密码</button><button type="button" id="cl-out">登出</button></span>`;
+  $('#cl-out').onclick = logout; $('#cl-pw').onclick = changePassword;
+}
+async function logout(){
+  if (cloud.saving || cloud.queued.length){ if (!confirm('还有改动没存到云端，登出的话这些改动会留在这台电脑，下次登入时再上传。确定登出？')) return; }
+  const tok = cloud.session && cloud.session.access_token;
+  if (tok) fetch(`${CLOUD_URL}/auth/v1/logout`, {method:'POST', headers:{apikey:CLOUD_KEY, Authorization:'Bearer ' + tok}}).catch(() => {});
+  saveSession(null);
+  if (cloud.role !== 'owner') localStorage.removeItem(KEY);
+  location.reload();
+}
+async function changePassword(){
+  const p1 = prompt('新密码（至少 8 个字）'); if (p1 === null) return;
+  if (p1.length < 8) return toast('密码至少要 8 个字');
+  const p2 = prompt('再输入一次新密码'); if (p2 === null) return;
+  if (p1 !== p2) return toast('两次输入的密码不一样');
+  const r = await api('/auth/v1/user', {method:'PUT', body:{password:p1}});
+  toast(r.ok ? '密码已更换' : '换不了密码，请再试一次');
+}
+
+// 登入画面
+function showLogin(msg){
+  const box = $('#login'); box.hidden = false;
+  $('#lg-msg').textContent = msg || ''; $('#lg-msg').classList.toggle('err', !!msg);
+  const saved = cloud.session || JSON.parse(localStorage.getItem('gr6hq_lastEmail') || 'null');
+  if (!$('#lg-email').value && saved) $('#lg-email').value = (saved.user && saved.user.email) || saved.email || '';
+  ($('#lg-email').value ? $('#lg-pass') : $('#lg-email')).focus();
+}
+$('#lg-form').onsubmit = async e => {
+  e.preventDefault();
+  const email = $('#lg-email').value.trim(), pass = $('#lg-pass').value;
+  if (!email || !pass) return showLogin('请输入 Email 和密码');
+  $('#lg-go').disabled = true; $('#lg-msg').textContent = '登入中…'; $('#lg-msg').classList.remove('err');
+  const r = await authToken('password', {email, password:pass});
+  $('#lg-go').disabled = false;
+  if (r.error) return showLogin(r.error);
+  localStorage.setItem('gr6hq_lastEmail', JSON.stringify({email}));
+  $('#lg-pass').value = '';
+  const relogin = !!cloud.role;
+  if (relogin && r.session.user.id === cloudUserId){ $('#login').hidden = true; renderCloud(); api('/rest/v1/rpc/hq_login_log', {method:'POST', body:{}}); cloudFlush(); return; }
+  if (relogin) return location.reload();
+  await enter(true);
+};
+let cloudUserId = '';
+async function enter(fromLogin){
+  $('#lg-msg').textContent = '载入资料中…'; $('#lg-msg').classList.remove('err');
+  const r = await cloudLoad();
+  if (r.error === 'login'){ saveSession(null); return showLogin('请重新登入'); }
+  if (r.error){ $('#login').hidden = false; $('#lg-msg').textContent = r.error; $('#lg-msg').classList.add('err'); return; }
+  cloudUserId = cloud.session.user.id;
+  if (fromLogin) api('/rest/v1/rpc/hq_login_log', {method:'POST', body:{}});
+  await pickData();
+  if (cloud.role !== 'owner') applyViewOnly();
+  $('#login').hidden = true;
+  start();
+}
+
+// 股东：只能看
+const NAV_INPUTS = new Set(['m-month', 'a-month']);
+function applyViewOnly(){
+  document.body.classList.add('viewonly');
+  const lock = () => $$('main input, main select, main textarea, #drawer input, #drawer select, #actionbar input, #accbar input').forEach(i => { if (!NAV_INPUTS.has(i.id) && !i.disabled) i.disabled = true; });
+  lock(); new MutationObserver(lock).observe(document.body, {childList:true, subtree:true});
+}
+
+/* ---------- 数字格子检查：逗号、文字、负数 ---------- */
+function badNumber(i){ return i.type === 'number' && !!i.validity && (i.validity.badInput || i.validity.rangeUnderflow); }
+document.addEventListener('input', e => {
+  const i = e.target; if (i.type !== 'number') return;
+  const bad = badNumber(i); i.classList.toggle('invalid', bad);
+  if (bad) toast(i.validity.badInput ? '这一格只能填数字，不要加逗号、空格或 RM' : '这一格不能是负数');
+}, true);
+function blockIfBad(scope){
+  const all = $$(scope + ' input[type=number]').filter(badNumber);
+  if (!all.length) return false;
+  all.forEach(i => i.classList.add('invalid'));
+  all[0].scrollIntoView({block:'center'}); all[0].focus();
+  toast(`有 ${all.length} 个格子填错了（红色框），改好才能保存`); return true;
+}
+
+/* ---------- 分页 ---------- */
+let tab = 'overview';
+function go(name){
+  tab = name;
+  $$('.side nav button').forEach(b => b.dataset.tab === name ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current'));
+  $$('main > section').forEach(s => s.hidden = s.id !== 'tab-' + name);
+  $('#actionbar').hidden = name !== 'month';
+  $('#accbar').hidden = name !== 'accounts';
+  if (name === 'overview') renderOverview();
+  if (name === 'month') renderMonthAll();
+  if (name === 'accounts'){ if (!acc || (!isAccDirty() && !db.accounts[acc.month])) openAccounts(acc ? acc.month : defaultMonth(), true); else renderAccountsAll(); }
+  if (name === 'staff') renderStaff();
+  if (name === 'history') renderHistory();
+  if (name === 'settings') renderSettings();
+  if (name === 'backup') renderBackup();
+  window.scrollTo(0,0);
+}
+$$('.side nav button').forEach(b => b.onclick = () => go(b.dataset.tab));
+
+function renderSide(){
+  $('#brandName').textContent = db.settings.company.name || '薪资系统';
+  $('#brandBranch').textContent = (db.settings.company.branch ? db.settings.company.branch + ' 分行' : '薪资与月账');
+  document.title = (db.settings.company.name ? db.settings.company.name + ' · ' : '') + '薪资系统';
+  const d = daysSince(db.meta.lastBackup); const f = $('#sideBackup');
+  if (cloudOn){ f.hidden = true; return; }   // 云端每天自动备份，不用再提醒下载
+  f.classList.toggle('late', d === null || d > 31);
+  f.innerHTML = d === null ? '还没下载过备份<br><b>记得到「备份」下载</b>' : `上次备份<br><b>${d === 0 ? '今天' : d + ' 天前'}</b>`;
+}
+
+/* =================================================================
+   每月薪资
+================================================================= */
+let current = null, cleanState = '', view = 'simple';
+const openRows = new Set();
+
+function defaultMonth(){ return shiftMonth(ym(new Date()), -1); }
+function staffForMonth(){ return current.snapshot ? current.snapshot : db.employees.filter(e => e.active !== false); }
+function settingsForMonth(){ return current.settingsSnapshot ? normalize({settings: current.settingsSnapshot}).settings : db.settings; }
+function entryFor(id){
+  if (!current.entries[id]) current.entries[id] = {attendance:false, otCount:0, otHours:'', hours:'', lateHours:'', earlyHours:'', unpaidDays:'', encashDays:'', otherAdd:'', otherAddNote:'', claim:'', claimNote:'', claimShop:'', claimShopNote:'', otherDeduct:'', otherDeductNote:''};
+  return current.entries[id];
+}
+function stateOf(){ return JSON.stringify({a:current.salesA, g:current.gpA, b:current.salesB, l:current.stockLoss, e:current.entries, t:current.attendance || null, s:current.snapshot ? 1 : 0, r:current.recalc ? 1 : 0}); }
+function isDirty(){ return !!current && stateOf() !== cleanState; }
+
+/* 保存时把最终计算结果也存起来：以后公式更新，旧月份的数字也不会变 */
+function packComputed(mc){ return {rows: mc.rows.map(r => ({emp: r.emp, p: r.p})), stockLoss: mc.stockLoss, version: Calc.VERSION, at: Date.now()}; }
+function liveCalcOf(mo){ return Calc.month(mo, mo.snapshot || [], normalize({settings: mo.settingsSnapshot || db.settings}).settings); }
+/* 已保存月份的结果：Closed → 用 Close 时的快照；否则用保存时的结果；很旧的记录没有就重新算 */
+function savedPayroll(m){
+  const mo = db.months[m]; if (!mo) return null;
+  const a = db.accounts[m];
+  if (a && a.status === 'closed' && a.closed && a.closed.payroll) return {rows: a.closed.payroll.rows, stockLoss: a.closed.payroll.stockLoss, stored: true};
+  if (mo.computed) return {rows: mo.computed.rows, stockLoss: mo.computed.stockLoss, stored: true};
+  return {...liveCalcOf(mo), stored: false};
+}
+function payrollLocked(m){ const a = db.accounts[m]; return !!(a && a.status === 'closed'); }
+function monthCalc(){
+  const saved = db.months[current.month];
+  if (saved && (payrollLocked(current.month) || (!isDirty() && saved.computed))) return savedPayroll(current.month);
+  return Calc.month(current, staffForMonth(), settingsForMonth());
+}
+
+function openMonth(m){
+  if (current && m !== current.month && isDirty() && !confirm(`${monthLabel(current.month)} 有改动还没保存，确定要离开吗？`)){
+    $('#m-month').value = current.month; return;
+  }
+  const saved = db.months[m];
+  current = saved ? structuredClone(saved) : {month:m, salesA:'', gpA:'', salesB:'', stockLoss:'', entries:{}};
+  current.entries = current.entries || {};
+  staffForMonth().forEach(e => entryFor(e.id));
+  cleanState = stateOf();
+  openRows.clear();
+  renderMonthAll();
+}
+
+function renderMonthAll(){
+  if (!current) return;
+  $('#m-month').value = current.month;
+  $('#m-title').textContent = monthLabel(current.month) + ' 薪资';
+  ['salesA','gpA','salesB','stockLoss'].forEach(k => $('#m-' + k).value = current[k] ?? '');
+  renderAttendance(); renderPeople(); renderLive();
+}
+
+/* 第 2 步：每位员工 */
+function renderPeople(){
+  const staff = staffForMonth(); const box = $('#m-people');
+  if (!staff.length){
+    box.innerHTML = `<div class="empty">还没有在职员工。<br><button class="btn primary" onclick="go('staff')">去新增员工</button></div>`; return;
+  }
+  box.innerHTML = staff.map(emp => {
+    const en = entryFor(emp.id); const el = emp.eligible || {attendance:true}; const hourly = emp.payType === 'hourly';
+    const hasMore = Number(en.otherAdd) || Number(en.claim) || Number(en.claimShop) || Number(en.otherDeduct) || (!Calc.isDigitalMarketing(emp) && Number(en.lateHours)) || (!hourly && (Number(en.unpaidDays) || Number(en.encashDays) || Number(en.otHours) || Number(en.earlyHours)));
+    // AL/PH Encashment（2027 年 1 月起，全职月薪员工才显示）
+    const showEnc = !hourly && current.month >= Calc.LEAVE_FROM && Calc.employmentOf(emp) === 'full';
+    const ea = showEnc ? Calc.encashAllowed(leaveEmp(emp), current.month) : null;
+    const encRow = !showEnc ? '' : ea.ok
+      ? `<div class="pair"><span class="lbl">AL/PH Encashment（天，12 月或离职那个月才填，最多 ${Calc.ENCASH_MAX} 天）</span><input type="number" step="1" min="0" data-f="encashDays" value="${esc(en.encashDays)}" placeholder="天" inputmode="numeric"><span class="calc">每天 ${rm(Math.round((Number(emp.basic) || 0) * 1.5 / 26 * 100) / 100)}（底薪÷26×1.5）</span></div>`
+      : `<div class="pair"><span class="lbl">AL/PH Encashment</span><span class="calc">${esc(ea.why)}，不能填</span></div>`;
+    const fixed = Calc.isDigitalMarketing(emp);
+    const perHour = hourly ? Number(emp.hourlyRate) || 0 : (Number(emp.basic) || 0) / 208;
+    const pay = hourly ? `时薪 ${rm(emp.hourlyRate)}` : `底薪 ${rm(emp.basic)}`;
+    return `<div class="person" data-id="${emp.id}">
+      <div class="who"><b>${esc(emp.name)}</b><span>${esc(emp.position || '')}${emp.position ? '，' : ''}${pay}</span></div>
+      <div class="ctl">
+        ${hourly ? `<label class="hours">工时<input type="number" min="0" step="0.5" data-f="hours" value="${esc(en.hours)}" inputmode="decimal">小时</label>` : ''}
+        ${el.attendance ? `<button type="button" class="chip" data-toggle="attendance" aria-pressed="${!!en.attendance}">全勤</button>` : ''}
+        ${Number(emp.otRate) > 0 ? `<div class="stepper" title="每次 ${rm(emp.otRate)}"><span>加班</span><button type="button" data-step="-1" aria-label="减少加班">−</button><input type="number" min="0" step="1" data-f="otCount" value="${esc(en.otCount || 0)}" aria-label="加班次数"><button type="button" data-step="1" aria-label="增加加班">+</button></div>` : ''}
+        <button type="button" class="linkbtn" data-more aria-expanded="${!!hasMore}">${hasMore ? '迟到 / 其他加减 / 报销（有填）' : '迟到 / 其他加减 / 报销'}</button>
+      </div>
+      <div class="net"><span>实发</span><b data-net></b></div>
+      <div class="more" ${hasMore ? '' : 'hidden'}>
+        <div class="pair"><span class="lbl">其他加项（例：奖金）</span><input type="number" step="0.01" min="0" data-f="otherAdd" value="${esc(en.otherAdd)}" placeholder="RM"><input data-f="otherAddNote" value="${esc(en.otherAddNote)}" placeholder="说明"></div>
+        <div class="pair"><span class="lbl">报销 Claim（例：广告费，不扣任何东西）</span><input type="number" step="0.01" min="0" data-f="claim" value="${esc(en.claim)}" placeholder="RM"><input data-f="claimNote" value="${esc(en.claimNote)}" placeholder="说明"></div>
+        <div class="pair"><span class="lbl">其他扣项（例：PCB、预支）</span><input type="number" step="0.01" min="0" data-f="otherDeduct" value="${esc(en.otherDeduct)}" placeholder="RM"><input data-f="otherDeductNote" value="${esc(en.otherDeductNote)}" placeholder="说明"></div>
+        ${fixed ? `<div class="pair"><span class="lbl">迟到 / 无薪假</span><span class="calc">Digital Marketing 固定薪资，不扣</span></div>` : `<div class="pair"><span class="lbl">迟到扣几小时（半小时为单位）</span><input type="number" step="0.5" min="0" data-f="lateHours" value="${esc(en.lateHours)}" placeholder="小时" inputmode="decimal"><span class="calc">每小时 ${rm(Math.round(perHour * 100) / 100)}${hourly ? '（时薪）' : '（底薪÷26÷8）'}</span></div>`}
+        ${hourly || fixed ? '' : `<div class="pair"><span class="lbl">早退扣几小时（打卡 App，半小时为单位）</span><input type="number" step="0.5" min="0" data-f="earlyHours" value="${esc(en.earlyHours)}" placeholder="小时" inputmode="decimal"><span class="calc">每小时 ${rm(Math.round(perHour * 100) / 100)}（底薪÷26÷8）</span></div>`}
+        ${hourly ? '' : `<div class="pair"><span class="lbl">加班几小时（打卡 App，每小时 ×1.5）</span><input type="number" step="0.5" min="0" data-f="otHours" value="${esc(en.otHours)}" placeholder="小时" inputmode="decimal"><span class="calc">每小时 ${rm(Math.round(perHour * 1.5 * 100) / 100)}（底薪÷26÷8×1.5）</span></div>`}
+        ${hourly || fixed ? '' : `<div class="pair"><span class="lbl">无薪假 Unpaid Leave（天）</span><input type="number" step="0.5" min="0" data-f="unpaidDays" value="${esc(en.unpaidDays)}" placeholder="天" inputmode="decimal"><span class="calc">每天 ${rm(Math.round((Number(emp.basic) || 0) / 26 * 100) / 100)}（底薪÷26）</span></div>`}
+        ${encRow}
+      </div>
+    </div>`;
+  }).join('');
+
+  box.querySelectorAll('.person').forEach(row => {
+    const en = entryFor(row.dataset.id);
+    row.querySelectorAll('[data-f]').forEach(inp => inp.oninput = () => { en[inp.dataset.f] = inp.value; renderLive(); });
+    row.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => {
+      const k = b.dataset.toggle; en[k] = !en[k]; b.setAttribute('aria-pressed', en[k]); renderLive();
+    });
+    row.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+      const inp = row.querySelector('[data-f=otCount]');
+      const v = Math.max(0, (parseInt(inp.value) || 0) + Number(b.dataset.step));
+      inp.value = v; en.otCount = v; renderLive();
+    });
+    row.querySelector('[data-more]').onclick = e => {
+      const m = row.querySelector('.more'); m.hidden = !m.hidden; e.target.setAttribute('aria-expanded', !m.hidden);
+      if (!m.hidden) m.querySelector('input').focus();
+    };
+  });
+}
+
+/* 第 2 步：考勤（从 Google Sheet 贴上来） */
+function missingReasons(){
+  const att = current && current.attendance; if (!att) return 0;
+  let n = 0;
+  Object.keys(att.rows || {}).forEach(id => (att.rows[id].sum.diffs || []).forEach(x => { if (!String(((att.reasons || {})[id] || {})[x.d] || '').trim()) n++; }));
+  return n;
+}
+// Encashment 填错（未满 1 年、超过 10 天、超过余额）→ 不能保存
+function encashErrors(){
+  if (!current || current.month < Calc.LEAVE_FROM) return [];
+  return staffForMonth().filter(e => Number(entryFor(e.id).encashDays) || 0).map(e => { const lv = leaveNow(e); return lv && lv.encashError ? `${e.name}：${lv.encashError}` : ''; }).filter(Boolean);
+}
+/* 假期 AL/PH/MC（2027 年 1 月起）：入职 / 转正日期用员工资料最新的 */
+const lastDayOf = m => { const [y, mo] = m.split('-').map(Number); return `${m}-${String(new Date(y, mo, 0).getDate()).padStart(2, '0')}`; };
+const todayIso = () => { const t = new Date(); return `${ym(t)}-${String(t.getDate()).padStart(2, '0')}`; };
+function leaveEmp(emp){ const live = db.employees.find(e => e.id === emp.id); return live ? {...emp, joined: live.joined, confirmed: live.confirmed} : emp; }
+// 同一年、m 之前的月份（用已保存的考勤）；missing = 还没保存 / 没导入考勤的月份
+function leaveBefore(emp, m){
+  const le = leaveEmp(emp); const [Y, M] = m.split('-').map(Number); const ms = [], missing = [];
+  for (let k = 1; k < M; k++){
+    const p = `${Y}-${String(k).padStart(2, '0')}`;
+    if (p < Calc.LEAVE_FROM || !le.joined || le.joined > lastDayOf(p)) continue;
+    const mo = db.months[p]; const row = mo && mo.attendance && mo.attendance.rows && mo.attendance.rows[emp.id];
+    if (!row) missing.push(p);
+    ms.push({ym: p, events: row ? row.sum.leaveEvents || [] : [], encashDays: mo && mo.entries && mo.entries[emp.id] ? mo.entries[emp.id].encashDays : 0});
+  }
+  return {used: Calc.leaveRun(le, ms).used, missing};
+}
+// 现在打开的月份：这个月的假期结果（没有就 null）
+function leaveNow(emp){
+  if (!current || current.month < Calc.LEAVE_FROM || emp.payType === 'hourly') return null;
+  const b = leaveBefore(emp, current.month); const row = current.attendance && current.attendance.rows && current.attendance.rows[emp.id];
+  const r = Calc.leaveMonth(leaveEmp(emp), current.month, row ? row.sum.leaveEvents || [] : [], b.used, entryFor(emp.id).encashDays);
+  return r && {...r, missing: b.missing};
+}
+// 把考勤结果填进每位员工（老板之后还可以在第 3 步改）
+function applyAttendance(att){
+  staffForMonth().forEach(emp => {
+    const r = att.rows[emp.id]; if (!r) return;
+    const s = r.sum; const en = entryFor(emp.id);
+    if (s.hourly) en.hours = String(s.hours); else en.otCount = s.otCount;
+    if ((emp.eligible || {}).attendance) en.attendance = s.fullAttendance;
+    en.lateHours = s.lateHours ? String(s.lateHours) : '';
+    en.otHours = !s.hourly && s.otHours ? String(s.otHours) : '';
+    en.earlyHours = !s.hourly && s.earlyHours ? String(s.earlyHours) : '';
+    en.unpaidDays = !s.hourly && s.unpaid.length ? String(s.unpaid.length) : '';
+    // 2027 年 1 月起：假期不够 / 还没转正的 LEAVE、MC、扣AL 变无薪假；LEAVE >2 变无薪假就没有全勤
+    const lv = leaveNow(emp);
+    if (lv && !s.hourly){
+      const n = s.unpaid.length + lv.unpaid.length;
+      en.unpaidDays = n ? String(n) : '';
+      if ((emp.eligible || {}).attendance) en.attendance = s.fullAttendance && !lv.noFull.length;
+    }
+  });
+}
+$('#att-import').onclick = () => {
+  if (payrollLocked(current.month)) return;
+  const text = $('#att-actual').value, planText = $('#att-plan').value;
+  if (!text.trim()) return toast('请先把这个月的考勤贴到「这个月的考勤」格子');
+  const branch = settingsForMonth().company.branch;
+  const R = Calc.parseRoster(text, current.month, branch);
+  if (!R.blocks.length) return attError('看不懂贴上来的内容：找不到员工名字和 SUN…SAT。请在 Google Sheet 点一下任何一格，按 ⌘A 全选、⌘C 复制，再回来贴上。');
+  // 贴上来的日期对不上这个月的星期几 → 多半是开错月份
+  const near = [-2, -1, 1, 2].map(k => shiftMonth(current.month, k)).map(m => ({m, f: Calc.parseRoster(text, m, branch).filled})).sort((a, b) => b.f - a.f)[0];
+  if (near.f > R.filled * 2){
+    if (isDirty()) return attError(`贴上来的好像是 ${monthLabel(near.m)} 的排班，但现在打开的是 ${monthLabel(current.month)}。请先保存或放弃这个月的改动，再换到 ${monthLabel(near.m)}。`);
+    if (!confirm(`贴上来的好像是 ${monthLabel(near.m)} 的排班，但现在打开的是 ${monthLabel(current.month)}。\n\n要换到 ${monthLabel(near.m)} 再导入吗？`)) return;
+    const a = $('#att-actual').value, b = $('#att-plan').value;
+    openMonth(near.m); $('#att-actual').value = a; $('#att-plan').value = b;
+    return $('#att-import').click();
+  }
+  if (!R.filled) return attError(`读到 ${R.blocks.length} 位员工，可是 ${monthLabel(current.month)} 的日子都是空的。请检查格子有没有写字（WORK、OFF…），或者是不是开错月份。`);
+  const P = planText.trim() ? Calc.parseRoster(planText, current.month, branch) : null;
+  if (P && !P.blocks.length) return toast('看不懂「原本排班」贴上来的内容');
+  const staff = staffForMonth();
+  const mt = Calc.matchRoster(R.blocks, staff), mp = P ? Calc.matchRoster(P.blocks, staff) : null;
+  // Digital Marketing（WFH）固定薪资，不看排班：就算 Sheet 上有也不带入
+  const fixedStaff = staff.filter(e => Calc.isDigitalMarketing(e));
+  [mt, mp].filter(Boolean).forEach(m => { fixedStaff.forEach(e => { delete m.map[e.id]; }); m.unmatchedStaff = m.unmatchedStaff.filter(n => !fixedStaff.some(e => e.name === n)); });
+  if (!Object.keys(mt.map).length) return attError(`Sheet 上的名字跟系统的员工都对不上。Sheet 上的名字：${R.blocks.map(b => b.name).join('、')}。系统的员工：${staff.map(e => e.name).join('、') || '（没有）'}。请把两边的名字改成一样（(PT)、(PB) 和大小写不用管）。`);
+  if (current.attendance && !confirm('这个月已经导入过考勤。再导入会重新填全勤、加班、工时、迟到、无薪假（第 3 步手动改过的会被盖掉），确定吗？')) return;
+  const oldReasons = (current.attendance && current.attendance.reasons) || {};
+  const att = {at: Date.now(), hasPlan: !!P, rows: {}, reasons: {}, unmatchedSheet: mt.unmatchedSheet, unmatchedStaff: mt.unmatchedStaff,
+    warnings: [...R.warnings, ...(P ? P.warnings : [])]};
+  if (fixedStaff.length) att.fixed = fixedStaff.map(e => e.name);
+  staff.forEach(emp => {
+    const b = mt.map[emp.id]; if (!b) return;
+    const pb = mp && mp.map[emp.id];
+    if (P && !pb) att.warnings.push(`「原本排班」里找不到 ${emp.name}，没办法比较改动。`);
+    const sum = Calc.attendanceOf(emp, b.days, current.month, pb ? pb.days : null, {punchFrom: settingsForMonth().punchFrom});
+    att.rows[emp.id] = {sheetName: b.name, sum};
+    const rs = {}; sum.diffs.forEach(x => { rs[x.d] = ((oldReasons[emp.id] || {})[x.d]) || x.reason || ''; });
+    att.reasons[emp.id] = rs;
+  });
+  current.attendance = att; applyAttendance(att);
+  renderMonthAll();
+  const nr = missingReasons();
+  toast(`已带入 ${Object.keys(att.rows).length} 位员工的考勤，请检查` + (nr ? `，还有 ${nr} 个改动要写原因` : '') + '，再按「保存这个月」');
+};
+function attError(msg){ $('#att-out').innerHTML = `<div class="notice bad" style="margin-top:12px"><span>${esc(msg)}</span></div>`; toast(msg.split('。')[0]); }
+// 从 Google Sheet 贴上来：有时剪贴簿只有表格（HTML），就转成文字
+['#att-actual', '#att-plan'].forEach(sel => $(sel).addEventListener('paste', e => {
+  const cd = e.clipboardData; if (!cd) return;
+  const plain = cd.getData('text/plain'), html = cd.getData('text/html');
+  if ((!plain || plain.indexOf('\t') < 0) && /<table/i.test(html || '')){
+    const tsv = Calc.htmlTableToTsv(html);
+    if (tsv){ e.preventDefault(); e.target.value = tsv; }
+  }
+}));
+function renderAttendance(){
+  const box = $('#att-out'); const att = current.attendance;
+  $('#att-when').textContent = att ? `上次导入：${when(att.at)}（导入后可以在第 3 步修改）` : '';
+  if (!att){ box.innerHTML = ''; return; }
+  const ds = a => a.map(d => d + '日').join('、');
+  const staff = staffForMonth().filter(e => att.rows[e.id]);
+  const nameOf = id => { const e = staffForMonth().find(x => x.id === id); return e ? e.name : att.rows[id].sheetName; };
+  let h = '';
+  const top = att.warnings.map(esc);   // 警告里有 Sheet 上的名字 / 分行，要转义
+  if (att.unmatchedStaff.length) top.push(`这些员工在 Sheet 上找不到，没有带入，请在第 3 步手动填：${att.unmatchedStaff.map(esc).join('、')}`);
+  if (att.unmatchedSheet.length) top.push(`Sheet 上有、但系统员工里没有的名字（没有带入）：${att.unmatchedSheet.map(esc).join('、')}`);
+  if (att.fixed && att.fixed.length) top.push(`${att.fixed.map(esc).join('、')}：Digital Marketing 固定薪资 + Claim，不看排班（不扣迟到、无薪假）。`);
+  // 假期（2027 年 1 月起）
+  const withLeave = current.month >= Calc.LEAVE_FROM;
+  const LV = {}; if (withLeave) staff.forEach(emp => { LV[emp.id] = leaveNow(emp); });
+  if (withLeave){
+    const miss = [...new Set(Object.values(LV).filter(Boolean).flatMap(l => l.missing))].sort();
+    if (miss.length) top.push(`${miss.map(monthLabel).join('、')} 的考勤还没保存，AL/PH/MC 余额可能不准。请按月份顺序做：先保存前面的月份，再回来重新导入这个月。`);
+    staff.forEach(emp => {
+      const le = leaveEmp(emp), s = att.rows[emp.id].sum;
+      if (emp.payType === 'hourly' || Calc.employmentOf(emp) !== 'full') return;
+      if (!le.confirmed && s.leaveEvents && s.leaveEvents.length) top.push(`${esc(emp.name)} 没有填转正日期，当作还在 PB：这个月的 LEAVE / MC 都变无薪假。如果已经转正，请到「员工」填转正日期，再重新导入考勤。`);
+      if (le.confirmed && !le.joined) top.push(`${esc(emp.name)} 没有入职日期，算不出 AL/PH。请到「员工」填入职日期，再重新导入考勤。`);
+    });
+  }
+  h += top.map(t => `<div class="notice warn" style="margin-top:12px"><span>${t}</span></div>`).join('');
+  h += `<table><thead><tr><th>员工</th><th>上班</th><th>加班</th><th>迟到</th><th>MC / 请假 / 无薪假</th>${withLeave ? '<th>假期 AL/PH · MC</th>' : ''}<th>兼职工时</th><th>全勤</th><th>要注意</th></tr></thead><tbody>` +
+    staff.map(emp => {
+      const s = att.rows[emp.id].sum;
+      const leave = [];
+      if (s.mc.length) leave.push(`MC ${s.mc.length} 天（${ds(s.mc)}）` + ((s.mcNoSlip || []).length ? `<br><span class="hint">没有 MC slip：${ds(s.mcNoSlip)}</span>` : ''));
+      if (s.leaveEarly.length) leave.push(`请假 >2：${s.leaveEarly.length} 天（${ds(s.leaveEarly)}）`);
+      if (s.leaveLate.length) leave.push(`请假 <2：${s.leaveLate.length} 天（${ds(s.leaveLate)}）`);
+      if (s.unpaid.length) leave.push(`无薪假 ${s.unpaid.length} 天（${ds(s.unpaid)}）`);
+      if (s.other.length) leave.push(`早退 / 其他 ${ds(s.other)}`);
+      if ((s.deductAL || []).length) leave.push(`扣 AL/PH ${s.deductAL.length} 天（${ds(s.deductAL)}）`);
+      const warn = [];
+      if (s.openLate.length) warn.push(`开店迟到 ${ds(s.openLate)}`);
+      // 假期这一栏
+      let lvCell = '';
+      const lv = LV[emp.id];
+      if (withLeave){
+        if (!lv) lvCell = '<span class="hint">兼职（按工时）</span>';
+        else {
+          const by = f => lv.paid.filter(f).map(x => x.d);
+          const a = [], ap = by(x => x.from === 'AL/PH'), mc = by(x => x.from === 'MC');
+          if (ap.length) a.push(`扣 AL/PH ${ap.length} 天（${ds(ap)}）`);
+          if (mc.length) a.push(`扣 MC ${mc.length} 天（${ds(mc)}）`);
+          if (lv.unpaid.length) a.push(`<b class="no">变无薪假 ${lv.unpaid.length} 天</b>（${lv.unpaid.map(x => `${x.d}日 ${x.why}`).join('、')}）`);
+          a.push(lv.end.eligible ? `<span class="hint">月底剩：AL/PH ${lv.end.ap} 天，MC ${lv.end.mcLeft} 天</span>`
+            : Calc.employmentOf(emp) === 'full' ? `<span class="hint">还没转正：已累计 AL/PH ${lv.end.al + lv.end.ph} 天，转正后才能用</span>` : '<span class="hint">兼职没有假期</span>');
+          lvCell = a.join('<br>');
+          const en = entryFor(emp.id), want = s.unpaid.length + lv.unpaid.length;
+          if ((Number(en.unpaidDays) || 0) !== want) warn.push(`第 3 步的无薪假是 ${Number(en.unpaidDays) || 0} 天，按假期规则应该是 ${want} 天（如果是你手动改的就不用理；员工资料改过的话请重新导入）`);
+        }
+      }
+      if (s.missing.length) warn.push(`${ds(s.missing)} 没写`);
+      s.unknown.forEach(u => warn.push(`${u.d}日写法看不懂：「${esc(u.raw)}」`));
+      if (s.lateMissing.length) warn.push(`${ds(s.lateMissing)} 写了 LATE 但没写几分钟`);
+      s.notes.forEach(t => warn.push(esc(t)));
+      if (s.hourly && s.unpaid.length) warn.push('兼职的 UNPAID 不另外扣钱（本来就只算工时）');
+      return `<tr data-att="${emp.id}"><td><b>${esc(emp.name)}</b></td><td>${s.workDays} 天</td><td>${s.hourly ? '—' : [s.otCount || !s.otHours ? s.otCount + ' 次' : '', s.otHours ? s.otHours + ' 小时' : ''].filter(Boolean).join('、')}</td>
+        <td>${[s.late.length ? `${s.late.length} 次，扣 ${s.lateHours} 小时<br><span class="hint">${s.late.map(x => `${x.d}日 ${x.min} 分钟`).join('、')}</span>` : '',
+          (s.early || []).length ? `早退 ${s.early.length} 次，扣 ${s.earlyHours} 小时<br><span class="hint">${s.early.map(x => `${x.d}日 ${x.min} 分钟`).join('、')}</span>` : '',
+          (s.lateFlag || []).length ? `<span class="hint">只标记、不扣：${s.lateFlag.map(x => `${x.d}日${x.early ? '早退' : '迟到'} ${x.min} 分钟`).join('、')}</span>` : ''].filter(Boolean).join('<br>') || '—'}</td>
+        <td>${leave.join('<br>') || '—'}</td>${withLeave ? `<td>${lvCell || '—'}</td>` : ''}<td>${s.hourly ? s.hours + ' 小时' : '—'}</td>
+        <td>${!s.eligible ? '<span class="hint">不适用</span>' : (s.fullAttendance && !(lv && lv.noFull.length)) ? '<b class="yes">有</b>'
+          : `<b class="no">没有</b><br><span class="hint">${esc([...s.noFullReasons, ...(lv && lv.noFull.length ? ['请假变无薪假 ' + ds(lv.noFull)] : [])].join('；'))}</span>`}</td>
+        <td class="warnline">${warn.join('<br>') || ''}</td></tr>`;
+    }).join('') + '</tbody></table>';
+  if (att.hasPlan){
+    const diffs = [];
+    Object.keys(att.rows).forEach(id => (att.rows[id].sum.diffs || []).forEach(x => diffs.push({id, ...x})));
+    h += `<h3>跟原本排班比较</h3>`;
+    h += !diffs.length ? '<p class="hint">跟原本排班一样，没有改动。</p>' :
+      `<p class="hint">每一个改动都要写原因才能保存。Sheet 格子里括号写的原因会自动带进来。</p><table><thead><tr><th>员工</th><th>日期</th><th>原本</th><th>实际</th><th style="width:40%">原因（必填）</th></tr></thead><tbody>` +
+      diffs.sort((a, b) => a.d - b.d).map(x => {
+        const v = ((att.reasons[x.id] || {})[x.d]) || '';
+        return `<tr><td>${esc(nameOf(x.id))}</td><td>${x.d}日</td><td>${esc(x.plan)}</td><td>${esc(x.actual)}</td>
+          <td><input class="reason${v.trim() ? '' : ' need'}" data-emp="${x.id}" data-d="${x.d}" value="${esc(v)}" placeholder="例：客人多，临时加班"></td></tr>`;
+      }).join('') + '</tbody></table>';
+  }
+  box.innerHTML = h;
+  box.querySelectorAll('input.reason').forEach(inp => inp.oninput = () => {
+    const r = att.reasons[inp.dataset.emp] = att.reasons[inp.dataset.emp] || {};
+    r[inp.dataset.d] = inp.value; inp.classList.toggle('need', !inp.value.trim()); renderLive();
+  });
+}
+
+['salesA','gpA','salesB','stockLoss'].forEach(k => $('#m-' + k).oninput = e => { current[k] = e.target.value; renderLive(); });
+$('#m-month').onchange = e => { if (e.target.value) openMonth(e.target.value); };
+$('#m-prev').onclick = () => openMonth(shiftMonth(current.month, -1));
+$('#m-next').onclick = () => openMonth(shiftMonth(current.month, 1));
+
+function setPayrollLocked(locked){
+  $$('#tab-month .sources input, #m-people input, #m-people button:not([data-more]), #att-import, #att-actual, #att-plan, #att-out input').forEach(el => el.disabled = locked);
+  $('#m-save').disabled = locked;
+  $('#m-save').textContent = locked ? '已锁定' : '保存这个月';
+}
+
+/* 即时更新：业绩结果、每人实发、核对、状态 */
+function renderLive(){
+  const st = settingsForMonth(); const mc = monthCalc(); const rows = mc.rows; const sl = mc.stockLoss;
+  const rate = Calc.commissionRate(current.salesA, st.commission);
+  const commEach = Math.round((Number(current.gpA)||0) * rate) / 100;
+  const allow = Calc.allowance(current.salesB, st.allowance);
+
+  $('#out-comm').innerHTML = current.gpA === '' || current.gpA == null ? '填了 Gross Profit 就会算出每人的抽成'
+    : `抽成每人 <b>${rm(commEach)}</b><br>Gross Profit 的 ${rate}%`;
+  $('#out-allow').innerHTML = current.salesB === '' || current.salesB == null ? '填了业绩就会算出每人的津贴'
+    : (allow > 0 ? `津贴每人 <b>${rm(allow)}</b>` : `津贴 <b>${rm(0)}</b>` + (st.allowance.length ? `<br>业绩要高于 ${rm(Math.min(...st.allowance.map(a => a.above)))} 才有津贴` : ''));
+  $('#out-loss').innerHTML = !(sl.total > 0) ? '这个月没有损失'
+    : `${sl.staffCount} 位员工各扣 <b>${rm(sl.each)}</b><br>公司承担 ${rm(sl.company)}`;
+
+  // 每人实发
+  rows.forEach(({emp, p}) => {
+    const b = document.querySelector(`.person[data-id="${emp.id}"] [data-net]`);
+    if (b){ b.textContent = rm(p.net); b.classList.toggle('neg', p.net < 0); }
+  });
+
+  // 提示
+  const n = [];
+  const saved = db.months[current.month];
+  const locked = payrollLocked(current.month);
+  if (locked) n.push(['lock', `${monthLabel(current.month)} 的月账已经 Closed，这个月的薪资已锁定，显示的是 Close 时的结果。要修改，请到「月账」按 Reopen Month。`, `<button class="btn sm" id="m-goacc">去月账</button>`]);
+  else if (current.snapshot) n.push(['info', `这个月已保存，用的是保存时的员工资料和设定。之后新增的员工或改过的资料不会出现在这里。`, `<button class="btn sm" id="m-refresh">改用最新员工资料</button>`]);
+  if (!locked && saved && saved.computed && !isDirty()){
+    const live = liveCalcOf(saved);
+    if (JSON.stringify(live.rows.map(r => r.p)) !== JSON.stringify(saved.computed.rows.map(r => r.p)))
+      n.push(['warn', '系统的计算方式更新过，用新方式算出来的数字跟保存时不一样。这里显示的是保存时的结果。', `<button class="btn sm" id="m-recalc">用新方式重新计算</button>`]);
+  }
+  if (current.gpA === '' || current.gpA == null) n.push(['warn', '还没填 Gross Profit，抽成会是 0。']);
+  const nr = missingReasons(); if (nr && !locked) n.push(['bad', `考勤有 ${nr} 个排班改动还没写原因（第 2 步红色框），写好才能保存。`]);
+  if (!locked) encashErrors().forEach(t => n.push(['bad', esc(t) + '（改好才能保存）']));
+  // Encashment 通常只在 12 月；其他月份（离职那个月）只提醒，不挡保存
+  if (!locked && current.month.slice(5) !== '12') {
+    const ne = staffForMonth().filter(e => e.payType !== 'hourly' && Number(entryFor(e.id).encashDays) > 0).map(e => esc(e.name));
+    if (ne.length) n.push(['warn', `${ne.join('、')} 填了 AL/PH Encashment，但这个月不是 12 月。确定是离职那个月吗？不是的话请清空。`]);
+  }
+  rows.filter(r => r.p.hourly && !r.p.hours).forEach(r => n.push(['warn', `${esc(r.emp.name)} 是时薪员工，还没填工时。`]));
+  rows.filter(r => r.p.net < 0).forEach(r => n.push(['bad', `${esc(r.emp.name)} 的实发是负数，请检查扣项。`]));
+  if (rows.some(r => !r.p.tableOk)) n.push(['warn', '有员工的扣款工资在 RM1,000 或以下，SOCSO / EIS 请手动查表。']);
+  const badN = $$('#tab-month input[type=number]').filter(badNumber).length;
+  if (badN) n.push(['bad', `有 ${badN} 个格子填错了（红色框）：只能填数字，不要加逗号，也不能是负数。`]);
+  if (rows.some(r => r.p.belowMinWage)) n.push(['warn', '有员工的时薪低于最低工资 RM8.72。']);
+  $('#m-notices').innerHTML = n.map(([k, t, a]) => `<div class="notice ${k}"><span>${t}</span>${a || ''}</div>`).join('');
+  const rb = $('#m-refresh'); if (rb) rb.onclick = refreshSnapshot;
+  const rc = $('#m-recalc'); if (rc) rc.onclick = () => { current.recalc = true; renderLive(); toast('已用新方式重新计算，检查后按「保存这个月」'); };
+  const ga = $('#m-goacc'); if (ga) ga.onclick = () => { go('accounts'); openAccounts(current.month); };
+  setPayrollLocked(locked);
+
+  renderTotals(rows); renderResult(rows);
+
+  // 状态
+  const dirty = isDirty(); const s = $('#m-status');
+  s.classList.toggle('saved', !!saved && !dirty);
+  $('#m-statusText').textContent = locked ? `已锁定（月账 Closed）` : !saved ? '这个月还没保存' : dirty ? '有改动还没保存' : `已保存（${when(saved.savedAt)}）`;
+  $('#m-lede').textContent = `${staffForMonth().length} 位员工` + (saved ? '' : '，还没保存');
+}
+
+function renderTotals(rows){
+  const sum = k => rows.reduce((a, r) => a + r.p[k], 0);
+  const er = sum('epfEr') + sum('socsoEr') + sum('eisEr');
+  $('#m-totals').innerHTML = `
+    <div><span>这个月要转账给员工</span><b>${rm(sum('net'))}</b></div>
+    <div><span>员工总薪 (Gross)</span><b>${rm(sum('gross'))}</b></div>
+    <div><span>公司付的 EPF + SOCSO + EIS</span><b>${rm(er)}</b></div>
+    <div><span>公司总支出</span><b>${rm(sum('employerCost'))}</b></div>`;
+}
+
+const FULL_COLS = [
+  ['basic','底薪/时薪'],['commission','抽成'],['allowance','津贴'],['attendance','全勤'],['overtime','加班'],['otherAdd','其他加'],['encash','Encashment'],
+  ['gross','总薪'],['epfEe','EPF'],['socsoEe','SOCSO'],['lindungEe','LINDUNG'],['eisEe','EIS'],['late','迟到'],['unpaid','无薪假'],['stockLoss','货损'],['otherDeduct','其他扣'],
+  ['claim','报销'],['net','实发'],['epfEr','EPF 雇主'],['socsoEr','SOCSO 雇主'],['eisEr','EIS 雇主']
+];
+function breakdownHTML(p){
+  const li = (k, v, show = true, minus = false) => show ? `<dt>${k}</dt><dd class="${minus ? 'minus' : ''}">${minus ? '−' : ''}${fmt(v)}</dd>` : '';
+  return `<div class="breakdown">
+    <div><h4>收入</h4><dl>
+      ${p.hourly ? li(`时薪（${p.hours} 小时）`, p.basic) : li('底薪', p.basic)}
+      ${li(`抽成 ${p.rate}%`, p.commission, p.eligible.commission)}${li('津贴', p.allowance, p.eligible.allowance)}
+      ${li('全勤奖', p.attendance, p.eligible.attendance)}${li(`加班 ${p.otCount} 次`, p.overtime - (p.otHoursPay || 0), p.overtime - (p.otHoursPay || 0) > 0)}${li(`加班 ${p.otHours || 0} 小时`, p.otHoursPay, p.otHoursPay > 0)}
+      ${li('其他 ' + esc(p.otherAddNote), p.otherAdd, p.otherAdd !== 0)}${li(`AL/PH Encashment ${p.encashDays || 0} 天`, p.encash, p.encash > 0)}${li('报销 ' + esc(p.claimNote), p.claimAds, p.claimAds !== 0)}${li('Claim Shop ' + esc(p.claimShopNote), p.claimShop, p.claimShop !== 0)}
+    </dl></div>
+    <div><h4>扣除</h4><dl>
+      ${p.statutory ? li('EPF', p.epfEe, true, true) + li('SOCSO', p.socsoEe, true, true) + li('LINDUNG 24 Jam', p.lindungEe, p.lindungEe > 0, true) + li('EIS', p.eisEe, true, true) : '<dt>不扣 EPF / SOCSO / EIS</dt><dd></dd>'}
+      ${li(`迟到 ${p.lateHours || 0} 小时`, p.late, p.late > 0, true)}${li(`早退 ${p.earlyHours || 0} 小时`, p.early, p.early > 0, true)}${li(`无薪假 ${p.unpaidDays || 0} 天`, p.unpaid, p.unpaid > 0, true)}
+      ${li('Stock Loss', p.stockLoss, p.stockLoss > 0, true)}${li('其他 ' + esc(p.otherDeductNote), p.otherDeduct, p.otherDeduct !== 0, true)}
+    </dl></div>
+    <div><h4>公司另外缴付</h4><dl>
+      ${p.statutory ? li('EPF', p.epfEr) + li('SOCSO', p.socsoEr) + li('EIS', p.eisEr) : '<dt>没有</dt><dd></dd>'}
+    </dl></div></div>`;
+}
+function renderResult(rows){
+  const box = $('#m-result'); const sum = k => rows.reduce((a, r) => a + (r.p[k] || 0), 0);
+  if (!rows.length){ box.innerHTML = '<div class="empty">没有员工。</div>'; return; }
+  if (view === 'full'){
+    box.innerHTML = `<table><thead><tr><th>员工</th>${FULL_COLS.map(c => `<th class="r">${c[1]}</th>`).join('')}</tr></thead><tbody>` +
+      rows.map(({emp, p}) => `<tr><td>${esc(emp.name)}</td>${FULL_COLS.map(c => `<td class="r">${fmt(p[c[0]])}</td>`).join('')}</tr>`).join('') +
+      `</tbody><tfoot><tr><td>合计</td>${FULL_COLS.map(c => `<td class="r">${fmt(sum(c[0]))}</td>`).join('')}</tr></tfoot></table>`;
+    return;
+  }
+  box.innerHTML = `<table><thead><tr><th>员工</th><th class="r">总薪</th><th class="r">扣除</th><th class="r">报销</th><th class="r">实发</th><th></th></tr></thead><tbody>` +
+    rows.map(({emp, p}) => {
+      const open = openRows.has(emp.id);
+      return `<tr class="click${open ? ' open' : ''}" data-row="${emp.id}" tabindex="0" aria-expanded="${open}"><td><span class="caret">›</span>${esc(emp.name)}</td>
+        <td class="r">${fmt(p.gross)}</td><td class="r">${p.totalDeduct ? '−' + fmt(p.totalDeduct) : '0.00'}</td><td class="r">${fmt(p.claim)}</td>
+        <td class="r"><b>${fmt(p.net)}</b></td><td style="text-align:right"><button class="btn sm" data-slip="${emp.id}">薪水单</button></td></tr>` +
+        (open ? `<tr class="detail"><td colspan="6">${breakdownHTML(p)}</td></tr>` : '');
+    }).join('') +
+    `</tbody><tfoot><tr><td>合计</td><td class="r">${fmt(sum('gross'))}</td><td class="r">−${fmt(sum('totalDeduct'))}</td><td class="r">${fmt(sum('claim'))}</td><td class="r">${fmt(sum('net'))}</td><td></td></tr></tfoot></table>`;
+  box.querySelectorAll('[data-row]').forEach(tr => {
+    const toggle = () => { const id = tr.dataset.row; openRows.has(id) ? openRows.delete(id) : openRows.add(id); renderResult(monthCalc().rows); };
+    tr.onclick = e => { if (!e.target.closest('[data-slip]')) toggle(); };
+    tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); toggle(); } };
+  });
+  box.querySelectorAll('[data-slip]').forEach(b => b.onclick = () => showSlips([b.dataset.slip]));
+}
+$('#v-simple').onclick = () => { view = 'simple'; $('#v-simple').setAttribute('aria-pressed', true); $('#v-full').setAttribute('aria-pressed', false); renderResult(monthCalc().rows); };
+$('#v-full').onclick = () => { view = 'full'; $('#v-full').setAttribute('aria-pressed', true); $('#v-simple').setAttribute('aria-pressed', false); renderResult(monthCalc().rows); };
+
+function refreshSnapshot(){
+  if (payrollLocked(current.month)) return;
+  if (!confirm('改用现在的员工资料和设定重新计算这个月？已填的全勤、加班、工时会保留。')) return;
+  delete current.snapshot; delete current.settingsSnapshot;
+  staffForMonth().forEach(e => entryFor(e.id));
+  renderMonthAll(); toast('已改用最新资料，记得按「保存这个月」');
+}
+
+$('#m-save').onclick = () => {
+  if (!current.month) return;
+  if (payrollLocked(current.month)) return toast('这个月已经 Closed，请先到「月账」Reopen');
+  if (blockIfBad('#tab-month')) return;
+  const nr = missingReasons();
+  if (nr){ const f = $('#att-out input.reason.need'); if (f){ f.scrollIntoView({block:'center'}); f.focus(); } return toast(`有 ${nr} 个排班改动还没写原因，写好才能保存`); }
+  const ee = encashErrors(); if (ee.length) return toast(ee[0]);
+  const existing = db.months[current.month];
+  if (existing && !isDirty()){ toast('这个月已经是最新的'); return; }
+  const toSave = structuredClone(current);
+  toSave.snapshot = structuredClone(staffForMonth());
+  toSave.settingsSnapshot = structuredClone(settingsForMonth());
+  toSave.computed = packComputed(Calc.month(current, staffForMonth(), settingsForMonth()));
+  delete toSave.recalc;
+  toSave.savedAt = Date.now();
+  db.months[current.month] = toSave;
+  if (!persist(`保存薪资 ${current.month}`)) return;
+  current = structuredClone(toSave); cleanState = stateOf();
+  renderLive();
+  const d = daysSince(db.meta.lastBackup);
+  toast(d === null || d > 7 ? `已保存 ${monthLabel(current.month)}。记得到「备份」下载备份` : `已保存 ${monthLabel(current.month)}`);
+};
+
+window.addEventListener('beforeunload', e => { if (isDirty() || isAccDirty()){ e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- 下载 ---------- */
+function download(name, text, type = 'text/csv'){
+  const blob = new Blob([type === 'text/csv' ? '﻿' + text : text], {type: type + ';charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const csvCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+$('#dl-btn').onclick = e => { const m = $('#dl-menu'); m.hidden = !m.hidden; e.currentTarget.setAttribute('aria-expanded', !m.hidden); };
+document.addEventListener('click', e => { if (!e.target.closest('.menu')){ $('#dl-menu').hidden = true; $('#dl-btn').setAttribute('aria-expanded', false); } });
+$('#m-csv').onclick = () => {
+  const head = ['名字','IC','职位','工时','底薪/时薪','抽成','津贴','全勤','加班','其他加','总薪','EPF员工','SOCSO员工','LINDUNG','EIS员工','迟到扣','无薪假扣','货物损失','其他扣','报销 Claim','实发','EPF雇主','SOCSO雇主','EIS雇主','公司总支出'];
+  const keys = ['basic','commission','allowance','attendance','overtime','otherAdd','gross','epfEe','socsoEe','lindungEe','eisEe','late','unpaid','stockLoss','otherDeduct','claim','net','epfEr','socsoEr','eisEr','employerCost'];
+  const lines = [head.map(csvCell).join(',')].concat(monthCalc().rows.map(({emp, p}) => [emp.name, emp.ic, emp.position, p.hourly ? p.hours : '', ...keys.map(k => (Number(p[k]) || 0).toFixed(2))].map(csvCell).join(',')));
+  download(`薪资_${current.month}.csv`, lines.join('\n')); $('#dl-menu').hidden = true;
+};
+$('#m-bank').onclick = () => {
+  const lines = [['名字','银行','户口号码','实发 (RM)'].map(csvCell).join(',')]
+    .concat(monthCalc().rows.map(({emp, p}) => [emp.name, emp.bank, emp.acc, p.net.toFixed(2)].map(csvCell).join(',')));
+  download(`银行转账_${current.month}.csv`, lines.join('\n')); $('#dl-menu').hidden = true;
+};
+
+/* ---------- 薪水单 ---------- */
+function slipHTML(emp, p){
+  const c = settingsForMonth().company || {};
+  const line = (k, v, show = true) => show ? `<tr><td>${k}</td><td style="text-align:right">${fmt(v)}</td></tr>` : '';
+  return `<div class="slip">
+    <h3>${esc(c.name || '（请到「设定」填入公司名字）')}</h3>
+    ${c.reg ? `<div class="sub">Company Register ID：${esc(c.reg)}</div>` : ''}
+    ${c.addr ? `<div class="sub">Company Address：${esc(c.addr)}</div>` : ''}
+    <div class="title">薪水单 PAYSLIP — ${monthLabel(current.month)}</div>
+    <table><tbody>
+      <tr><th>名字 Name</th><td>${esc(emp.name)}</td><th>身份证 IC</th><td>${esc(emp.ic)}</td></tr>
+      <tr><th>职位 Position</th><td>${esc(emp.position)}</td><th>银行 Bank</th><td>${esc(emp.bank)}</td></tr>
+      <tr><th>户口 Account</th><td>${esc(emp.acc)}</td><th>EPF No.</th><td>${esc(emp.epfNo)}</td></tr>
+      <tr><th>SOCSO No.</th><td>${esc(emp.socsoNo)}</td><th>月份 Month</th><td>${monthLabel(current.month)}</td></tr>
+    </tbody></table>
+    <div class="two">
+      <table><thead><tr><th colspan="2">收入 Earnings (RM)</th></tr></thead><tbody>
+        ${p.hourly ? line(`时薪 Hourly Wages (${p.hours} 小时 × ${fmt(p.hourlyRate)})`, p.basic) : line('底薪 Basic Salary', p.basic)}
+        ${line(`抽成 Commission (${p.rate}%)`, p.commission, p.eligible.commission)}
+        ${line('津贴 Allowance', p.allowance, p.eligible.allowance)}
+        ${line('全勤奖 Attendance', p.attendance, p.eligible.attendance)}
+        ${line(`加班 Overtime (${p.otCount} × ${fmt(p.otRate)})`, p.overtime - (p.otHoursPay || 0), p.overtime - (p.otHoursPay || 0) > 0)}
+        ${line(`加班 Overtime（${p.otHours || 0} 小时 × 1.5）`, p.otHoursPay, p.otHoursPay > 0)}
+        ${line('其他 ' + esc(p.otherAddNote), p.otherAdd, p.otherAdd !== 0)}
+        ${line(`AL/PH Encashment（${p.encashDays || 0} 天）`, p.encash, p.encash > 0)}
+        <tr><th>总薪 Gross</th><th style="text-align:right">${fmt(p.gross)}</th></tr>
+      </tbody></table>
+      <table><thead><tr><th colspan="2">扣除 Deductions (RM)</th></tr></thead><tbody>
+        ${line('EPF (KWSP)', p.epfEe, p.statutory)}
+        ${line('SOCSO (PERKESO)', p.socsoEe, p.statutory)}
+        ${line('LINDUNG 24 Jam', p.lindungEe, p.lindungEe > 0)}
+        ${line('EIS (SIP)', p.eisEe, p.statutory)}
+        ${line(`迟到 Late（${p.lateHours || 0} 小时）`, p.late, p.late > 0)}
+        ${line(`早退 Early Leave（${p.earlyHours || 0} 小时）`, p.early, p.early > 0)}
+        ${line(`无薪假 Unpaid Leave（${p.unpaidDays || 0} 天）`, p.unpaid, p.unpaid > 0)}
+        ${line('Stock Loss 货物损失', p.stockLoss, p.stockLoss > 0)}
+        ${line('其他 ' + esc(p.otherDeductNote), p.otherDeduct, p.otherDeduct !== 0)}
+        <tr><th>总扣除 Total</th><th style="text-align:right">${fmt(p.totalDeduct)}</th></tr>
+      </tbody></table>
+    </div>
+    ${p.claim !== 0 ? `<table style="margin-top:8px"><thead><tr><th colspan="2">报销 Claims (RM)（不扣 EPF/SOCSO）</th></tr></thead><tbody>
+      ${line('Claim ' + esc(p.claimNote), p.claimAds, p.claimAds !== 0)}${line('Claim Shop 店内杂货 ' + esc(p.claimShopNote), p.claimShop, p.claimShop !== 0)}</tbody></table>` : ''}
+    <table style="margin-top:8px"><tbody><tr><th style="font-size:14px">实发 NET PAY</th><th style="text-align:right;font-size:14px">RM ${fmt(p.net)}</th></tr></tbody></table>
+    ${p.statutory ? `<table style="margin-top:8px"><thead><tr><th colspan="3">雇主缴付 Employer Contributions (RM)</th></tr></thead><tbody>
+      <tr><td>EPF: ${fmt(p.epfEr)}</td><td>SOCSO: ${fmt(p.socsoEr)}</td><td>EIS: ${fmt(p.eisEr)}</td></tr></tbody></table>` : ''}
+    <div class="sign"><div>雇主 Employer</div><div>员工签收 Employee</div></div>
+  </div>`;
+}
+function showSlips(ids){
+  const rows = monthCalc().rows.filter(r => !ids || ids.includes(r.emp.id));
+  if (!rows.length) return toast('没有员工可以出薪水单');
+  const html = rows.map(r => slipHTML(r.emp, r.p)).join('');
+  $('#p-content').innerHTML = html; $('#printArea').innerHTML = html;
+  $('#modal').hidden = false; $('#p-print').focus();
+}
+$('#m-printall').onclick = () => showSlips(null);
+$('#p-close').onclick = () => $('#modal').hidden = true;
+$('#p-print').onclick = () => window.print();
+
+/* =================================================================
+   月账
+================================================================= */
+const COL = {sim:'#2E6DB4', retail:'#1FA39B', other:'#9AA4AE', exp:'#D0722A', gain:'#0B7A55', loss:'#B4381F'};
+const STATUS = {draft:'Draft', pending:'Pending Closing', closed:'Closed'};
+const stBadge = s => `<span class="st st-${s}">${STATUS[s] || STATUS.draft}</span>`;
+const accStatus = m => (db.accounts[m] && db.accounts[m].status) || 'draft';
+
+let acc = null, accClean = '';
+const ACC_FIELDS = ['salesSim','salesRetail','gpRetail','rent','electric','water','internet','claimShop','other','otherNote','otherIncome','otherIncomeNote',
+  'tcgPurchase','vapePurchase','inventoryPurchase','cash','cashDate','stockOH','stockOHDate','bank','bankDate','outstanding','outstandingDate','outstandingNote'];
+const accState = () => JSON.stringify(ACC_FIELDS.map(k => acc.items[k] ?? ''));
+function isAccDirty(){ return !!acc && acc.status !== 'closed' && accState() !== accClean; }
+
+/* 月账用的薪资：一定用「已保存」的结果（Closed 月份用 Close 时的快照） */
+function payFor(m){
+  const sp = savedPayroll(m); if (!sp) return null;
+  return {rows: sp.rows, month: db.months[m]};
+}
+function migrateItems(items){
+  // 旧版只有一个「销售金额」，当作 TCG卡牌 + 烟 + 饮料
+  if (items.salesRetail === undefined && items.sales !== undefined){ items.salesRetail = items.sales; items.gpRetail = items.gp; }
+  delete items.sales; delete items.gp;
+  if (items.water === undefined && items.tax !== undefined) items.water = items.tax;
+  delete items.tax;
+  return items;
+}
+function accFor(m){
+  if (db.accounts[m]){ const a = structuredClone(db.accounts[m]); a.items = migrateItems(a.items || {}); a.status = a.status || 'draft'; return a; }
+  const s = db.settings.accounts;
+  return {month:m, status:'draft', log:[], versions:[], items:{salesSim:'', salesRetail:'', gpRetail:'', rent: String(Calc.rentFor(m, s) || ''), internet: String(s.internet || ''),
+    electric:'', water:'', claimShop:'', other:'', otherNote:'', otherIncome:'', otherIncomeNote:'', tcgPurchase:'', vapePurchase:'', inventoryPurchase:''}};
+}
+/* 某个月的月账数字：Closed → Close 时的快照；其他 → 用填写的资料 + 已保存的薪资即时计算 */
+function accResult(m, a){
+  a = a || db.accounts[m];
+  if (a && a.status === 'closed' && a.closed) return a.closed.result;
+  return Calc.accounts({items: migrateItems(structuredClone((a && a.items) || {}))}, payFor(m));
+}
+function accAssets(m, a){
+  a = a || db.accounts[m];
+  if (a && a.status === 'closed' && a.closed) return a.closed.assets;
+  return Calc.assets((a && a.items) || {});
+}
+
+function openAccounts(m, force){
+  if (!force && acc && m !== acc.month && isAccDirty() && !confirm(`${monthLabel(acc.month)} 的月账有改动还没保存，确定要离开吗？`)){
+    $('#a-month').value = acc.month; return;
+  }
+  acc = accFor(m); accClean = accState();
+  renderAccountsAll();
+}
+$('#a-month').onchange = e => { if (e.target.value) openAccounts(e.target.value); };
+$('#a-prev').onclick = () => openAccounts(shiftMonth(acc.month, -1));
+$('#a-next').onclick = () => openAccounts(shiftMonth(acc.month, 1));
+
+function renderAccountsAll(){
+  if (!acc) return;
+  const closed = acc.status === 'closed';
+  const items = closed && acc.closed ? acc.closed.items : acc.items;
+  const r = accResult(acc.month, acc);
+  const dis = closed ? ' disabled' : '';
+  $('#a-month').value = acc.month;
+  $('#a-title').textContent = `${monthLabel(acc.month)} 月账`;
+  $('#a-lede').textContent = db.settings.company.branch ? db.settings.company.branch + ' 分行' : '';
+
+  const moneyIn = (k, ph, neg) => `<div class="money"><input type="number" step="0.01"${neg ? '' : ' min="0"'} data-a="${k}" value="${esc(items[k] ?? '')}" placeholder="${ph || ''}" inputmode="decimal" aria-label="${k}"${dis}></div>`;
+  const tag = x => x.src === 'pay' ? '<span class="tag">从薪资带入</span>' : x.src === 'calc' ? '<span class="tag">自动计算</span>' : '';
+  const dot = c => c ? `<i class="cat-dot" style="background:${COL[c]}"></i>` : '';
+  const row = (x, ph) => `<div class="pl-row"><div class="lbl">${dot(x.cat)}${x.label}${tag(x)}</div>` +
+    (x.src === 'pay' || x.src === 'calc' ? `<div class="amt" data-amt="${x.key}"></div>` : moneyIn(x.key, ph)) + '</div>';
+  const by = (list, k) => list.find(x => x.key === k);
+
+  $('#a-income').innerHTML =
+    `<div class="pl-group">销售（从 StoreHub 报表）</div>` +
+    row(by(r.income, 'salesSim'), '每月填') +
+    row(by(r.income, 'salesRetail'), '每月填') +
+    `<div class="pl-row"><div class="lbl">${dot('retail')}TCG卡牌 + 烟 + 饮料 的 Gross Profit<small>不算收入，用来算 COST。赛车模拟器 + PS5 的毛利算 100%。</small></div>${moneyIn('gpRetail', '每月填')}</div>` +
+    `<div class="pl-foot" id="a-salesHint"></div>` +
+    `<div class="pl-group">其他收入</div>` +
+    row(by(r.income, 'stockLossStaff')) +
+    row(by(r.income, 'otherIncome'), '没有就留空') +
+    `<div class="pl-row note"><input data-a="otherIncomeNote" value="${esc(items.otherIncomeNote || '')}" placeholder="其他收入说明（例：比赛报名费、包场）"${dis}></div>`;
+  $('#a-expense').innerHTML =
+    `<div class="pl-group">固定支出</div>` +
+    ['rent','electric','water','internet'].map(k => row(by(r.expenses, k), k === 'electric' || k === 'water' ? '每月填' : '')).join('') +
+    `<div class="pl-group">从每月薪资带入</div>` +
+    ['wagesFull','wagesPart','epfEr','socsoEisEr','claimAds'].map(k => row(by(r.expenses, k))).join('') +
+    `<div class="pl-foot" id="a-eeNote"></div>` +
+    `<div class="pl-group">每月填写</div>` +
+    row(by(r.expenses, 'cost')) + row(by(r.expenses, 'claimShop'), '每月填') + row(by(r.expenses, 'other'), '没有就留空') +
+    `<div class="pl-row note"><input data-a="otherNote" value="${esc(items.otherNote || '')}" placeholder="其他支出说明"${dis}></div>` +
+    `<div class="pl-group record-group">只记录，不算进支出和 Net Profit</div>` +
+    r.records.map(x => `<div class="pl-row record"><div class="lbl">${x.label}<span class="tag rec">只记录</span></div>${moneyIn(x.key, '每月填')}</div>`).join('');
+
+  const aRow = (k, label, hint) => `<div class="asset-row"><div class="lbl">${label}${hint ? `<small>${hint}</small>` : ''}</div>
+      <div class="date"><input type="date" data-a="${k}Date" value="${esc(items[k + 'Date'] || '')}" aria-label="${label} 填写日期" title="填写日期"${dis}><button type="button" class="btn sm" data-today="${k}Date"${dis}>今天</button></div>
+      <div class="money"><input type="number" step="0.01"${k === 'bank' ? '' : ' min="0"'} data-a="${k}" value="${esc(items[k] ?? '')}" inputmode="decimal" aria-label="${label}"${dis}></div></div>`;
+  $('#a-assets').innerHTML =
+    aRow('cash', 'Cash on hand', '店里的现金') + aRow('stockOH', 'Stock on hand', '店里存货的价值') + aRow('bank', 'Bank Balance', '银行户口余额') +
+    `<div class="asset-row total"><div class="lbl"><b>Gross Asset</b><small>以上三项加起来</small></div><div></div><div class="amt" id="a-gross"></div></div>` +
+    aRow('outstanding', 'Outstanding', '还没付的钱，例如欠供应商、未付账单') +
+    `<div class="asset-row" style="padding-top:0"><div></div><div></div><input class="note" data-a="outstandingNote" value="${esc(items.outstandingNote || '')}" placeholder="Outstanding 说明"${dis}></div>` +
+    `<div class="asset-row nav"><div class="lbl"><b>Net Assets Value</b><small>Gross Asset − Outstanding</small></div><div></div><div class="amt" id="a-nav"></div></div>`;
+
+  $$('#a-assets [data-today]').forEach(b => b.onclick = () => {
+    const k = b.dataset.today; const d = new Date();
+    acc.items[k] = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    $(`#a-assets [data-a="${k}"]`).value = acc.items[k]; renderAccountsLive();
+  });
+  $$('#tab-accounts [data-a]').forEach(inp => inp.oninput = () => { acc.items[inp.dataset.a] = inp.value; renderAccountsLive(); });
+  renderStatusBar(); renderAccountsLive();
+}
+
+function renderStatusBar(){
+  const box = $('#a-statusbar'); const s = acc.status;
+  if (s === 'closed'){
+    box.innerHTML = `<div class="sb-main">${stBadge('closed')}<span>${acc.closed ? 'Closed 于 ' + when(acc.closed.at) + '。' : ''}数字已锁定，不会因为薪资、设定或系统更新而改变。</span></div>
+      <button class="btn" id="a-reopen">Reopen Month</button>`;
+    $('#a-reopen').onclick = reopenMonth;
+    return;
+  }
+  box.innerHTML = `<div class="sb-main"><span class="hint">状态</span>
+      <div class="seg" role="group" aria-label="月账状态"><button data-status="draft" aria-pressed="${s === 'draft'}">Draft</button><button data-status="pending" aria-pressed="${s === 'pending'}">Pending Closing</button></div>
+      ${s === 'pending' ? `<input id="a-pendingNote" class="pending-note" value="${esc(acc.pendingNote || '')}" placeholder="在等什么？例：水电费、供应商账单">` : `<span class="hint">可以自由填写和修改</span>`}</div>
+    <button class="btn primary" id="a-close">Close Month</button>`;
+  box.querySelectorAll('[data-status]').forEach(b => b.onclick = () => setStatus(b.dataset.status));
+  const pn = $('#a-pendingNote');
+  if (pn) pn.onchange = () => { acc.pendingNote = pn.value.trim(); saveAccounts(true); };
+  $('#a-close').onclick = closeMonth;
+}
+
+function renderAccountsLive(){
+  const closed = acc.status === 'closed';
+  const r = accResult(acc.month, acc);
+  const items = closed && acc.closed ? acc.closed.items : acc.items;
+  $$('#tab-accounts [data-amt]').forEach(el => {
+    const x = [...r.income, ...r.expenses].find(i => i.key === el.dataset.amt); el.textContent = x ? fmt(x.amount) : '';
+  });
+  $('#a-inTotal').textContent = rm(r.totalIncome);
+  $('#a-exTotal').textContent = rm(r.totalExpense);
+  const sh = $('#a-salesHint');
+  if (sh){
+    const ps = r.paySales;
+    if (!ps || closed) sh.innerHTML = closed ? '' : '每月薪资保存后，可以一键带入薪资里填的销售数字。';
+    else {
+      sh.innerHTML = `每月薪资填的：赛车模拟器 + PS5 ${rm(ps.sim || 0)}，TCG卡牌 + 烟 + 饮料 ${rm(ps.retail || 0)}，Gross Profit ${rm(ps.gp || 0)}
+        <button class="btn sm" id="a-usePay" style="margin-left:8px">用薪资的数字</button>`;
+      $('#a-usePay').onclick = () => {
+        acc.items.salesSim = ps.sim; acc.items.salesRetail = ps.retail; acc.items.gpRetail = ps.gp;
+        ['salesSim','salesRetail','gpRetail'].forEach(k => { const i = $(`#a-income [data-a="${k}"]`); if (i){ i.value = acc.items[k]; i.classList.remove('invalid'); } });
+        renderAccountsLive(); toast('已带入薪资的销售数字');
+      };
+    }
+  }
+  $('#a-eeNote').textContent = r.hasPayroll
+    ? `另外从员工薪水扣了 EPF ${rm(r.epfEe)}、SOCSO + EIS ${rm(r.socsoEisEe)} 交给政府，这部分已经算在薪资里。`
+    : '这个月的薪资还没保存，所以这里是 0。';
+  const as = closed && acc.closed ? acc.closed.assets : Calc.assets(items);
+  $('#a-gross').textContent = rm(as.gross);
+  const navEl = $('#a-nav'); navEl.textContent = (as.nav < 0 ? '−' : '') + rm(Math.abs(as.nav)); navEl.classList.toggle('neg', as.nav < 0);
+
+  const loss = r.net < 0;
+  $('#a-hero').innerHTML = `
+    <div class="verdict${loss ? ' loss' : ''}"><span>Net Profit（收入 − 总支出）</span><b>${loss ? '−' : ''}${rm(Math.abs(r.net))}</b></div>
+    <div><span>收入</span><b>${rm(r.totalIncome)}</b></div>
+    <div><span>支出</span><b>${rm(r.totalExpense)}</b></div>
+    <div><span>利润率</span><b>${r.margin === null ? '—' : (r.margin * 100).toFixed(1) + '%'}</b></div>`;
+  renderSplit(r);
+
+  const n = [];
+  if (closed){
+    // 锁定的月份不再提示缺资料
+  } else {
+    if (!r.hasPayroll) n.push(['warn', `${monthLabel(acc.month)} 的薪资还没保存，所以员工薪资、EPF、SOCSO、EIS、货损和广告 Claim 都还没带进来。`, `<button class="btn sm" id="a-gopay">去每月薪资</button>`]);
+    else if (current && current.month === acc.month && isDirty()) n.push(['warn', '每月薪资这个月有改动还没保存，月账用的是上次保存的薪资。']);
+    if (!(r.sales.total > 0)) n.push(['warn', '还没填销售金额。']);
+    else if (r.gpBlank) n.push(['warn', '还没填 TCG卡牌 + 烟 + 饮料 的 Gross Profit，所以 COST 先算 0。']);
+    if (r.gpOverSales) n.push(['bad', 'Gross Profit 比 TCG卡牌 + 烟 + 饮料 的销售还大，COST 变成负数，请检查。']);
+    const miss = [['electric','电费'],['water','水费']].filter(([k]) => !(Number(acc.items[k]) > 0)).map(x => x[1]);
+    if (miss.length) n.push(['info', `还没填${miss.join('、')}。`]);
+    const noDate = [['cash','Cash on hand'],['stockOH','Stock on hand'],['bank','Bank Balance']].filter(([k]) => acc.items[k] !== undefined && acc.items[k] !== '' && !acc.items[k + 'Date']).map(x => x[1]);
+    if (noDate.length) n.push(['info', `${noDate.join('、')} 还没标记填写日期。`]);
+    if (r.otherClaims.length) n.push(['warn', `每月薪资里还有其他员工的报销（${r.otherClaims.map(c => esc(c.name) + ' ' + rm(c.amount)).join('，')}），没有算进广告 Claim。如果是店内杂货，请加进 Claim Shop。`]);
+    const badN = $$('#tab-accounts input[type=number]').filter(badNumber).length;
+    if (badN) n.push(['bad', `有 ${badN} 个格子填错了（红色框）：只能填数字，不要加逗号。`]);
+  }
+  $('#a-notices').innerHTML = n.map(([k, t, a]) => `<div class="notice ${k}"><span>${t}</span>${a || ''}</div>`).join('');
+  const g = $('#a-gopay'); if (g) g.onclick = () => { go('month'); openMonth(acc.month); };
+
+  renderWhere(r); renderTrend(); renderAccTable(); renderLog();
+
+  const saved = db.accounts[acc.month]; const dirty = isAccDirty(); const s = $('#a-status');
+  s.classList.toggle('saved', !!saved && !dirty);
+  $('#a-statusText').textContent = closed ? `Closed（${when(acc.closed.at)}），已锁定` : !saved ? '这个月账还没保存' : dirty ? '有改动还没保存' : `已保存（${when(saved.savedAt)}）`;
+  $('#a-save').disabled = closed; $('#a-save').textContent = closed ? '已锁定' : '保存这个月账';
+}
+
+/* 收入与毛利分两类 */
+function splitBar(parts, total){
+  if (!(total > 0)) return '<div class="split-empty">还没有数字</div>';
+  return `<div class="split-bar">` + parts.filter(p => p.v > 0).map(p =>
+    `<div style="flex:${p.v};background:${COL[p.c]}" title="${p.l}：${rm(p.v)}（${(p.v / total * 100).toFixed(1)}%）"></div>`).join('') + `</div>`;
+}
+function splitLegend(parts, total){
+  return `<div class="split-legend">` + parts.map(p => `<div><i class="cat-dot" style="background:${COL[p.c]}"></i><span>${p.l}</span><b>${rm(p.v)}</b><small>${total > 0 ? (p.v / total * 100).toFixed(1) + '%' : '—'}</small></div>`).join('') + `</div>`;
+}
+function renderSplit(r){
+  const s = r.sales, g = r.grossProfit;
+  const sp = [{c:'sim', l:'赛车模拟器 + PS5', v:s.sim}, {c:'retail', l:'TCG卡牌 + 烟 + 饮料', v:s.retail}];
+  const gp = [{c:'sim', l:'赛车模拟器 + PS5（毛利 100%）', v:g.sim}, {c:'retail', l:`TCG卡牌 + 烟 + 饮料${s.retail > 0 ? `（毛利 ${(g.retail / s.retail * 100).toFixed(1)}%）` : ''}`, v:g.retail}];
+  $('#a-split').innerHTML = `<div class="split-grid">
+    <div><div class="split-head"><span>销售</span><b>${rm(s.total)}</b></div>${splitBar(sp, s.total)}${splitLegend(sp, s.total)}</div>
+    <div><div class="split-head"><span>Gross Profit（毛利）</span><b>${rm(g.total)}</b></div>${splitBar(gp, g.total)}${splitLegend(gp, g.total)}</div>
+  </div>`;
+}
+
+function renderWhere(r){
+  const list = r.expenses.filter(x => x.amount > 0).sort((a, b) => b.amount - a.amount);
+  const box = $('#a-where');
+  if (!list.length){ box.innerHTML = '<p class="hint">填了支出就会显示。</p>'; return; }
+  const max = list[0].amount, tot = r.totalExpense;
+  box.innerHTML = `<div class="where">` + list.map(x => `
+    <div class="lbl">${x.label}</div>
+    <div class="track" title="${x.label}：${rm(x.amount)}（${(x.amount / tot * 100).toFixed(1)}%）"><div class="bar" style="width:${(x.amount / max * 100).toFixed(2)}%"></div></div>
+    <div class="val">${fmt(x.amount)}<small>${(x.amount / tot * 100).toFixed(1)}%</small></div>`).join('') + `</div>`;
+}
+
+/* 走势：已保存的月账 + 现在打开的这个月 */
+function monthSummary(m, a){
+  const r = a === acc ? (acc.status === 'closed' ? acc.closed.result : Calc.accounts({items: acc.items}, payFor(m))) : accResult(m, a);
+  return {m, sim: r.sales.sim, retail: r.sales.retail, other: r.otherIncomeTotal, inc: r.totalIncome, exp: r.totalExpense, net: r.net, margin: r.margin,
+    gp: r.grossProfit, saved: !!db.accounts[m], status: (a && a.status) || accStatus(m)};
+}
+function trendData(){
+  const months = new Set(Object.keys(db.accounts)); months.add(acc.month);
+  return [...months].sort().slice(-12).map(m => monthSummary(m, m === acc.month ? acc : db.accounts[m]));
+}
+function niceMax(v){ if (v <= 0) return 1000; const p = 10 ** Math.floor(Math.log10(v)); const n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
+const tick = v => Math.abs(v) >= 10000 ? (v / 1000).toLocaleString('en-MY') + 'K' : v.toLocaleString('en-MY');
+const kfmt = v => (v < 0 ? '-' : '') + (Math.abs(v) >= 1000 ? (Math.abs(v) / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : Math.round(Math.abs(v)));
+const shortM = m => `${Number(m.slice(5))}月` + (m.slice(5) === '01' ? `\n${m.slice(0,4)}` : '');
+const roundTop = (x, y, w, h, r) => { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; };
+const roundBot = (x, y, w, h, r) => { r = Math.min(r, h, w / 2); return `M${x},${y}V${y + h - r}Q${x},${y + h} ${x + r},${y + h}H${x + w - r}Q${x + w},${y + h} ${x + w},${y + h - r}V${y}Z`; };
+
+function renderTrend(){
+  const d = trendData(); const box = $('#a-trend');
+  if (d.length < 2){ box.innerHTML = '<p class="hint">保存两个月以上的月账，就会出现走势图。</p>'; return; }
+  const W = Math.max(480, Math.round(box.clientWidth - 36) || 760), L = 56, R = 18, T = 14, H1 = 200, GAP = 34, H2 = 110, B = 30;
+  const H = T + H1 + GAP + H2 + B, pw = W - L - R, step = pw / d.length, cx = i => L + step * (i + .5);
+  const y1max = niceMax(Math.max(...d.map(x => Math.max(x.inc, x.exp))));
+  const y1 = v => T + H1 - Math.max(0, v) / y1max * H1;
+  const nMax = Math.max(0, ...d.map(x => x.net)), nMin = Math.min(0, ...d.map(x => x.net));
+  const span = niceMax(Math.max(nMax, -nMin)); const top2 = T + H1 + GAP;
+  const lo = nMin < 0 ? -span : 0, hi = nMax > 0 ? span : 0, rng = (hi - lo) || 1;
+  const y2 = v => top2 + (hi - v) / rng * H2;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="每月收入（分类）、支出和 Net Profit 走势">`;
+  for (let i = 0; i <= 4; i++){ const v = y1max / 4 * i, y = y1(v);
+    s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#E6EAED" stroke-width="1"/><text x="${L - 8}" y="${y + 4}" text-anchor="end">${tick(v)}</text>`; }
+  // 收入：堆叠柱（赛车 + PS5 在下，TCG + 烟 + 饮料，其他收入在上），每段之间留 2px 白边
+  const bw = Math.min(30, step * .55);
+  d.forEach((x, i) => {
+    const xx = cx(i) - bw / 2; let base = 0;
+    const segs = [['sim', x.sim], ['retail', x.retail], ['other', Math.max(0, x.other)]].filter(sg => sg[1] > 0);
+    segs.forEach(([c, v], k) => {
+      const yTop = y1(base + v), yBot = y1(base), h = Math.max(0, yBot - yTop - (k > 0 ? 2 : 0));
+      if (h > .3) s += k === segs.length - 1 ? `<path d="${roundTop(xx, yTop, bw, h, 4)}" fill="${COL[c]}"${x.saved ? '' : ' fill-opacity=".5"'}/>`
+        : `<rect x="${xx}" y="${yTop + (k > 0 ? 0 : 0)}" width="${bw}" height="${h}" fill="${COL[c]}"${x.saved ? '' : ' fill-opacity=".5"'}/>`;
+      base += v;
+    });
+  });
+  // 支出：线
+  const path = d.map((x, i) => `${i ? 'L' : 'M'}${cx(i).toFixed(1)},${y1(x.exp).toFixed(1)}`).join('');
+  s += `<path d="${path}" fill="none" stroke="${COL.exp}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  d.forEach((x, i) => { s += `<circle cx="${cx(i)}" cy="${y1(x.exp)}" r="4" fill="${COL.exp}" stroke="#fff" stroke-width="2"/>`; });
+  // Net Profit
+  s += `<text class="cap" x="${L}" y="${top2 - 10}">Net Profit</text>`;
+  [hi, 0, lo].filter((v, i, a) => a.indexOf(v) === i).forEach(v => { const y = y2(v);
+    s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="${v === 0 ? '#B9C1C8' : '#E6EAED'}" stroke-width="1"/><text x="${L - 8}" y="${y + 4}" text-anchor="end">${tick(v)}</text>`; });
+  const nb = Math.min(24, step * .45);
+  d.forEach((x, i) => {
+    const y0 = y2(0), yv = y2(x.net), h = Math.abs(yv - y0); if (h < .5) return;
+    const up = x.net >= 0, xx = cx(i) - nb / 2;
+    s += `<path d="${up ? roundTop(xx, yv, nb, h, 4) : roundBot(xx, y0, nb, h, 4)}" fill="${up ? COL.gain : COL.loss}"${x.saved ? '' : ' fill-opacity=".45"'}/>`;
+  });
+  const last = d[d.length - 1]; { const yv = y2(last.net); s += `<text x="${cx(d.length - 1)}" y="${last.net >= 0 ? yv - 6 : yv + 14}" text-anchor="middle" style="fill:#18202B;font-weight:600">${kfmt(last.net)}</text>`; }
+  d.forEach((x, i) => { const [a, b] = shortM(x.m).split('\n');
+    s += `<text class="cap" x="${cx(i)}" y="${H - B + 16}" text-anchor="middle">${a}</text>` + (b ? `<text x="${cx(i)}" y="${H - 2}" text-anchor="middle">${b}</text>` : ''); });
+  d.forEach((x, i) => { s += `<rect data-i="${i}" x="${L + step * i}" y="${T}" width="${step}" height="${H1 + GAP + H2}" fill="transparent"/>`; });
+  s += `<line id="tr-cross" x1="0" x2="0" y1="${T}" y2="${T + H1}" stroke="#8C96A1" stroke-width="1" visibility="hidden" pointer-events="none"/></svg><div class="tip" id="tr-tip" hidden></div>`;
+  box.innerHTML = s;
+  const svg = box.querySelector('svg'), tip = $('#tr-tip'), cross = $('#tr-cross');
+  svg.querySelectorAll('rect[data-i]').forEach(rc => {
+    const show = () => {
+      const i = +rc.dataset.i, x = d[i];
+      cross.setAttribute('x1', cx(i)); cross.setAttribute('x2', cx(i)); cross.setAttribute('visibility', 'visible');
+      tip.innerHTML = `<b>${monthLabel(x.m)} ${stBadge(x.status)}${x.saved ? '' : '（还没保存）'}</b>
+        <div><span><i class="cat-dot" style="background:${COL.sim}"></i>赛车模拟器 + PS5</span><span class="n">${rm(x.sim)}</span></div>
+        <div><span><i class="cat-dot" style="background:${COL.retail}"></i>TCG卡牌 + 烟 + 饮料</span><span class="n">${rm(x.retail)}</span></div>
+        ${x.other ? `<div><span><i class="cat-dot" style="background:${COL.other}"></i>其他收入</span><span class="n">${rm(x.other)}</span></div>` : ''}
+        <div><span>收入合计</span><span class="n">${rm(x.inc)}</span></div>
+        <div><span><i class="cat-dot" style="background:${COL.exp}"></i>支出</span><span class="n">${rm(x.exp)}</span></div>
+        <div><span>Net Profit</span><span class="n">${x.net < 0 ? '−' : ''}${rm(Math.abs(x.net))}</span></div>`;
+      tip.hidden = false;
+      const bb = svg.getBoundingClientRect(), k = bb.width / W, px = cx(i) * k;
+      tip.style.left = Math.min(Math.max(px + 14, 0), bb.width - 250) + 18 + 'px'; tip.style.top = '20px';
+    };
+    rc.onmouseenter = show; rc.onclick = show;
+  });
+  svg.onmouseleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); };
+}
+
+function renderAccTable(){
+  const ms = Object.keys(db.accounts).sort().reverse(); const box = $('#a-table');
+  if (!ms.length){ box.innerHTML = ''; return; }
+  box.innerHTML = `<table><thead><tr><th>月份</th><th>状态</th><th class="r">收入</th><th class="r">支出</th><th class="r">Net Profit</th><th class="r">利润率</th><th class="r">Net Assets Value</th><th></th></tr></thead><tbody>` +
+    ms.map(m => { const a = db.accounts[m]; const r = accResult(m, a); const as = accAssets(m, a); const st = a.status || 'draft';
+      return `<tr><td><b>${monthLabel(m)}</b></td><td>${stBadge(st)}</td><td class="r">${fmt(r.totalIncome)}</td><td class="r">${fmt(r.totalExpense)}</td>
+        <td class="r" style="color:${r.net < 0 ? 'var(--stop)' : 'var(--go-ink)'}">${r.net < 0 ? '−' : ''}${fmt(Math.abs(r.net))}</td>
+        <td class="r">${r.margin === null ? '—' : (r.margin * 100).toFixed(1) + '%'}</td>
+        <td class="r">${as && as.filled ? (as.nav < 0 ? '−' : '') + fmt(Math.abs(as.nav)) : '—'}</td>
+        <td style="text-align:right">${m === acc.month ? '<span class="hint">正在看</span>' : `<button class="btn sm" data-aopen="${m}">打开</button>`}${st === 'closed' ? '' : ` <button class="btn sm ghost" data-adel="${m}">删除</button>`}</td></tr>`; }).join('') + '</tbody></table>';
+  box.querySelectorAll('[data-aopen]').forEach(b => b.onclick = () => { openAccounts(b.dataset.aopen); window.scrollTo(0, 0); });
+  box.querySelectorAll('[data-adel]').forEach(b => b.onclick = () => {
+    if (!confirm(`删除 ${monthLabel(b.dataset.adel)} 的月账？（薪资记录不受影响）`)) return;
+    delete db.accounts[b.dataset.adel]; persist(`删除月账 ${b.dataset.adel}`);
+    if (acc.month === b.dataset.adel) openAccounts(acc.month, true); else renderAccountsLive();
+    toast('已删除月账');
+  });
+}
+
+/* Closing 记录：Close、Reopen 和旧版本 */
+function renderLog(){
+  const log = acc.log || [], vers = acc.versions || [];
+  const box = $('#a-log'); $('#a-logpanel').hidden = !log.length;
+  if (!log.length){ box.innerHTML = ''; return; }
+  box.innerHTML = `<table><tbody>` + [...log].reverse().map(e => {
+    const v = e.action === 'reopened' ? vers.findIndex(x => x.reopenedAt === e.at) : -1;
+    const what = e.action === 'closed' ? `${stBadge('closed')} Close Month，Net Profit ${e.net < 0 ? '−' : ''}${rm(Math.abs(e.net))}`
+      : `<span class="st st-reopen">Reopen</span> 原因：${esc(e.reason)}`;
+    return `<tr><td style="width:170px">${when(e.at)}</td><td style="white-space:normal">${what}</td><td style="text-align:right">${v >= 0 ? `<button class="btn sm" data-ver="${v}">看 Reopen 前的版本</button>` : ''}</td></tr>`;
+  }).join('') + `</tbody></table>`;
+  box.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => showVersion(vers[+b.dataset.ver]));
+}
+function plSummaryHTML(r, as){
+  const li = x => `<tr><td>${x.label}</td><td class="r">${fmt(x.amount)}</td></tr>`;
+  return `<div class="ver-grid"><table><thead><tr><th>收入</th><th class="r">RM</th></tr></thead><tbody>${r.income.map(li).join('')}</tbody><tfoot><tr><td>收入合计</td><td class="r">${fmt(r.totalIncome)}</td></tr></tfoot></table>
+    <table><thead><tr><th>支出</th><th class="r">RM</th></tr></thead><tbody>${r.expenses.map(li).join('')}</tbody><tfoot><tr><td>支出合计</td><td class="r">${fmt(r.totalExpense)}</td></tr></tfoot></table></div>
+    <p style="margin:12px 0 0"><b>Net Profit：${r.net < 0 ? '−' : ''}${rm(Math.abs(r.net))}</b>${as && as.filled ? `　Net Assets Value：${as.nav < 0 ? '−' : ''}${rm(Math.abs(as.nav))}` : ''}</p>`;
+}
+function showVersion(v){
+  dialog({title: `Reopen 前的版本（Close 于 ${when(v.closedAt)}）`, html: `<p class="hint" style="margin:0 0 10px">Reopen 于 ${when(v.reopenedAt)}，原因：${esc(v.reason)}</p>` + plSummaryHTML(v.result, v.assets), ok: '关闭', cancel: null, wide: true});
+}
+
+/* ---------- 保存、状态、Close、Reopen ---------- */
+function saveAccounts(silent){
+  if (acc.status === 'closed') return false;
+  if (blockIfBad('#tab-accounts')) return false;
+  const prev = db.accounts[acc.month] || {};
+  db.accounts[acc.month] = {month: acc.month, items: structuredClone(acc.items), status: acc.status || 'draft', pendingNote: acc.pendingNote || '',
+    log: acc.log || prev.log || [], versions: acc.versions || prev.versions || [], savedAt: Date.now()};
+  if (!persist(`保存月账 ${acc.month}（${({draft:'Draft', pending:'Pending Closing'})[acc.status || 'draft'] || acc.status}${acc.status === 'pending' && acc.pendingNote ? '：' + acc.pendingNote : ''}）`)) return false;
+  accClean = accState(); renderAccountsLive(); renderSide();
+  if (!silent){
+    const d = daysSince(db.meta.lastBackup);
+    toast(d === null || d > 7 ? `已保存 ${monthLabel(acc.month)} 月账。记得到「备份」下载备份` : `已保存 ${monthLabel(acc.month)} 月账`);
+  }
+  return true;
+}
+$('#a-save').onclick = () => saveAccounts(false);
+
+function setStatus(s){
+  if (acc.status === s) return;
+  const old = acc.status; acc.status = s;
+  if (!saveAccounts(true)){ acc.status = old; return; }
+  renderStatusBar(); toast(`${monthLabel(acc.month)}：${STATUS[s]}`);
+  if (s === 'pending') { const pn = $('#a-pendingNote'); if (pn) pn.focus(); }
+}
+
+async function closeMonth(){
+  const m = acc.month;
+  if (blockIfBad('#tab-accounts')) return;
+  if (!db.months[m]) return dialog({title: `还不能 Close ${monthLabel(m)}`, html: `<p>${monthLabel(m)} 的薪资还没保存。请先到「每月薪资」保存，再回来 Close。</p>`, ok: '知道了', cancel: null});
+  if (current && current.month === m && isDirty()) return dialog({title: `还不能 Close ${monthLabel(m)}`, html: `<p>「每月薪资」的 ${monthLabel(m)} 有改动还没保存。请先保存或放弃改动。</p>`, ok: '知道了', cancel: null});
+  const r = Calc.accounts({items: acc.items}, payFor(m));
+  const miss = [];
+  if (!(r.sales.sim > 0)) miss.push('赛车模拟器 + PS5 销售');
+  if (!(r.sales.retail > 0)) miss.push('TCG卡牌 + 烟 + 饮料 销售');
+  if (r.gpBlank) miss.push('Gross Profit');
+  if (!(Number(acc.items.electric) > 0)) miss.push('电费');
+  if (!(Number(acc.items.water) > 0)) miss.push('水费');
+  const ok = await dialog({title: `Close ${monthLabel(m)}？`, ok: 'Close Month', html:
+    `<p>Close 之后，这个月的月账和薪资都会<b>锁定</b>。以后修改员工资料、设定，或系统更新计算方式，这个月的数字都不会变。</p>
+     <p style="margin:10px 0 0">Net Profit：<b>${r.net < 0 ? '−' : ''}${rm(Math.abs(r.net))}</b></p>
+     ${miss.length ? `<div class="notice warn" style="margin:12px 0 0"><span>还没填：${miss.join('、')}</span></div>` : ''}
+     <p class="hint" style="margin:10px 0 0">之后要修改，可以按 Reopen Month，需要写原因，原本的版本会保留。</p>`});
+  if (!ok) return;
+  const now = Date.now();
+  const mo = db.months[m];
+  if (!mo.computed) mo.computed = packComputed(liveCalcOf(mo));
+  const rec = {month: m, items: structuredClone(acc.items), status: 'closed', pendingNote: '',
+    log: [...(acc.log || []), {at: now, action: 'closed', net: r.net}], versions: acc.versions || [], savedAt: now,
+    closed: {at: now, version: Calc.VERSION, result: r, assets: Calc.assets(acc.items), items: structuredClone(acc.items), payroll: structuredClone(mo.computed)}};
+  db.accounts[m] = rec;
+  if (!persist(`Close Month ${m}`)) return;
+  openAccounts(m, true); renderSide();
+  if (current && current.month === m) openMonth(m);
+  toast(`${monthLabel(m)} 已 Closed`);
+}
+
+async function reopenMonth(){
+  const m = acc.month; const rec = db.accounts[m];
+  const reason = await dialog({title: `Reopen ${monthLabel(m)}`, ok: 'Reopen Month', input: true, html:
+    `<p>Reopen 后，月账和这个月的薪资可以再修改。现在的版本会保留在「Closing 记录」里，随时可以查看。</p>
+     <label class="field" style="margin-top:12px">修改原因（必填）<textarea id="dlg-input" rows="3" placeholder="例：员工 11 月加班费漏算"></textarea></label>`});
+  if (!reason) return;
+  const now = Date.now();
+  rec.versions = [...(rec.versions || []), {closedAt: rec.closed.at, reopenedAt: now, reason, result: rec.closed.result, assets: rec.closed.assets, items: rec.closed.items, payroll: rec.closed.payroll}];
+  rec.log = [...(rec.log || []), {at: now, action: 'reopened', reason}];
+  rec.items = structuredClone(rec.closed.items);
+  rec.status = 'draft'; delete rec.closed; rec.savedAt = now;
+  if (!persist(`Reopen Month ${m}：${reason}`)) return;
+  openAccounts(m, true);
+  if (current && current.month === m) openMonth(m);
+  toast(`${monthLabel(m)} 已 Reopen，现在是 Draft`);
+}
+
+$('#a-csv').onclick = () => {
+  const r = accResult(acc.month, acc); const it = acc.status === 'closed' && acc.closed ? acc.closed.items : acc.items;
+  let lines = [[`${db.settings.company.name || ''} ${db.settings.company.branch || ''} ${monthLabel(acc.month)} 月账`], ['状态', STATUS[acc.status] || 'Draft'], [], ['收入', 'RM']]
+    .concat(r.income.map(x => [x.label + (x.key === 'otherIncome' && it.otherIncomeNote ? '（' + it.otherIncomeNote + '）' : ''), x.amount.toFixed(2)]))
+    .concat([['收入合计', r.totalIncome.toFixed(2)], [], ['Gross Profit（毛利）', 'RM'],
+      ['赛车模拟器 + PS5（100%）', r.grossProfit.sim.toFixed(2)], ['TCG卡牌 + 烟 + 饮料', r.grossProfit.retail.toFixed(2)], ['毛利合计', r.grossProfit.total.toFixed(2)], [], ['支出', 'RM']])
+    .concat(r.expenses.map(x => [x.label + (x.key === 'other' && it.otherNote ? '（' + it.otherNote + '）' : ''), x.amount.toFixed(2)]))
+    .concat([['支出合计', r.totalExpense.toFixed(2)], [], ['只记录（不算进支出和 Net Profit）', 'RM']])
+    .concat(r.records.map(x => [x.label, x.amount.toFixed(2)]))
+    .concat([[], ['Net Profit（收入 − 总支出）', r.net.toFixed(2)], ['利润率', r.margin === null ? '' : (r.margin * 100).toFixed(1) + '%']]);
+  const a = accAssets(acc.month, acc) || Calc.assets(it);
+  lines.push([], ['资产', 'RM', '填写日期'],
+    ['Cash on hand', a.cash.toFixed(2), it.cashDate || ''], ['Stock on hand', a.stock.toFixed(2), it.stockOHDate || ''], ['Bank Balance', a.bank.toFixed(2), it.bankDate || ''],
+    ['Gross Asset', a.gross.toFixed(2)], ['Outstanding' + (it.outstandingNote ? '（' + it.outstandingNote + '）' : ''), a.outstanding.toFixed(2), it.outstandingDate || ''], ['Net Assets Value', a.nav.toFixed(2)]);
+  download(`月账_${acc.month}.csv`, lines.map(l => l.map(csvCell).join(',')).join('\n'));
+};
+
+/* ---------- 对话框 ---------- */
+function dialog({title, html, ok = '确定', cancel = '取消', input = false, wide = false}){
+  return new Promise(resolve => {
+    const box = $('#dlg'); $('#dlg-title').textContent = title; $('#dlg-body').innerHTML = html;
+    box.querySelector('.dlg-box').classList.toggle('wide', wide);
+    const okB = $('#dlg-ok'), cB = $('#dlg-cancel');
+    okB.textContent = ok; cB.hidden = !cancel; if (cancel) cB.textContent = cancel;
+    box.hidden = false;
+    const inp = $('#dlg-input'); (inp || okB).focus();
+    const done = v => { box.hidden = true; okB.onclick = cB.onclick = null; document.removeEventListener('keydown', onKey, true); resolve(v); };
+    const onKey = e => { if (e.key === 'Escape'){ e.stopPropagation(); done(input ? null : false); } };
+    document.addEventListener('keydown', onKey, true);
+    cB.onclick = () => done(input ? null : false);
+    okB.onclick = () => {
+      if (input){ const v = inp.value.trim(); if (!v){ inp.classList.add('invalid'); inp.focus(); toast('请写修改原因'); return; } done(v); }
+      else done(true);
+    };
+  });
+}
+
+/* =================================================================
+   Overview（打开系统的第一页）
+================================================================= */
+let ovMonth = null;
+function ovMonths(){ return [...new Set([...Object.keys(db.accounts), ...Object.keys(db.months)])].sort(); }
+function renderOverview(){
+  const accMs = Object.keys(db.accounts).sort();
+  const box = $('#ov-body');
+  $('#ov-lede').textContent = (db.settings.company.branch ? db.settings.company.branch + ' 分行' : '') ;
+  if (!accMs.length){
+    $('#ov-nav').hidden = true;
+    box.innerHTML = `<div class="panel empty" style="padding:48px 20px">
+      <h2 style="margin-bottom:6px">还没有任何月账</h2>
+      <p class="hint" style="margin-bottom:14px">先在「每月薪资」保存一个月的薪资，再到「月账」填写并保存，这里就会显示经营概况。</p>
+      <button class="btn primary" onclick="go('month')">去每月薪资</button> <button class="btn" onclick="go('accounts')">去月账</button></div>` + ovLeavePanel() + ovStatusTable();
+    bindOvStatus(); return;
+  }
+  if (!ovMonth || !db.accounts[ovMonth]) ovMonth = accMs[accMs.length - 1];
+  $('#ov-nav').hidden = false;
+  $('#ov-month').textContent = monthLabel(ovMonth);
+  $('#ov-prev').disabled = accMs.indexOf(ovMonth) <= 0;
+  $('#ov-next').disabled = accMs.indexOf(ovMonth) >= accMs.length - 1;
+
+  const sum = m => { const r = accResult(m); return {m, r, net: r.net, status: accStatus(m)}; };
+  const idx = accMs.indexOf(ovMonth);
+  const win = accMs.slice(Math.max(0, idx - 5), idx + 1).map(sum);
+  const cur = win[win.length - 1], prev = win.length > 1 ? win[win.length - 2] : null;
+  const r = cur.r, as = accAssets(ovMonth);
+  const pr = savedPayroll(ovMonth);
+  const payCost = pr ? pr.rows.reduce((a, x) => a + x.p.gross + x.p.epfEr + x.p.socsoEr + x.p.eisEr, 0) : 0;
+  const delta = prev ? cur.net - prev.net : null;
+  const pct = prev && prev.net !== 0 ? delta / Math.abs(prev.net) * 100 : null;
+  const sp = [{c:'sim', l:'赛车模拟器 + PS5', v:r.sales.sim}, {c:'retail', l:'TCG卡牌 + 烟 + 饮料', v:r.sales.retail}];
+  const gp = [{c:'sim', l:'赛车模拟器 + PS5', v:r.grossProfit.sim}, {c:'retail', l:'TCG卡牌 + 烟 + 饮料', v:r.grossProfit.retail}];
+  const late = daysSince(db.meta.lastBackup);
+
+  box.innerHTML = `
+    ${late === null || late > 31 ? `<div class="notice warn"><span>${late === null ? '还没下载过备份。' : `上次备份是 ${late} 天前。`}资料只存在这台电脑的浏览器里，建议现在下载一次。</span><button class="btn sm" onclick="go('backup')">去备份</button></div>` : ''}
+    <div class="ov-hero">
+      <div class="ov-hero-top">
+        <div><span class="ov-k">Net Profit，${monthLabel(ovMonth)}</span>
+          <b class="ov-big">${cur.net < 0 ? '−' : ''}${rm(Math.abs(cur.net))}</b>
+          <span class="ov-delta ${delta === null ? '' : delta >= 0 ? 'up' : 'down'}">${delta === null ? '第一个月的记录' : `${delta >= 0 ? '▲' : '▼'} ${rm(Math.abs(delta))}${pct === null ? '' : `（${Math.abs(pct).toFixed(1)}%）`}，比 ${monthLabel(prev.m)}`}</span></div>
+        <div class="ov-st">${stBadge(cur.status)}${cur.status === 'pending' && db.accounts[ovMonth].pendingNote ? `<span>等待：${esc(db.accounts[ovMonth].pendingNote)}</span>` : ''}</div>
+      </div>
+      <div class="ov-chart" id="ov-chart"></div>
+    </div>
+    <div class="ov-tiles">
+      <div class="panel ov-tile"><span class="ov-k">收入</span><b>${rm(r.totalIncome)}</b>${splitBar(sp, r.sales.total)}${splitLegend(sp, r.sales.total)}</div>
+      <div class="panel ov-tile"><span class="ov-k">Gross Profit（毛利）</span><b>${rm(r.grossProfit.total)}</b>${splitBar(gp, r.grossProfit.total)}${splitLegend(gp, r.grossProfit.total)}</div>
+      <div class="panel ov-tile"><span class="ov-k">总支出</span><b>${rm(r.totalExpense)}</b>
+        <dl class="ov-dl"><dt>薪资成本（含公司 EPF / SOCSO / EIS）</dt><dd>${rm(payCost)}</dd><dt>COST</dt><dd>${rm((r.expenses.find(x => x.key === 'cost') || {}).amount || 0)}</dd><dt>租金</dt><dd>${rm((r.expenses.find(x => x.key === 'rent') || {}).amount || 0)}</dd></dl></div>
+      <div class="panel ov-tile"><span class="ov-k">Net Assets Value</span><b>${as && as.filled ? (as.nav < 0 ? '−' : '') + rm(Math.abs(as.nav)) : '—'}</b>
+        <dl class="ov-dl"><dt>Gross Asset</dt><dd>${as && as.filled ? rm(as.gross) : '—'}</dd><dt>Outstanding</dt><dd>${as && as.filled ? rm(as.outstanding) : '—'}</dd><dt>利润率</dt><dd>${r.margin === null ? '—' : (r.margin * 100).toFixed(1) + '%'}</dd></dl></div>
+    </div>
+    <div class="panel chart-panel">
+      <div class="pl-head"><h2>每月收入（分两类）</h2><div class="legend"><span><i class="sq" style="background:${COL.sim}"></i>赛车模拟器 + PS5</span><span><i class="sq" style="background:${COL.retail}"></i>TCG卡牌 + 烟 + 饮料</span></div></div>
+      <div class="chart-body" id="ov-rev"></div>
+    </div>
+    ${ovLeavePanel()}
+    ${ovStatusTable()}`;
+  drawNetChart(win);
+  drawRevChart(win);
+  bindOvStatus();
+}
+$('#ov-prev').onclick = () => { const ms = Object.keys(db.accounts).sort(); ovMonth = ms[Math.max(0, ms.indexOf(ovMonth) - 1)]; renderOverview(); };
+$('#ov-next').onclick = () => { const ms = Object.keys(db.accounts).sort(); ovMonth = ms[Math.min(ms.length - 1, ms.indexOf(ovMonth) + 1)]; renderOverview(); };
+
+/* Net Profit 柱状图（参考范例：深色卡片、灰色柱、这个月用黄色） */
+function drawNetChart(win){
+  const W = Math.max(420, Math.round($('#ov-chart').clientWidth) || 760), H = 230, L = 14, R = 14, T = 26, B = 26, ch = H - T - B, step = (W - L - R) / Math.max(win.length, 6), bw = Math.min(56, step * .5);
+  const max = Math.max(0, ...win.map(x => x.net)), min = Math.min(0, ...win.map(x => x.net)), rng = (max - min) || 1;
+  const y = v => T + (max - v) / rng * ch, y0 = y(0);
+  const off = (W - L - R - step * win.length) / 2;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="每月 Net Profit">`;
+  for (let i = 0; i <= 3; i++){ const yy = T + ch / 3 * i; s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#fff" stroke-opacity=".08"/>`; }
+  if (min < 0) s += `<line x1="${L}" x2="${W - R}" y1="${y0}" y2="${y0}" stroke="#fff" stroke-opacity=".35"/>`;
+  win.forEach((x, i) => {
+    const cx = L + off + step * (i + .5), xx = cx - bw / 2, last = i === win.length - 1;
+    const yv = y(x.net), h = Math.max(1.5, Math.abs(yv - y0));
+    const fill = last ? '#FAD117' : x.net < 0 ? '#C8705F' : '#696B72';
+    s += `<path d="${x.net >= 0 ? roundTop(xx, y0 - h, bw, h, 4) : roundBot(xx, y0, bw, h, 4)}" fill="${fill}"><title>${monthLabel(x.m)}：${x.net < 0 ? '−' : ''}${rm(Math.abs(x.net))}（${STATUS[x.status]}）</title></path>`;
+    s += `<text x="${cx}" y="${x.net >= 0 ? y0 - h - 7 : y0 + h + 14}" text-anchor="middle" class="ov-val${last ? ' cur' : ''}">${kfmt(x.net)}</text>`;
+    s += `<text x="${cx}" y="${H - 6}" text-anchor="middle" class="ov-mon">${Number(x.m.slice(5))}月${x.status === 'closed' ? ' ✓' : ''}</text>`;
+  });
+  $('#ov-chart').innerHTML = s + `</svg><p class="ov-foot">✓ = 已 Closed。黄色是 ${monthLabel(win[win.length - 1].m)}。</p>`;
+}
+
+/* 每月收入堆叠柱 */
+function drawRevChart(win){
+  const d = win.map(x => ({m: x.m, sim: x.r.sales.sim, retail: x.r.sales.retail}));
+  const W = Math.max(420, Math.round($('#ov-rev').clientWidth - 36) || 760), H = 220, L = 52, R = 14, T = 20, B = 26, ch = H - T - B, step = (W - L - R) / Math.max(d.length, 6), bw = Math.min(48, step * .5);
+  const max = niceMax(Math.max(...d.map(x => x.sim + x.retail))), y = v => T + ch - v / max * ch;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="每月收入分两类">`;
+  for (let i = 0; i <= 4; i++){ const v = max / 4 * i, yy = y(v); s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#E6EAED"/><text x="${L - 8}" y="${yy + 4}" text-anchor="end">${tick(v)}</text>`; }
+  d.forEach((x, i) => {
+    const cx = L + step * (i + .5), xx = cx - bw / 2;
+    const hs = x.sim / max * ch, hr = x.retail / max * ch;
+    if (hs > .3) s += x.retail > 0 ? `<rect x="${xx}" y="${y(x.sim)}" width="${bw}" height="${hs}" fill="${COL.sim}"><title>${monthLabel(x.m)} 赛车模拟器 + PS5：${rm(x.sim)}</title></rect>`
+      : `<path d="${roundTop(xx, y(x.sim), bw, hs, 4)}" fill="${COL.sim}"><title>${monthLabel(x.m)} 赛车模拟器 + PS5：${rm(x.sim)}</title></path>`;
+    if (hr > 2.3) s += `<path d="${roundTop(xx, y(x.sim + x.retail), bw, hr - (hs > .3 ? 2 : 0), 4)}" fill="${COL.retail}"><title>${monthLabel(x.m)} TCG卡牌 + 烟 + 饮料：${rm(x.retail)}</title></path>`;
+    s += `<text x="${cx}" y="${H - 6}" text-anchor="middle" class="cap">${Number(x.m.slice(5))}月</text>`;
+  });
+  const last = d[d.length - 1], lx = L + step * (d.length - .5);
+  s += `<text x="${lx}" y="${y(last.sim + last.retail) - 6}" text-anchor="middle" style="fill:#18202B;font-weight:600">${kfmt(last.sim + last.retail)}</text>`;
+  $('#ov-rev').innerHTML = s + '</svg>';
+  $('#ov-rev').classList.add('trend');
+}
+
+/* 员工假期 AL/PH · MC · 无薪假（2027 年 1 月起；已用天数来自已保存的月份） */
+function ovLeavePanel(){
+  const staff = db.employees.filter(e => e.active !== false && e.payType !== 'hourly' && Calc.employmentOf(e) === 'full');
+  if (!staff.length) return '';
+  const start = Calc.LEAVE_FROM + '-01', today = todayIso();
+  const asOf = today < start ? start : today, Y = asOf.slice(0, 4), upto = asOf.slice(0, 7);
+  const months = []; for (let k = 1; k <= 12; k++){ const p = `${Y}-${String(k).padStart(2, '0')}`; if (p >= Calc.LEAVE_FROM && p <= upto) months.push(p); }
+  const savedMs = months.filter(p => db.months[p]);
+  const rows = staff.map(e => {
+    const ms = []; let unpaid = 0;
+    months.forEach(p => {
+      const mo = db.months[p]; const row = mo && mo.attendance && mo.attendance.rows && mo.attendance.rows[e.id];
+      if (row) ms.push({ym: p, events: row.sum.leaveEvents || [], encashDays: mo.entries && mo.entries[e.id] ? mo.entries[e.id].encashDays : 0});
+      const pr = savedPayroll(p); const r = pr && pr.rows.find(x => x.emp.id === e.id); if (r) unpaid += Number(r.p.unpaidDays) || 0;
+    });
+    const used = Calc.leaveRun(e, ms).used, ent = Calc.leaveEntitled(e, asOf);
+    const name = `<b>${esc(e.name)}</b>`;
+    if (!e.joined) return `<tr><td>${name}</td><td colspan="4" class="hint">请到「员工」填入职日期</td></tr>`;
+    const unp = unpaid ? `<b class="no">${unpaid} 天</b>` : '0';
+    if (!ent.eligible) return `<tr><td>${name}</td><td><span class="hint">PB（还没转正）</span></td>
+      <td>已累计 ${ent.al + ent.ph} 天<br><span class="hint">转正后才能用</span></td><td>—</td><td class="r">${unp}</td></tr>`;
+    const ap = ent.al + ent.ph;
+    return `<tr><td>${name}</td><td>已转正 ${esc(e.confirmed)}</td>
+      <td><b>剩 ${ap - used.ap} 天</b><br><span class="hint">AL ${ent.al} + PH ${ent.ph} = ${ap}，用了 ${used.ap}</span></td>
+      <td><b>剩 ${ent.mc - used.mc} 天</b><br><span class="hint">${ent.mc} 天，用了 ${used.mc}</span></td><td class="r">${unp}</td></tr>`;
+  }).join('');
+  const note = today < start ? `${monthLabel(Calc.LEAVE_FROM)} 1 日开始计算。下面是 1 月 1 日刷新后的天数。`
+    : `以 ${asOf} 计算。用了几天来自已保存的月份（${savedMs.length ? savedMs.map(p => Number(p.slice(5)) + '月').join('、') : `${Y} 年还没有`}）。`;
+  return `<div class="panel chart-panel"><div class="pl-head"><h2>员工假期 ${Y}</h2><span class="hint">${note}</span></div>
+    <div class="scroll"><table><thead><tr><th>员工</th><th>状态</th><th>AL/PH</th><th>MC</th><th class="r">今年无薪假</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+
+/* 月份状态 */
+function ovStatusTable(){
+  const ms = ovMonths().reverse().slice(0, 8);
+  if (!ms.length) return '';
+  return `<div class="panel chart-panel"><div class="pl-head"><h2>月份状态</h2><span class="hint">每个月的薪资和月账做到哪里</span></div>
+    <div class="scroll"><table><thead><tr><th>月份</th><th>每月薪资</th><th>月账</th><th class="r">Net Profit</th><th></th></tr></thead><tbody>` +
+    ms.map(m => { const a = db.accounts[m]; const st = accStatus(m); const r = a ? accResult(m, a) : null;
+      return `<tr><td><b>${monthLabel(m)}</b></td>
+        <td>${db.months[m] ? '<span class="st st-closed" style="background:#E2F2EA;color:#075C40">已保存</span>' : '<span class="st st-draft">还没保存</span>'}</td>
+        <td>${a ? stBadge(st) + (st === 'pending' && a.pendingNote ? ` <span class="hint">等待：${esc(a.pendingNote)}</span>` : '') : '<span class="hint">还没开始</span>'}</td>
+        <td class="r">${r ? (r.net < 0 ? '−' : '') + fmt(Math.abs(r.net)) : '—'}</td>
+        <td style="text-align:right"><button class="btn sm" data-ovpay="${m}">薪资</button> <button class="btn sm" data-ovacc="${m}">月账</button></td></tr>`; }).join('') +
+    `</tbody></table></div></div>`;
+}
+function bindOvStatus(){
+  $$('[data-ovpay]').forEach(b => b.onclick = () => { go('month'); openMonth(b.dataset.ovpay); });
+  $$('[data-ovacc]').forEach(b => b.onclick = () => { go('accounts'); openAccounts(b.dataset.ovacc); });
+}
+
+/* =================================================================
+   员工
+================================================================= */
+let staffFilter = 'active', editingId = null;
+$$('[data-filter]').forEach(b => b.onclick = () => {
+  staffFilter = b.dataset.filter; $$('[data-filter]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderStaff();
+});
+function renderStaff(){
+  const all = db.employees;
+  const nAct = all.filter(e => e.active !== false).length;
+  $('[data-filter=active]').textContent = `在职 ${nAct}`; $('[data-filter=left]').textContent = `已离职 ${all.length - nAct}`; $('[data-filter=all]').textContent = `全部 ${all.length}`;
+  const list = all.filter(e => staffFilter === 'all' || (staffFilter === 'active') === (e.active !== false));
+  const box = $('#s-list');
+  if (!list.length){
+    box.innerHTML = `<div class="empty">${all.length ? '这里没有员工。' : '还没有员工。可以按「新增员工」，或到「备份」读取员工资料文件。'}</div>`; return;
+  }
+  const can = e => { const el = e.eligible || {commission:true, allowance:true, attendance:true};
+    const a = [el.commission && '抽成', el.allowance && '津贴', el.attendance && '全勤'].filter(Boolean); return a.length ? '可拿' + a.join('、') : '只拿薪资'; };
+  box.innerHTML = list.map(e => `<div class="staff-row${e.active === false ? ' left' : ''}">
+      <div><b>${esc(e.name)}</b><div class="sub">${Calc.employmentOf(e) === 'full' ? (e.confirmed ? '全职' : '全职（PB）') : '兼职'}，${esc(e.position || '—')}${e.ic ? '，IC ' + esc(e.ic) : '，<span style="color:var(--amber)">未填 IC</span>'}</div></div>
+      <div><span class="col-label">薪资</span><span class="pay">${e.payType === 'hourly' ? rm(e.hourlyRate) + ' / 小时' : rm(e.basic)}</span><div class="sub">${can(e)}${Number(e.otRate) > 0 ? '，加班 ' + rm(e.otRate) + ' / 次' : ''}</div></div>
+      <div><span class="col-label">银行</span>${esc(e.bank || '—')}<div class="sub">${esc(e.acc || '')}</div></div>
+      <div><span class="col-label">EPF + SOCSO + EIS</span><button class="switch${e.statutory !== false ? ' on' : ''}" data-stat="${e.id}" aria-pressed="${e.statutory !== false}">${e.statutory !== false ? '✓ 有扣' : '不扣'}</button></div>
+      <div><span class="col-label">状态</span><button class="switch${e.active !== false ? ' on' : ''}" data-act="${e.id}" aria-pressed="${e.active !== false}">${e.active !== false ? '在职' : '已离职'}</button></div>
+      <div><button class="btn sm" data-edit="${e.id}">修改</button></div>
+    </div>`).join('');
+  box.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openDrawer(b.dataset.edit));
+  box.querySelectorAll('[data-stat]').forEach(b => b.onclick = () => {
+    const e = db.employees.find(x => x.id === b.dataset.stat); e.statutory = e.statutory === false; persist(`${e.name}：EPF/SOCSO/EIS ${e.statutory !== false ? '扣' : '不扣'}`); renderStaff();
+    toast(`${e.name}：${e.statutory ? '开始扣' : '不扣'} EPF / SOCSO / EIS`);
+  });
+  box.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+    const e = db.employees.find(x => x.id === b.dataset.act); e.active = e.active === false; persist(`${e.name}：${e.active !== false ? '在职' : '已离职'}`); renderStaff();
+    toast(`${e.name}：${e.active ? '在职' : '已离职'}`);
+  });
+}
+
+const chipVal = id => $(id).getAttribute('aria-pressed') === 'true';
+['#f-elComm','#f-elAllow','#f-elAtt'].forEach(id => $(id).onclick = () => $(id).setAttribute('aria-pressed', !chipVal(id)));
+function syncForm(){
+  const hourly = $('#f-payType').value === 'hourly'; const stat = $('#f-statutory').value === '1';
+  $$('[data-for=monthly]').forEach(x => x.hidden = hourly); $$('[data-for=hourly]').forEach(x => x.hidden = !hourly);
+  $$('[data-for=statutory]').forEach(x => x.hidden = !stat);
+}
+$('#f-payType').onchange = () => { if ($('#f-payType').value === 'hourly') $('#f-employment').value = 'part'; syncForm(); }; $('#f-statutory').onchange = syncForm;
+
+function openDrawer(id){
+  editingId = id;
+  const e = id ? db.employees.find(x => x.id === id)
+    : {otRate: db.settings.defaultOt, lindung:true, active:true, payType:'monthly', statutory:true, eligible:{commission:true, allowance:true, attendance:true}};
+  $('#s-formtitle').textContent = id ? e.name : '新增员工';
+  const set = (sel, v) => $(sel).value = v ?? '';
+  set('#f-name', e.name); set('#f-ic', e.ic); set('#f-position', e.position); set('#f-joined', e.joined); set('#f-confirmed', e.confirmed); set('#f-branch', e.branch);
+  set('#f-bank', e.bank); set('#f-acc', e.acc); set('#f-payType', e.payType || 'monthly'); set('#f-employment', Calc.employmentOf(e)); set('#f-basic', e.basic || '');
+  set('#f-hourlyRate', e.hourlyRate || ''); set('#f-ot', e.otRate ?? 0); set('#f-statutory', e.statutory === false ? '0' : '1');
+  set('#f-lindung', e.lindung ? '1' : '0'); set('#f-epfno', e.epfNo); set('#f-socsono', e.socsoNo); set('#f-active', e.active === false ? '0' : '1');
+  const el = e.eligible || {commission:true, allowance:true, attendance:true};
+  $('#f-elComm').setAttribute('aria-pressed', !!el.commission); $('#f-elAllow').setAttribute('aria-pressed', !!el.allowance); $('#f-elAtt').setAttribute('aria-pressed', !!el.attendance);
+  $('#f-delete').hidden = !id;
+  syncForm(); $('#drawer').hidden = false; $('#f-name').focus();
+}
+function closeDrawer(){ $('#drawer').hidden = true; }
+$('#s-add').onclick = () => openDrawer(null);
+$('#f-cancel').onclick = closeDrawer;
+$('#drawer').onclick = e => { if (e.target.id === 'drawer') closeDrawer(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape'){ if (!$('#drawer').hidden) closeDrawer(); else if (!$('#modal').hidden) $('#modal').hidden = true; } });
+
+$('#s-form').onsubmit = ev => {
+  ev.preventDefault();
+  if (blockIfBad('#s-form')) return;
+  const v = id => $(id).value.trim();
+  const hourly = v('#f-payType') === 'hourly';
+  if (!v('#f-name')) return toast('请填名字'), $('#f-name').focus();
+  if (!hourly && !(Number(v('#f-basic')) > 0)) return toast('请填底薪'), $('#f-basic').focus();
+  if (hourly && !(Number(v('#f-hourlyRate')) > 0)) return toast('请填时薪'), $('#f-hourlyRate').focus();
+  const data = {name:v('#f-name'), ic:v('#f-ic'), position:v('#f-position'), branch:v('#f-branch'), joined:v('#f-joined'), confirmed:v('#f-confirmed'), bank:v('#f-bank'), acc:v('#f-acc'),
+    epfNo:v('#f-epfno'), socsoNo:v('#f-socsono'), payType: hourly ? 'hourly' : 'monthly', employment: v('#f-employment'),
+    basic: hourly ? 0 : Number(v('#f-basic')), hourlyRate: hourly ? Number(v('#f-hourlyRate')) : 0,
+    otRate: Math.max(0, Number(v('#f-ot')) || 0), statutory: v('#f-statutory') === '1', lindung: v('#f-lindung') === '1', active: v('#f-active') === '1',
+    eligible:{commission:chipVal('#f-elComm'), allowance:chipVal('#f-elAllow'), attendance:chipVal('#f-elAtt')}};
+  const before = editingId ? db.employees.find(x => x.id === editingId) : null;
+  const what = before ? staffDiff(before, data) : '';
+  if (editingId) Object.assign(before, data);
+  else db.employees.push({id:uid(), ...data});
+  persist(before ? `修改员工 ${data.name}${what ? '：' + what : ''}` : `新增员工 ${data.name}`); closeDrawer(); renderStaff(); toast(editingId ? `已保存 ${data.name}` : `已新增 ${data.name}`);
+};
+$('#f-delete').onclick = () => {
+  const e = db.employees.find(x => x.id === editingId);
+  if (!confirm(`确定删除 ${e.name}？\n\n员工离职的话，建议把状态改成「已离职」就好。已保存月份的记录不受影响。`)) return;
+  db.employees = db.employees.filter(x => x.id !== editingId); persist(`删除员工 ${e.name}`); closeDrawer(); renderStaff(); toast(`已删除 ${e.name}`);
+};
+
+/* =================================================================
+   历史
+================================================================= */
+function renderHistory(){
+  const ms = Object.keys(db.months).sort().reverse(); const box = $('#h-list');
+  if (!ms.length){ box.innerHTML = '<div class="empty">还没有保存任何月份。做好一个月的薪资后，按「保存这个月」。</div>'; return; }
+  box.innerHTML = `<table><thead><tr><th>月份</th><th class="r">员工</th><th class="r">转账给员工</th><th class="r">公司总支出</th><th>保存时间</th><th></th></tr></thead><tbody>` +
+    ms.map(m => {
+      const mo = db.months[m];
+      const rs = savedPayroll(m).rows.map(r => r.p); const s = k => rs.reduce((a, p) => a + p[k], 0);
+      return `<tr><td><b>${monthLabel(m)}</b></td><td class="r">${rs.length}</td><td class="r">${fmt(s('net'))}</td><td class="r">${fmt(s('employerCost'))}</td>
+        <td>${when(mo.savedAt)}${payrollLocked(m) ? ' ' + stBadge('closed') : ''}</td><td style="text-align:right"><button class="btn sm" data-open="${m}">打开</button> ${payrollLocked(m) ? '' : `<button class="btn sm ghost" data-del="${m}">删除</button>`}</td></tr>`;
+    }).join('') + '</tbody></table>';
+  box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { go('month'); openMonth(b.dataset.open); });
+  box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    if (!confirm(`删除 ${monthLabel(b.dataset.del)} 的记录？删除后没办法复原（除非有备份）。`)) return;
+    delete db.months[b.dataset.del]; persist(`删除薪资记录 ${b.dataset.del}`); renderHistory();
+    if (current && current.month === b.dataset.del){ current = null; openMonth(b.dataset.del); }
+    toast('已删除');
+  });
+}
+
+/* =================================================================
+   设定
+================================================================= */
+function renderSettings(){
+  const s = db.settings; const set = (sel, v) => $(sel).value = v ?? '';
+  set('#c-name', s.company.name); set('#c-reg', s.company.reg); set('#c-addr', s.company.addr); set('#c-epf', s.company.epf);
+  set('#r-t1', s.commission.t1); set('#r-r1', s.commission.r1); set('#r-t2', s.commission.t2); set('#r-r2', s.commission.r2); set('#r-r3', s.commission.r3);
+  const al = [...s.allowance].sort((a, b) => a.above - b.above);
+  [1,2,3].forEach(i => { set('#a-t' + i, al[i-1]?.above); set('#a-v' + i, al[i-1]?.amount); });
+  set('#o-att', s.attendanceBonus); set('#o-ot', s.defaultOt); set('#o-mode', s.mode); set('#o-punchFrom', s.punchFrom);
+  set('#sl-pct', s.stockLoss.companyPct); set('#sl-slots', s.stockLoss.slots);
+  set('#c-branch', s.company.branch); set('#ac-internet', s.accounts.internet); set('#ac-rent', s.accounts.rent);
+  set('#ac-rentNew', s.accounts.rentNew); set('#ac-rentNewFrom', s.accounts.rentNewFrom);
+}
+$('#c-save').onclick = () => {
+  if (blockIfBad('#tab-settings')) return;
+  const n = sel => Number($(sel).value) || 0;
+  const com = {t1:n('#r-t1'), r1:n('#r-r1'), t2:n('#r-t2'), r2:n('#r-r2'), r3:n('#r-r3')};
+  if (!(com.t1 > 0 && com.t2 > com.t1)) return toast('抽成：第二个业绩数目要比第一个大');
+  if (![com.r1, com.r2, com.r3].every(r => r >= 0 && r < 100)) return toast('抽成巴仙要在 0 到 100 之间');
+  const pct = n('#sl-pct'); if (pct < 0 || pct > 100) return toast('货物损失：公司承担要在 0 到 100% 之间');
+  db.settings = {
+    company:{name:$('#c-name').value.trim(), reg:$('#c-reg').value.trim(), addr:$('#c-addr').value.trim(), epf:$('#c-epf').value.trim(), branch:$('#c-branch').value.trim()},
+    accounts:{rent:n('#ac-rent'), rentNew:n('#ac-rentNew'), rentNewFrom:$('#ac-rentNewFrom').value, internet:n('#ac-internet')},
+    commission:com,
+    allowance:[1,2,3].map(i => ({above:n('#a-t' + i), amount:n('#a-v' + i)})).filter(a => a.above > 0),
+    attendanceBonus:n('#o-att'), defaultOt:n('#o-ot'), mode:$('#o-mode').value, punchFrom:$('#o-punchFrom').value,
+    stockLoss:{companyPct:pct, slots:Math.max(1, Math.round(n('#sl-slots')))}
+  };
+  persist('保存设定'); renderSide(); toast('已保存设定');
+};
+
+/* =================================================================
+   备份
+================================================================= */
+function renderBackup(){
+  const t = db.meta.lastBackup;
+  $('#b-last').textContent = t ? `上次下载：${when(t)}` : '还没下载过备份';
+  if (!cloudOn) return;
+  $('#b-lede').textContent = '资料存在云端，每天自动备份。这里也可以下载一份放在电脑里（例如每个月出完薪水后）。';
+  $('#b-cloud').hidden = false; loadCloudBackups();
+}
+async function loadCloudBackups(){
+  const box = $('#b-cloudList');
+  const r = await api('/rest/v1/payroll_backups?select=day,rev,created_at&order=day.desc&limit=60');
+  if (!r.ok){ box.textContent = '载入不到云端备份，请检查网络'; return; }
+  if (!r.json.length){ box.textContent = '还没有（明天第一次保存时会留第一份）'; return; }
+  box.innerHTML = `<table><thead><tr><th>日期</th><th class="r">版本</th><th></th></tr></thead><tbody>${r.json.map(b =>
+    `<tr><td>${esc(b.day)}</td><td class="r">${b.rev}</td><td style="text-align:right"><button class="btn sm" data-bk="${esc(b.day)}">下载</button></td></tr>`).join('')}</tbody></table>`;
+  box.querySelectorAll('[data-bk]').forEach(b => b.onclick = async () => {
+    const x = await api(`/rest/v1/payroll_backups?select=data&day=eq.${b.dataset.bk}`);
+    if (!x.ok || !x.json.length) return toast('下载不到，请再试一次');
+    download(`薪资云端备份_${b.dataset.bk}.json`, JSON.stringify(x.json[0].data, null, 2), 'application/json');
+  });
+}
+$('#b-export').onclick = () => {
+  db.meta.lastBackup = Date.now(); persist('下载备份');
+  const d = new Date();
+  download(`薪资备份_${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`, JSON.stringify(db, null, 2), 'application/json');
+  renderBackup(); renderSide(); toast('已下载备份，请把文件放进 data 文件夹');
+};
+async function readJSON(input){
+  const f = input.files[0]; input.value = ''; if (!f) return null;
+  try{ return JSON.parse(await f.text()); } catch(e){ toast('这个文件读不到，请选薪资备份的 .json 文件'); return null; }
+}
+$('#b-import').onchange = async e => {
+  const d = await readJSON(e.target); if (!d) return;
+  if (!Array.isArray(d.employees)) return toast('这个文件不是薪资备份');
+  if (!confirm('读取全部会取代现在所有的员工、设定和每月记录，确定吗？')) return;
+  db = normalize(d); persist('读取全部（备份文件）'); current = null; cleanState = ''; acc = null; accClean = '';
+  openMonth(defaultMonth()); renderSide(); renderBackup(); toast(`已读取备份：${db.employees.length} 位员工，${Object.keys(db.months).length} 个月份`);
+};
+$('#b-importStaff').onchange = async e => {
+  const d = await readJSON(e.target); if (!d) return;
+  if (!Array.isArray(d.employees)) return toast('文件里没有员工资料');
+  let added = 0, updated = 0;
+  for (const emp of d.employees){
+    const i = db.employees.findIndex(x => x.id === emp.id);
+    if (i >= 0){ db.employees[i] = emp; updated++; } else { db.employees.push(emp); added++; }
+  }
+  persist(`只更新员工（备份文件）：更新 ${updated}、新增 ${added}`);
+  if (current && !current.snapshot){ staffForMonth().forEach(x => entryFor(x.id)); }
+  toast(`已更新 ${updated} 位、新增 ${added} 位员工`);
+};
+
+let resizeT;
+window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => {
+  if (tab === 'overview') renderOverview(); else if (tab === 'accounts' && acc) renderTrend();
+}, 200); });
+
+/* ---------- 开始 ---------- */
+function start(){ renderSide(); renderCloud(); openMonth(defaultMonth()); openAccounts(defaultMonth(), true); go('overview'); }
+// 重新画全部（股东按到会改资料的东西、或载入了云端最新资料之后）
+function restart(){
+  const t = tab, m = current && current.month, a = acc && acc.month;
+  current = null; cleanState = ''; acc = null; accClean = '';
+  renderSide(); renderCloud(); openMonth(m || defaultMonth()); openAccounts(a || defaultMonth(), true); go(t);
+}
+if (!cloudOn) start();
+else {
+  try{ cloud.session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); }catch(e){}
+  $('#login').hidden = false;
+  if (cloud.session && cloud.session.refresh_token) enter(false); else showLogin();
+}
+</script>
+</body>
+</html>
