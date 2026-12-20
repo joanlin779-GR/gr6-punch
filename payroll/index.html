@@ -897,7 +897,10 @@ const Calc = (() => {
     const ei = statutory ? eis(toRM(socsoBase)) : {er:0, ee:0, ok:true};
     const otherDeduct = toSen(entry.otherDeduct);
     const stockLoss = sharesStockLoss(emp) ? toSen(extra.stockLossEach) : 0;
-    const totalDeduct = e.ee + so.ee + so.lindung + ei.ee + stockLoss + otherDeduct + late + early + unpaid;
+    // 补打卡罚款：超过 3 次的次数 × RM50（导入考勤时从打卡 App 带入，老板可以改）
+    const fixFines = Math.max(0, Math.floor(Number(entry.fixFines) || 0));
+    const fixFine = fixFines * FIX_FINE * 100;
+    const totalDeduct = e.ee + so.ee + so.lindung + ei.ee + stockLoss + otherDeduct + late + early + unpaid + fixFine;
     const claimAds = toSen(entry.claim);          // 报销广告费：不算工资、不扣任何东西
     const claimShop = toSen(entry.claimShop);     // 报销店内杂货 Claim Shop
     const claim = claimAds + claimShop;
@@ -921,7 +924,8 @@ const Calc = (() => {
       ...(late || unpaid ? {lateHours, late:R(late), unpaidDays, unpaid:R(unpaid)} : {}),
       ...(encash ? {encashDays, encash:R(encash)} : {}),
       ...(otHoursPay ? {otHours, otHoursPay:R(otHoursPay)} : {}),
-      ...(early ? {earlyHours, early:R(early)} : {})
+      ...(early ? {earlyHours, early:R(early)} : {}),
+      ...(fixFine ? {fixFines, fixFine:R(fixFine)} : {})
     };
   }
 
@@ -967,6 +971,7 @@ const Calc = (() => {
       {...L('salesSim', '赛车模拟器 + PS5', salesSim, 'manual'), cat:'sim'},
       {...L('salesRetail', 'TCG卡牌 + 烟 + 饮料', salesRetail, 'manual'), cat:'retail'},
       L('stockLossStaff', '员工分担货损（从薪水扣）', sum(all, 'stockLoss'), 'pay'),
+      ...(sum(all, 'fixFine') ? [L('fixFines', '员工补打卡罚款（从薪水扣）', sum(all, 'fixFine'), 'pay')] : []),
       L('otherIncome', '其他收入', toSen(items.otherIncome), 'manual')
     ];
     const expenses = [
@@ -1333,10 +1338,11 @@ const Calc = (() => {
     return {byMonth, used};
   }
 
-  const VERSION = '2027.01-3';   // 计算方式版本：保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记）
+  const VERSION = '2027.01-4';   // 计算方式版本：保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记；2027.01-4：补打卡第 4 次起每次罚 RM50）
+  const FIX_FREE = 3, FIX_FINE = 50;   // 补打卡：每月 3 次免费，第 4 次起每次罚 RM50（老板 2026-12-20；被拒绝、老板直接补也算次数）
   return {VERSION, epf, socso, eis, commissionRate, allowance, payslip, assets, stockLossSplit, month, employmentOf, isDigitalMarketing, rentFor, accounts,
     parseTable, parseCell, parseRoster, matchRoster, lateHalfHours, attendanceOf, htmlTableToTsv,
-    LEAVE_FROM, ENCASH_MAX, leaveCredits, yearsServed, leaveEligible, leaveEntitled, encashAllowed, leaveMonth, leaveRun};
+    FIX_FREE, FIX_FINE, LEAVE_FROM, ENCASH_MAX, leaveCredits, yearsServed, leaveEligible, leaveEntitled, encashAllowed, leaveMonth, leaveRun};
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
 </script>
@@ -1658,7 +1664,7 @@ function defaultMonth(){ return shiftMonth(ym(new Date()), -1); }
 function staffForMonth(){ return current.snapshot ? current.snapshot : db.employees.filter(e => e.active !== false); }
 function settingsForMonth(){ return current.settingsSnapshot ? normalize({settings: current.settingsSnapshot}).settings : db.settings; }
 function entryFor(id){
-  if (!current.entries[id]) current.entries[id] = {attendance:false, otCount:0, otHours:'', hours:'', lateHours:'', earlyHours:'', unpaidDays:'', encashDays:'', otherAdd:'', otherAddNote:'', claim:'', claimNote:'', claimShop:'', claimShopNote:'', otherDeduct:'', otherDeductNote:''};
+  if (!current.entries[id]) current.entries[id] = {attendance:false, otCount:0, otHours:'', hours:'', lateHours:'', earlyHours:'', unpaidDays:'', encashDays:'', fixFines:'', otherAdd:'', otherAddNote:'', claim:'', claimNote:'', claimShop:'', claimShopNote:'', otherDeduct:'', otherDeductNote:''};
   return current.entries[id];
 }
 function stateOf(){ return JSON.stringify({a:current.salesA, g:current.gpA, b:current.salesB, l:current.stockLoss, e:current.entries, t:current.attendance || null, s:current.snapshot ? 1 : 0, r:current.recalc ? 1 : 0}); }
@@ -1711,7 +1717,7 @@ function renderPeople(){
   }
   box.innerHTML = staff.map(emp => {
     const en = entryFor(emp.id); const el = emp.eligible || {attendance:true}; const hourly = emp.payType === 'hourly';
-    const hasMore = Number(en.otherAdd) || Number(en.claim) || Number(en.claimShop) || Number(en.otherDeduct) || (!Calc.isDigitalMarketing(emp) && Number(en.lateHours)) || (!hourly && (Number(en.unpaidDays) || Number(en.encashDays) || Number(en.otHours) || Number(en.earlyHours)));
+    const hasMore = Number(en.otherAdd) || Number(en.claim) || Number(en.claimShop) || Number(en.otherDeduct) || (!Calc.isDigitalMarketing(emp) && Number(en.lateHours)) || (!hourly && (Number(en.unpaidDays) || Number(en.encashDays) || Number(en.otHours) || Number(en.earlyHours))) || Number(en.fixFines);
     // AL/PH Encashment（2027 年 1 月起，全职月薪员工才显示）
     const showEnc = !hourly && current.month >= Calc.LEAVE_FROM && Calc.employmentOf(emp) === 'full';
     const ea = showEnc ? Calc.encashAllowed(leaveEmp(emp), current.month) : null;
@@ -1739,6 +1745,7 @@ function renderPeople(){
         ${hourly ? '' : `<div class="pair"><span class="lbl">加班几小时（打卡 App，每小时 ×1.5）</span><input type="number" step="0.5" min="0" data-f="otHours" value="${esc(en.otHours)}" placeholder="小时" inputmode="decimal"><span class="calc">每小时 ${rm(Math.round(perHour * 1.5 * 100) / 100)}（底薪÷26÷8×1.5）</span></div>`}
         ${hourly || fixed ? '' : `<div class="pair"><span class="lbl">无薪假 Unpaid Leave（天）</span><input type="number" step="0.5" min="0" data-f="unpaidDays" value="${esc(en.unpaidDays)}" placeholder="天" inputmode="decimal"><span class="calc">每天 ${rm(Math.round((Number(emp.basic) || 0) / 26 * 100) / 100)}（底薪÷26）</span></div>`}
         ${encRow}
+        <div class="pair"><span class="lbl">补打卡罚款（次）— 每月 ${Calc.FIX_FREE} 次免费，第 ${Calc.FIX_FREE + 1} 次起每次 ${rm(Calc.FIX_FINE)}</span><input type="number" step="1" min="0" data-f="fixFines" value="${esc(en.fixFines)}" placeholder="次" inputmode="numeric"><span class="calc">${(() => { const f = current.attendance && current.attendance.fixes; return f && f[emp.id] ? `打卡 App：这个月补打卡 ${f[emp.id]} 次` : '导入考勤时自动带入'; })()}</span></div>
       </div>
     </div>`;
   }).join('');
@@ -1807,6 +1814,7 @@ function applyAttendance(att){
     en.otHours = !s.hourly && s.otHours ? String(s.otHours) : '';
     en.earlyHours = !s.hourly && s.earlyHours ? String(s.earlyHours) : '';
     en.unpaidDays = !s.hourly && s.unpaid.length ? String(s.unpaid.length) : '';
+    if (att.fixes){ const n = att.fixes[emp.id] || 0; en.fixFines = n > Calc.FIX_FREE ? String(n - Calc.FIX_FREE) : ''; }
     // 2027 年 1 月起：假期不够 / 还没转正的 LEAVE、MC、扣AL 变无薪假；LEAVE >2 变无薪假就没有全勤
     const lv = leaveNow(emp);
     if (lv && !s.hourly){
@@ -1816,7 +1824,7 @@ function applyAttendance(att){
     }
   });
 }
-$('#att-import').onclick = () => {
+$('#att-import').onclick = async () => {
   if (payrollLocked(current.month)) return;
   const text = $('#att-actual').value, planText = $('#att-plan').value;
   if (!text.trim()) return toast('请先把这个月的考勤贴到「这个月的考勤」格子');
@@ -1855,11 +1863,26 @@ $('#att-import').onclick = () => {
     const rs = {}; sum.diffs.forEach(x => { rs[x.d] = ((oldReasons[emp.id] || {})[x.d]) || x.reason || ''; });
     att.reasons[emp.id] = rs;
   });
+  // 补打卡次数（打卡 App，云端）：每月 3 次免费，第 4 次起每次罚 RM50
+  const fx = await fixCounts(current.month, branch);
+  if (fx){ att.fixes = {}; staff.forEach(emp => { const n = att.rows[emp.id] && fx[punchKey(emp.name)]; if (n) att.fixes[emp.id] = n; }); }
+  else if (fx === null) att.warnings.push('连不上云端，补打卡次数没带入。请在第 3 步手动填「补打卡罚款」，或连上网络后再导入一次。');
   current.attendance = att; applyAttendance(att);
   renderMonthAll();
   const nr = missingReasons();
   toast(`已带入 ${Object.keys(att.rows).length} 位员工的考勤，请检查` + (nr ? `，还有 ${nr} 个改动要写原因` : '') + '，再按「保存这个月」');
 };
+// 打卡 App 的名字写法（跟 Supabase 的 name_key 一样）
+const punchKey = n => String(n || '').toUpperCase().replace(/[（(][^）)]*[）)]/g, ' ').replace(/[^A-Z0-9\u4e00-\u9fff]+/g, ' ').trim();
+// 这个月每位员工补打卡几次 → {name_key: 次数}；没用云端 / 还没开始用打卡 App → undefined；连不上 → null
+async function fixCounts(month, branch){
+  if (!cloudOn || !cloud.session) return undefined;
+  const pf = settingsForMonth().punchFrom;
+  if (!pf || month < pf.slice(0, 7)) return undefined;
+  const r = await api('/rest/v1/rpc/payroll_fix_counts', {method:'POST', body:{p_month:month, p_branch:branch || ''}});
+  if (!r.ok || !Array.isArray(r.json)) return null;
+  const m = {}; r.json.forEach(x => { m[x.name_key] = Number(x.n) || 0; }); return m;
+}
 function attError(msg){ $('#att-out').innerHTML = `<div class="notice bad" style="margin-top:12px"><span>${esc(msg)}</span></div>`; toast(msg.split('。')[0]); }
 // 从 Google Sheet 贴上来：有时剪贴簿只有表格（HTML），就转成文字
 ['#att-actual', '#att-plan'].forEach(sel => $(sel).addEventListener('paste', e => {
@@ -1931,6 +1954,8 @@ function renderAttendance(){
       if (s.lateMissing.length) warn.push(`${ds(s.lateMissing)} 写了 LATE 但没写几分钟`);
       s.notes.forEach(t => warn.push(esc(t)));
       if (s.hourly && s.unpaid.length) warn.push('兼职的 UNPAID 不另外扣钱（本来就只算工时）');
+      const nf = (att.fixes || {})[emp.id];
+      if (nf) warn.push(nf > Calc.FIX_FREE ? `<b class="no">补打卡 ${nf} 次，罚 ${nf - Calc.FIX_FREE} 次（${rm((nf - Calc.FIX_FREE) * Calc.FIX_FINE)}）</b>` : `补打卡 ${nf} 次（${Calc.FIX_FREE} 次内不罚）`);
       return `<tr data-att="${emp.id}"><td><b>${esc(emp.name)}</b></td><td>${s.workDays} 天</td><td>${s.hourly ? '—' : [s.otCount || !s.otHours ? s.otCount + ' 次' : '', s.otHours ? s.otHours + ' 小时' : ''].filter(Boolean).join('、')}</td>
         <td>${[s.late.length ? `${s.late.length} 次，扣 ${s.lateHours} 小时<br><span class="hint">${s.late.map(x => `${x.d}日 ${x.min} 分钟`).join('、')}</span>` : '',
           (s.early || []).length ? `早退 ${s.early.length} 次，扣 ${s.earlyHours} 小时<br><span class="hint">${s.early.map(x => `${x.d}日 ${x.min} 分钟`).join('、')}</span>` : '',
@@ -2042,7 +2067,7 @@ function renderTotals(rows){
 
 const FULL_COLS = [
   ['basic','底薪/时薪'],['commission','抽成'],['allowance','津贴'],['attendance','全勤'],['overtime','加班'],['otherAdd','其他加'],['encash','Encashment'],
-  ['gross','总薪'],['epfEe','EPF'],['socsoEe','SOCSO'],['lindungEe','LINDUNG'],['eisEe','EIS'],['late','迟到'],['unpaid','无薪假'],['stockLoss','货损'],['otherDeduct','其他扣'],
+  ['gross','总薪'],['epfEe','EPF'],['socsoEe','SOCSO'],['lindungEe','LINDUNG'],['eisEe','EIS'],['late','迟到'],['unpaid','无薪假'],['stockLoss','货损'],['fixFine','补打卡罚'],['otherDeduct','其他扣'],
   ['claim','报销'],['net','实发'],['epfEr','EPF 雇主'],['socsoEr','SOCSO 雇主'],['eisEr','EIS 雇主']
 ];
 function breakdownHTML(p){
@@ -2057,7 +2082,7 @@ function breakdownHTML(p){
     <div><h4>扣除</h4><dl>
       ${p.statutory ? li('EPF', p.epfEe, true, true) + li('SOCSO', p.socsoEe, true, true) + li('LINDUNG 24 Jam', p.lindungEe, p.lindungEe > 0, true) + li('EIS', p.eisEe, true, true) : '<dt>不扣 EPF / SOCSO / EIS</dt><dd></dd>'}
       ${li(`迟到 ${p.lateHours || 0} 小时`, p.late, p.late > 0, true)}${li(`早退 ${p.earlyHours || 0} 小时`, p.early, p.early > 0, true)}${li(`无薪假 ${p.unpaidDays || 0} 天`, p.unpaid, p.unpaid > 0, true)}
-      ${li('Stock Loss', p.stockLoss, p.stockLoss > 0, true)}${li('其他 ' + esc(p.otherDeductNote), p.otherDeduct, p.otherDeduct !== 0, true)}
+      ${li('Stock Loss', p.stockLoss, p.stockLoss > 0, true)}${li(`补打卡罚款 ${p.fixFines || 0} 次`, p.fixFine, p.fixFine > 0, true)}${li('其他 ' + esc(p.otherDeductNote), p.otherDeduct, p.otherDeduct !== 0, true)}
     </dl></div>
     <div><h4>公司另外缴付</h4><dl>
       ${p.statutory ? li('EPF', p.epfEr) + li('SOCSO', p.socsoEr) + li('EIS', p.eisEr) : '<dt>没有</dt><dd></dd>'}
@@ -2134,8 +2159,8 @@ const csvCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
 $('#dl-btn').onclick = e => { const m = $('#dl-menu'); m.hidden = !m.hidden; e.currentTarget.setAttribute('aria-expanded', !m.hidden); };
 document.addEventListener('click', e => { if (!e.target.closest('.menu')){ $('#dl-menu').hidden = true; $('#dl-btn').setAttribute('aria-expanded', false); } });
 $('#m-csv').onclick = () => {
-  const head = ['名字','IC','职位','工时','底薪/时薪','抽成','津贴','全勤','加班','其他加','总薪','EPF员工','SOCSO员工','LINDUNG','EIS员工','迟到扣','无薪假扣','货物损失','其他扣','报销 Claim','实发','EPF雇主','SOCSO雇主','EIS雇主','公司总支出'];
-  const keys = ['basic','commission','allowance','attendance','overtime','otherAdd','gross','epfEe','socsoEe','lindungEe','eisEe','late','unpaid','stockLoss','otherDeduct','claim','net','epfEr','socsoEr','eisEr','employerCost'];
+  const head = ['名字','IC','职位','工时','底薪/时薪','抽成','津贴','全勤','加班','其他加','总薪','EPF员工','SOCSO员工','LINDUNG','EIS员工','迟到扣','无薪假扣','货物损失','补打卡罚款','其他扣','报销 Claim','实发','EPF雇主','SOCSO雇主','EIS雇主','公司总支出'];
+  const keys = ['basic','commission','allowance','attendance','overtime','otherAdd','gross','epfEe','socsoEe','lindungEe','eisEe','late','unpaid','stockLoss','fixFine','otherDeduct','claim','net','epfEr','socsoEr','eisEr','employerCost'];
   const lines = [head.map(csvCell).join(',')].concat(monthCalc().rows.map(({emp, p}) => [emp.name, emp.ic, emp.position, p.hourly ? p.hours : '', ...keys.map(k => (Number(p[k]) || 0).toFixed(2))].map(csvCell).join(',')));
   download(`薪资_${current.month}.csv`, lines.join('\n')); $('#dl-menu').hidden = true;
 };
@@ -2181,6 +2206,7 @@ function slipHTML(emp, p){
         ${line(`早退 Early Leave（${p.earlyHours || 0} 小时）`, p.early, p.early > 0)}
         ${line(`无薪假 Unpaid Leave（${p.unpaidDays || 0} 天）`, p.unpaid, p.unpaid > 0)}
         ${line('Stock Loss 货物损失', p.stockLoss, p.stockLoss > 0)}
+        ${line(`补打卡罚款 Punch Fix Penalty（${p.fixFines || 0} 次）`, p.fixFine, p.fixFine > 0)}
         ${line('其他 ' + esc(p.otherDeductNote), p.otherDeduct, p.otherDeduct !== 0)}
         <tr><th>总扣除 Total</th><th style="text-align:right">${fmt(p.totalDeduct)}</th></tr>
       </tbody></table>
@@ -2285,6 +2311,7 @@ function renderAccountsAll(){
     `<div class="pl-foot" id="a-salesHint"></div>` +
     `<div class="pl-group">其他收入</div>` +
     row(by(r.income, 'stockLossStaff')) +
+    (by(r.income, 'fixFines') ? row(by(r.income, 'fixFines')) : '') +
     row(by(r.income, 'otherIncome'), '没有就留空') +
     `<div class="pl-row note"><input data-a="otherIncomeNote" value="${esc(items.otherIncomeNote || '')}" placeholder="其他收入说明（例：比赛报名费、包场）"${dis}></div>`;
   $('#a-expense').innerHTML =
