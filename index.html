@@ -183,6 +183,7 @@
   .kv { display:grid; grid-template-columns:auto 1fr; gap:8px 14px; margin-top:14px; font-size:14px; }
   .kv .k { color:var(--mute); } .kv .v { text-align:right; font-weight:700; }
   .tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tiles.t3 { grid-template-columns:1fr 1fr; } .tiles.t3 > :first-child { grid-column:1 / -1; }
   .tile { background:var(--card2); border:1px solid var(--line); border-radius:14px; padding:12px; }
   .tile .n { font-size:28px; font-weight:800; color:var(--text); font-variant-numeric:tabular-nums; line-height:1.1; }
   .tile .n small { font-size:13px; color:var(--mute); font-weight:700; margin-left:3px; }
@@ -572,7 +573,7 @@ function renderMine(r){
   if (lv.kind === 'part') leave = '<p class="mute" style="margin:0">Part-time staff do not have paid leave.</p>';
   else if (lv.kind === 'later') leave = `<p class="mute" style="margin:0">Leave balance starts on <b>${esc(longDate(lv.from))}</b>.</p>`;
   else if (lv.kind === 'unknown') leave = '<p class="mute" style="margin:0">Not available yet. Please ask your boss.</p>';
-  else leave = `<div class="tiles">${tile(lv.alph, 'AL / PH left', lv.kind === 'pb' ? 'Can use after confirmation' : 'Annual leave + public holiday')}${tile(lv.mc, 'MC left', 'Medical leave')}</div>`;
+  else leave = `<div class="tiles t3">${tile(lv.alph, 'AL / PH left', lv.kind === 'pb' ? 'Can use after confirmation' : 'Annual leave + public holiday')}${tile(lv.mc, 'MC left', 'Medical leave')}${tile(lv.hmc ?? 0, 'Hospital MC left', 'Hospital MC slip needed')}</div>`;
   if (!isPart) leave += `<div class="kv"><span class="k">Unpaid leave this year</span><span class="v">${st.unpaidYear} day${st.unpaidYear === 1 ? '' : 's'}</span></div>`;
   // 考勤
   const f = st.full, fn = f && f.now;

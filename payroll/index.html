@@ -603,6 +603,14 @@
           </div>
         </div>
         <div class="set-block">
+          <div><h2>业绩门槛的分行</h2><p class="hint">每间分行的抽成、津贴门槛不一样（照各分行的 Handbook）。选分行再改下面的数字。薪资用「分行名字」那一间的。</p></div>
+          <div class="grid">
+            <label class="field">分行<select id="r-branch"></select></label>
+            <label class="field">新增分行（例 Dato Onn）<input id="r-newbr" placeholder="分行名字"></label>
+          </div>
+          <button class="btn" id="r-addbr" type="button" style="margin-top:8px">加这间分行</button>
+        </div>
+        <div class="set-block">
           <div><h2>抽成</h2><p class="hint">TCG卡牌 + 烟 + 饮料。每位员工各拿 Gross Profit 的这个巴仙。</p></div>
           <div class="tiers">
             <span>业绩不超过</span><input type="number" min="0" id="r-t1"><span>→</span><input type="number" step="0.01" min="0" id="r-r1">
@@ -614,9 +622,9 @@
         <div class="set-block">
           <div><h2>津贴</h2><p class="hint">赛车模拟器 + PS5。每位员工拿同样的数目。</p></div>
           <div class="tiers">
-            <span>业绩高于</span><input type="number" min="0" id="a-t1"><span>→ RM</span><input type="number" min="0" id="a-v1">
-            <span>业绩高于</span><input type="number" min="0" id="a-t2"><span>→ RM</span><input type="number" min="0" id="a-v2">
-            <span>业绩高于</span><input type="number" min="0" id="a-t3"><span>→ RM</span><input type="number" min="0" id="a-v3">
+            <span>业绩达到</span><input type="number" min="0" id="a-t1"><span>→ RM</span><input type="number" min="0" id="a-v1">
+            <span>业绩达到</span><input type="number" min="0" id="a-t2"><span>→ RM</span><input type="number" min="0" id="a-v2">
+            <span>业绩达到</span><input type="number" min="0" id="a-t3"><span>→ RM</span><input type="number" min="0" id="a-v3">
           </div>
         </div>
         <div class="set-block">
@@ -831,7 +839,7 @@ const Calc = (() => {
   function allowance(salesB, tiers){
     const s = Number(salesB) || 0;
     const sorted = [...tiers].filter(t => t.above > 0).sort((a,b) => b.above - a.above);
-    for (const t of sorted) if (s > t.above) return Number(t.amount) || 0;
+    for (const t of sorted) if (s >= t.above) return Number(t.amount) || 0;   // 刚好到门槛也拿（老板 2026-12-21）
     return 0;
   }
 
@@ -1055,8 +1063,10 @@ const Calc = (() => {
     });
     let U = s.toUpperCase().replace(/\s+/g, ' ').trim();
     // 「MC NO SLIP」= 没有 MC slip（扣 AL/PH）；「扣AL」「扣 AL/PH」= 老板决定另外扣 1 天 AL/PH
-    let noSlip = false, deductAL = false;
+    let noSlip = false, deductAL = false, hospital = false;
     U = U.replace(/\bNO\s*-?\s*SLIP\b/, () => { noSlip = true; return ' '; });
+    // 「HOSPITAL MC」= 住院 MC（医院开的 MC，跟普通 MC 分开算，老板 2026-12-21）
+    U = U.replace(/^HOSP(?:ITAL)?\.?\s+(?=MC\b)|^(MC)\s+HOSP(?:ITAL)?\.?(?![A-Z])/, (m, mc) => { hospital = true; return mc ? 'MC ' : ''; }).trim();
     U = U.replace(/扣\s*(AL|PH)(\s*\/\s*(AL|PH|PB))?/, () => { deductAL = true; return ' '; }).replace(/\s+/g, ' ').trim();
     const m0 = U.match(/^(UNPAID|OTHERS?|LEAVE|WORK|OFF|MC|OVERTIME|OT)\b/);
     let type = m0 ? ({OTHERS:'OTHER', OVERTIME:'OT'}[m0[1]] || m0[1]) : null;
@@ -1081,7 +1091,7 @@ const Calc = (() => {
     const hm = U.match(/(\d+(?:\.\d+)?)\s*(HOURS?|HRS?|H)(?![A-Z])/);
     if (hm) hours = Number(hm[1]);
     if (!type) type = (hours !== null || lm || deductAL || span !== null) ? 'WORK' : 'UNKNOWN';
-    return {type, late, open, lateMissing, hours, reason, ...(early ? {early} : {}), ...(span !== null ? {span} : {}), leaveEarly: type === 'LEAVE' && />\s*2/.test(U), noSlip: type === 'MC' && noSlip, deductAL, raw: String(raw).trim()};
+    return {type, late, open, lateMissing, hours, reason, ...(early ? {early} : {}), ...(span !== null ? {span} : {}), leaveEarly: type === 'LEAVE' && />\s*2/.test(U), noSlip: type === 'MC' && noSlip && !hospital, ...(type === 'MC' && hospital ? {hospital: true} : {}), deductAL, raw: String(raw).trim()};
   }
 
   // 名字比对用：去掉 (PT)/(PB)、大小写、符号
@@ -1193,7 +1203,7 @@ const Calc = (() => {
     const dim = new Date(Y, M, 0).getDate();
     const hourly = emp.payType === 'hourly';
     const eligible = !!(emp.eligible || {}).attendance;
-    const r = {hourly, eligible, workDays:0, otCount:0, otHours:0, hours:0, off:0, late:[], halfHours:0, early:[], earlyHalf:0, lateFlag:[], openLate:[], mc:[], mcNoSlip:[], leaveEarly:[], leaveLate:[], unpaid:[], other:[],
+    const r = {hourly, eligible, workDays:0, otCount:0, otHours:0, hours:0, off:0, late:[], halfHours:0, early:[], earlyHalf:0, lateFlag:[], openLate:[], mc:[], mcNoSlip:[], hmc:[], leaveEarly:[], leaveLate:[], unpaid:[], other:[],
       deductAL:[], leaveEvents:[], missing:[], unknown:[], lateMissing:[], notes:[], diffs:[]};
     const defHours = d => { const w = new Date(Y, M-1, d).getDay(); return (w === 0 || w === 6) ? 6 : 5; };   // 兼职：平日 5 小时、周末 6 小时
     for (let d = 1; d <= dim; d++){
@@ -1218,7 +1228,7 @@ const Calc = (() => {
       }
       if (t === 'OTHER') r.other.push(d);
       if (t === 'OFF') r.off++;
-      if (t === 'MC'){ r.mc.push(d); if (c.noSlip) r.mcNoSlip.push(d); r.leaveEvents.push({d, k: c.noSlip ? 'MCNS' : 'MC'}); }
+      if (t === 'MC'){ r.mc.push(d); if (c.noSlip) r.mcNoSlip.push(d); if (c.hospital) r.hmc.push(d); r.leaveEvents.push({d, k: c.hospital ? 'HMC' : c.noSlip ? 'MCNS' : 'MC'}); }
       if (t === 'LEAVE'){ (c.leaveEarly ? r.leaveEarly : r.leaveLate).push(d); r.leaveEvents.push({d, k: c.leaveEarly ? 'L>2' : 'L<2'}); }
       if (c.deductAL){ r.deductAL.push(d); r.leaveEvents.push({d, k:'AL'}); }
       if (t === 'UNPAID') r.unpaid.push(d);
@@ -1262,9 +1272,11 @@ const Calc = (() => {
      - 只有「已转正的全职员工」可以用。还没转正（PB）/ 兼职：LEAVE、MC 都当无薪假。
      - 从入职起，每个月 1 号 +1 AL、+1 PH（还没转正也照算，转正后才能用）。
        AL 最多 12 天，任职满 1 年 13、满 2 年 14……最多 16；PH 最多 11。AL 和 PH 合在一起扣。
-     - MC：转正后一次过 7 天。
-     - 每年 1 月 1 日刷新：前一年用过的不算，AL/PH = 累计到当天的天数，MC = 7 天（前一年剩下的作废）。
-     - 扣法（按日期顺序）：LEAVE >2 / LEAVE <2 / MC NO SLIP / 扣AL → 扣 AL/PH；MC → 先扣 MC，MC 完了扣 AL/PH。
+     - MC 和住院 MC（HOSPITAL MC）分开算（老板 2026-12-21，照手册）：从入职起每个月 1 号各 +1 天，最多各 7 天；
+       PB 期间也累计，转正后才能用。
+     - 每年 1 月 1 日刷新：前一年用过的不算，AL/PH = 累计到当天的天数，MC / 住院 MC = 累计天数（最多 7）（前一年剩下的作废）。
+     - 扣法（按日期顺序）：LEAVE >2 / LEAVE <2 / MC NO SLIP / 扣AL → 扣 AL/PH；MC → 先扣 MC，MC 完了扣 AL/PH；
+       住院 MC → 先扣住院 MC，完了扣 MC，再扣 AL/PH。
        都不够 → 变无薪假（底薪 ÷ 26）。
      - Encashment：任职满 1 年，12 月（或离职那个月）用剩下的 AL/PH 换钱，最多 10 天，每天 底薪 ÷ 26 × 1.5。 */
   const LEAVE_FROM = '2027-01';
@@ -1286,11 +1298,12 @@ const Calc = (() => {
   }
   // 已转正的全职员工（date 那天）
   function leaveEligible(emp, date){ return employmentOf(emp) === 'full' && isDate(emp.confirmed) && emp.confirmed <= date; }
-  // date 那天：今年累计的 AL、PH，MC 有几天，能不能用
+  const MC_MAX = 7;
+  // date 那天：今年累计的 AL、PH、MC、住院 MC 有几天，能不能用
   function leaveEntitled(emp, date){
     const n = leaveCredits(emp.joined, date), eligible = leaveEligible(emp, date);
     const alCap = Math.min(16, 12 + yearsServed(emp.joined, date));
-    return {al: Math.min(n, alCap), ph: Math.min(n, 11), mc: eligible ? 7 : 0, eligible, alCap};
+    return {al: Math.min(n, alCap), ph: Math.min(n, 11), mc: Math.min(n, MC_MAX), hmc: Math.min(n, MC_MAX), eligible, alCap};
   }
   const ENCASH_MAX = 10;
   // 这个月可以填 Encashment 吗？（月底那天任职满 1 年、已转正的全职月薪员工）
@@ -1301,21 +1314,22 @@ const Calc = (() => {
     if (yearsServed(emp.joined, last) < 1) return {ok:false, why: isDate(emp.joined) ? '任职未满 1 年' : '员工资料没有入职日期'};
     return {ok:true, why:''};
   }
-  // 一个月的假期。events = attendanceOf 的 leaveEvents；used = 今年在这个月之前用了多少 {ap, mc}
+  // 一个月的假期。events = attendanceOf 的 leaveEvents；used = 今年在这个月之前用了多少 {ap, mc, hmc}
   // 回传：paid（扣了假期的日子）、unpaid（变无薪假的日子）、noFull（因此没全勤）、月底余额、encashment
   function leaveMonth(emp, ym, events, used, encashDays){
     if (ym < LEAVE_FROM || emp.payType === 'hourly') return null;
     const [Y, M] = ym.split('-').map(Number); const dim = new Date(Y, M, 0).getDate();
-    const u = {ap: (used && used.ap) || 0, mc: (used && used.mc) || 0};
+    const u = {ap: (used && used.ap) || 0, mc: (used && used.mc) || 0, hmc: (used && used.hmc) || 0};
     const r = {paid: [], unpaid: [], noFull: []};
     [...(events || [])].sort((a, b) => a.d - b.d).forEach(ev => {
       const e = leaveEntitled(emp, isoDay(Y, M, ev.d));
-      const ap = e.eligible ? e.al + e.ph - u.ap : 0, mc = e.eligible ? e.mc - u.mc : 0;
+      const ap = e.eligible ? e.al + e.ph - u.ap : 0, mc = e.eligible ? e.mc - u.mc : 0, hmc = e.eligible ? e.hmc - u.hmc : 0;
       let from = '';
-      if (ev.k === 'MC' && mc >= 1){ u.mc++; from = 'MC'; }
+      if (ev.k === 'HMC' && hmc >= 1){ u.hmc++; from = '住院MC'; }
+      else if ((ev.k === 'MC' || ev.k === 'HMC') && mc >= 1){ u.mc++; from = 'MC'; }
       else if (ap >= 1){ u.ap++; from = 'AL/PH'; }
       if (from){ r.paid.push({d: ev.d, k: ev.k, from}); return; }
-      const why = !e.eligible ? (employmentOf(emp) === 'full' ? '还没转正' : '兼职没有假期') : ev.k === 'MC' ? 'MC 和 AL/PH 都用完了' : 'AL/PH 用完了';
+      const why = !e.eligible ? (employmentOf(emp) === 'full' ? '还没转正' : '兼职没有假期') : ev.k === 'HMC' ? '住院 MC、MC 和 AL/PH 都用完了' : ev.k === 'MC' ? 'MC 和 AL/PH 都用完了' : 'AL/PH 用完了';
       r.unpaid.push({d: ev.d, k: ev.k, why});
       if (ev.k === 'L>2') r.noFull.push(ev.d);   // LEAVE >2 本来有全勤，变无薪假就没有
     });
@@ -1328,21 +1342,21 @@ const Calc = (() => {
       enc !== Math.floor(enc) ? 'Encashment 要填整数天' : enc > apBefore ? `Encashment 不能超过剩下的 AL/PH（${apBefore} 天）` : '';
     if (allow.ok && !r.encashError) u.ap += enc;
     r.used = u;
-    r.end = {eligible: end.eligible, al: end.al, ph: end.ph, mc: end.mc, ap: end.al + end.ph - u.ap, mcLeft: end.mc - u.mc, apBefore};
+    r.end = {eligible: end.eligible, al: end.al, ph: end.ph, mc: end.mc, hmc: end.hmc, ap: end.al + end.ph - u.ap, mcLeft: end.mc - u.mc, hmcLeft: end.hmc - u.hmc, apBefore};
     return r;
   }
   // 同一年连续几个月：months = [{ym, events, encashDays}]（按月份排好）
   function leaveRun(emp, months){
-    let used = {ap: 0, mc: 0}; const byMonth = {};
+    let used = {ap: 0, mc: 0, hmc: 0}; const byMonth = {};
     (months || []).forEach(x => { const r = leaveMonth(emp, x.ym, x.events, used, x.encashDays); if (r){ used = r.used; byMonth[x.ym] = r; } });
     return {byMonth, used};
   }
 
-  const VERSION = '2027.01-4';   // 计算方式版本：保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记；2027.01-4：补打卡第 4 次起每次罚 RM50）
+  const VERSION = '2027.01-5';   // 计算方式版本：（2027.01-5：津贴刚好到门槛也拿、每间分行自己的门槛、住院 MC、MC 每月累计）保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记；2027.01-4：补打卡第 4 次起每次罚 RM50）
   const FIX_FREE = 3, FIX_FINE = 50;   // 补打卡：每月 3 次免费，第 4 次起每次罚 RM50（老板 2026-12-20；被拒绝、老板直接补也算次数）
   return {VERSION, epf, socso, eis, commissionRate, allowance, payslip, assets, stockLossSplit, month, employmentOf, isDigitalMarketing, rentFor, accounts,
     parseTable, parseCell, parseRoster, matchRoster, lateHalfHours, attendanceOf, htmlTableToTsv,
-    FIX_FREE, FIX_FINE, LEAVE_FROM, ENCASH_MAX, leaveCredits, yearsServed, leaveEligible, leaveEntitled, encashAllowed, leaveMonth, leaveRun};
+    FIX_FREE, FIX_FINE, LEAVE_FROM, ENCASH_MAX, MC_MAX, leaveCredits, yearsServed, leaveEligible, leaveEntitled, encashAllowed, leaveMonth, leaveRun};
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
 </script>
@@ -1361,17 +1375,35 @@ const DEFAULTS = {
   },
   employees: [], months: {}, accounts: {}, meta: {}
 };
+// 每间分行自己的业绩门槛（老板 2026-12-21：照各分行的 Handbook）。新分行（例 Dato Onn）开的时候在设定加
+const BRANCH_RULES = {
+  'KEBUN TEH': {commission:{t1:75000, r1:1.67, t2:130000, r2:1.84, r3:2.34}, allowance:[{above:45000, amount:300},{above:52000, amount:450},{above:65000, amount:800}]},
+  'GELANG PATAH': {commission:{t1:70000, r1:1.67, t2:125000, r2:1.84, r3:2.34}, allowance:[{above:30000, amount:300},{above:35000, amount:450},{above:43000, amount:800}]}
+};
+const brKey = b => String(b || '').toUpperCase().replace(/\s+/g, ' ').trim();
+// 这个分行的抽成 / 津贴门槛（没设定 → 用 settings 本身的）
+function rulesFor(st, branch){ const r = (st.branchRules || {})[brKey(branch)]; return r ? {commission: r.commission, allowance: r.allowance} : {commission: st.commission, allowance: st.allowance}; }
+// 现在用的设定：门槛用薪资系统这一间分行（设定的「分行名字」）的
+function liveSettings(){ return {...db.settings, ...rulesFor(db.settings, db.settings.company.branch)}; }
 
 /* ---------- 资料 ---------- */
 function normalize(d){
   const b = structuredClone(DEFAULTS.settings); const s = (d && d.settings) || {};
-  return {
-    settings: {...b, ...s,
+  const st = {...b, ...s,
       company:{...b.company, ...(s.company||{})},
       commission:{...b.commission, ...(s.commission||{})},
       stockLoss:{...b.stockLoss, ...(s.stockLoss||{})},
       accounts:{...b.accounts, ...(s.accounts||{})},
-      allowance: Array.isArray(s.allowance) && s.allowance.length ? s.allowance : b.allowance},
+      allowance: Array.isArray(s.allowance) && s.allowance.length ? s.allowance : b.allowance};
+  // 旧资料没有 branchRules：这间分行用原本的门槛，其他分行用预设
+  const br = {};
+  if (s.branchRules && typeof s.branchRules === 'object')
+    Object.entries(s.branchRules).forEach(([k, v]) => { if (v && brKey(k)) br[brKey(k)] = {commission:{...b.commission, ...(v.commission||{})}, allowance: Array.isArray(v.allowance) && v.allowance.length ? v.allowance : b.allowance}; });
+  else if (brKey(st.company.branch)) br[brKey(st.company.branch)] = {commission: structuredClone(st.commission), allowance: structuredClone(st.allowance)};
+  Object.entries(BRANCH_RULES).forEach(([k, v]) => { if (!br[k]) br[k] = structuredClone(v); });
+  st.branchRules = br;
+  return {
+    settings: st,
     employees: Array.isArray(d && d.employees) ? d.employees : [],
     months: (d && d.months && typeof d.months === 'object') ? d.months : {},
     accounts: (d && d.accounts && typeof d.accounts === 'object') ? d.accounts : {},
@@ -1662,7 +1694,7 @@ const openRows = new Set();
 
 function defaultMonth(){ return shiftMonth(ym(new Date()), -1); }
 function staffForMonth(){ return current.snapshot ? current.snapshot : db.employees.filter(e => e.active !== false); }
-function settingsForMonth(){ return current.settingsSnapshot ? normalize({settings: current.settingsSnapshot}).settings : db.settings; }
+function settingsForMonth(){ return current.settingsSnapshot ? normalize({settings: current.settingsSnapshot}).settings : liveSettings(); }
 function entryFor(id){
   if (!current.entries[id]) current.entries[id] = {attendance:false, otCount:0, otHours:'', hours:'', lateHours:'', earlyHours:'', unpaidDays:'', encashDays:'', fixFines:'', otherAdd:'', otherAddNote:'', claim:'', claimNote:'', claimShop:'', claimShopNote:'', otherDeduct:'', otherDeductNote:''};
   return current.entries[id];
@@ -1672,7 +1704,7 @@ function isDirty(){ return !!current && stateOf() !== cleanState; }
 
 /* 保存时把最终计算结果也存起来：以后公式更新，旧月份的数字也不会变 */
 function packComputed(mc){ return {rows: mc.rows.map(r => ({emp: r.emp, p: r.p})), stockLoss: mc.stockLoss, version: Calc.VERSION, at: Date.now()}; }
-function liveCalcOf(mo){ return Calc.month(mo, mo.snapshot || [], normalize({settings: mo.settingsSnapshot || db.settings}).settings); }
+function liveCalcOf(mo){ return Calc.month(mo, mo.snapshot || [], mo.settingsSnapshot ? normalize({settings: mo.settingsSnapshot}).settings : liveSettings()); }
 /* 已保存月份的结果：Closed → 用 Close 时的快照；否则用保存时的结果；很旧的记录没有就重新算 */
 function savedPayroll(m){
   const mo = db.months[m]; if (!mo) return null;
@@ -1919,11 +1951,12 @@ function renderAttendance(){
     });
   }
   h += top.map(t => `<div class="notice warn" style="margin-top:12px"><span>${t}</span></div>`).join('');
-  h += `<table><thead><tr><th>员工</th><th>上班</th><th>加班</th><th>迟到</th><th>MC / 请假 / 无薪假</th>${withLeave ? '<th>假期 AL/PH · MC</th>' : ''}<th>兼职工时</th><th>全勤</th><th>要注意</th></tr></thead><tbody>` +
+  h += `<table><thead><tr><th>员工</th><th>上班</th><th>加班</th><th>迟到</th><th>MC / 请假 / 无薪假</th>${withLeave ? '<th>假期 AL/PH · MC · 住院 MC</th>' : ''}<th>兼职工时</th><th>全勤</th><th>要注意</th></tr></thead><tbody>` +
     staff.map(emp => {
       const s = att.rows[emp.id].sum;
       const leave = [];
-      if (s.mc.length) leave.push(`MC ${s.mc.length} 天（${ds(s.mc)}）` + ((s.mcNoSlip || []).length ? `<br><span class="hint">没有 MC slip：${ds(s.mcNoSlip)}</span>` : ''));
+      if (s.mc.length) leave.push(`MC ${s.mc.length} 天（${ds(s.mc)}）` + ((s.mcNoSlip || []).length ? `<br><span class="hint">没有 MC slip：${ds(s.mcNoSlip)}</span>` : '')
+        + ((s.hmc || []).length ? `<br><span class="hint">住院 MC：${ds(s.hmc)}</span>` : ''));
       if (s.leaveEarly.length) leave.push(`请假 >2：${s.leaveEarly.length} 天（${ds(s.leaveEarly)}）`);
       if (s.leaveLate.length) leave.push(`请假 <2：${s.leaveLate.length} 天（${ds(s.leaveLate)}）`);
       if (s.unpaid.length) leave.push(`无薪假 ${s.unpaid.length} 天（${ds(s.unpaid)}）`);
@@ -1938,12 +1971,13 @@ function renderAttendance(){
         if (!lv) lvCell = '<span class="hint">兼职（按工时）</span>';
         else {
           const by = f => lv.paid.filter(f).map(x => x.d);
-          const a = [], ap = by(x => x.from === 'AL/PH'), mc = by(x => x.from === 'MC');
+          const a = [], ap = by(x => x.from === 'AL/PH'), mc = by(x => x.from === 'MC'), hmc = by(x => x.from === '住院MC');
           if (ap.length) a.push(`扣 AL/PH ${ap.length} 天（${ds(ap)}）`);
           if (mc.length) a.push(`扣 MC ${mc.length} 天（${ds(mc)}）`);
+          if (hmc.length) a.push(`扣住院 MC ${hmc.length} 天（${ds(hmc)}）`);
           if (lv.unpaid.length) a.push(`<b class="no">变无薪假 ${lv.unpaid.length} 天</b>（${lv.unpaid.map(x => `${x.d}日 ${x.why}`).join('、')}）`);
-          a.push(lv.end.eligible ? `<span class="hint">月底剩：AL/PH ${lv.end.ap} 天，MC ${lv.end.mcLeft} 天</span>`
-            : Calc.employmentOf(emp) === 'full' ? `<span class="hint">还没转正：已累计 AL/PH ${lv.end.al + lv.end.ph} 天，转正后才能用</span>` : '<span class="hint">兼职没有假期</span>');
+          a.push(lv.end.eligible ? `<span class="hint">月底剩：AL/PH ${lv.end.ap} 天，MC ${lv.end.mcLeft} 天，住院 MC ${lv.end.hmcLeft} 天</span>`
+            : Calc.employmentOf(emp) === 'full' ? `<span class="hint">还没转正：已累计 AL/PH ${lv.end.al + lv.end.ph} 天、MC ${lv.end.mc} 天、住院 MC ${lv.end.hmc} 天，转正后才能用</span>` : '<span class="hint">兼职没有假期</span>');
           lvCell = a.join('<br>');
           const en = entryFor(emp.id), want = s.unpaid.length + lv.unpaid.length;
           if ((Number(en.unpaidDays) || 0) !== want) warn.push(`第 3 步的无薪假是 ${Number(en.unpaidDays) || 0} 天，按假期规则应该是 ${want} 天（如果是你手动改的就不用理；员工资料改过的话请重新导入）`);
@@ -2005,7 +2039,7 @@ function renderLive(){
   $('#out-comm').innerHTML = current.gpA === '' || current.gpA == null ? '填了 Gross Profit 就会算出每人的抽成'
     : `抽成每人 <b>${rm(commEach)}</b><br>Gross Profit 的 ${rate}%`;
   $('#out-allow').innerHTML = current.salesB === '' || current.salesB == null ? '填了业绩就会算出每人的津贴'
-    : (allow > 0 ? `津贴每人 <b>${rm(allow)}</b>` : `津贴 <b>${rm(0)}</b>` + (st.allowance.length ? `<br>业绩要高于 ${rm(Math.min(...st.allowance.map(a => a.above)))} 才有津贴` : ''));
+    : (allow > 0 ? `津贴每人 <b>${rm(allow)}</b>` : `津贴 <b>${rm(0)}</b>` + (st.allowance.length ? `<br>业绩要达到 ${rm(Math.min(...st.allowance.map(a => a.above)))} 才有津贴` : ''));
   $('#out-loss').innerHTML = !(sl.total > 0) ? '这个月没有损失'
     : `${sl.staffCount} 位员工各扣 <b>${rm(sl.each)}</b><br>公司承担 ${rm(sl.company)}`;
 
@@ -2821,19 +2855,20 @@ function ovLeavePanel(){
     });
     const used = Calc.leaveRun(e, ms).used, ent = Calc.leaveEntitled(e, asOf);
     const name = `<b>${esc(e.name)}</b>`;
-    if (!e.joined) return `<tr><td>${name}</td><td colspan="4" class="hint">请到「员工」填入职日期</td></tr>`;
+    if (!e.joined) return `<tr><td>${name}</td><td colspan="5" class="hint">请到「员工」填入职日期</td></tr>`;
     const unp = unpaid ? `<b class="no">${unpaid} 天</b>` : '0';
     if (!ent.eligible) return `<tr><td>${name}</td><td><span class="hint">PB（还没转正）</span></td>
-      <td>已累计 ${ent.al + ent.ph} 天<br><span class="hint">转正后才能用</span></td><td>—</td><td class="r">${unp}</td></tr>`;
+      <td>已累计 ${ent.al + ent.ph} 天<br><span class="hint">转正后才能用</span></td><td>已累计 ${ent.mc} 天</td><td>已累计 ${ent.hmc} 天</td><td class="r">${unp}</td></tr>`;
     const ap = ent.al + ent.ph;
     return `<tr><td>${name}</td><td>已转正 ${esc(e.confirmed)}</td>
       <td><b>剩 ${ap - used.ap} 天</b><br><span class="hint">AL ${ent.al} + PH ${ent.ph} = ${ap}，用了 ${used.ap}</span></td>
-      <td><b>剩 ${ent.mc - used.mc} 天</b><br><span class="hint">${ent.mc} 天，用了 ${used.mc}</span></td><td class="r">${unp}</td></tr>`;
+      <td><b>剩 ${ent.mc - used.mc} 天</b><br><span class="hint">${ent.mc} 天，用了 ${used.mc}</span></td>
+      <td><b>剩 ${ent.hmc - used.hmc} 天</b><br><span class="hint">${ent.hmc} 天，用了 ${used.hmc}</span></td><td class="r">${unp}</td></tr>`;
   }).join('');
   const note = today < start ? `${monthLabel(Calc.LEAVE_FROM)} 1 日开始计算。下面是 1 月 1 日刷新后的天数。`
     : `以 ${asOf} 计算。用了几天来自已保存的月份（${savedMs.length ? savedMs.map(p => Number(p.slice(5)) + '月').join('、') : `${Y} 年还没有`}）。`;
   return `<div class="panel chart-panel"><div class="pl-head"><h2>员工假期 ${Y}</h2><span class="hint">${note}</span></div>
-    <div class="scroll"><table><thead><tr><th>员工</th><th>状态</th><th>AL/PH</th><th>MC</th><th class="r">今年无薪假</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    <div class="scroll"><table><thead><tr><th>员工</th><th>状态</th><th>AL/PH</th><th>MC</th><th>住院 MC</th><th class="r">今年无薪假</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
 /* 月份状态 */
@@ -2975,26 +3010,62 @@ function renderHistory(){
 function renderSettings(){
   const s = db.settings; const set = (sel, v) => $(sel).value = v ?? '';
   set('#c-name', s.company.name); set('#c-reg', s.company.reg); set('#c-addr', s.company.addr); set('#c-epf', s.company.epf);
-  set('#r-t1', s.commission.t1); set('#r-r1', s.commission.r1); set('#r-t2', s.commission.t2); set('#r-r2', s.commission.r2); set('#r-r3', s.commission.r3);
-  const al = [...s.allowance].sort((a, b) => a.above - b.above);
-  [1,2,3].forEach(i => { set('#a-t' + i, al[i-1]?.above); set('#a-v' + i, al[i-1]?.amount); });
+  ruleDraft = structuredClone(s.branchRules); ruleBr = brKey(s.company.branch) in ruleDraft ? brKey(s.company.branch) : Object.keys(ruleDraft)[0];
+  renderRuleBranches(); showRules();
   set('#o-att', s.attendanceBonus); set('#o-ot', s.defaultOt); set('#o-mode', s.mode); set('#o-punchFrom', s.punchFrom);
   set('#sl-pct', s.stockLoss.companyPct); set('#sl-slots', s.stockLoss.slots);
   set('#c-branch', s.company.branch); set('#ac-internet', s.accounts.internet); set('#ac-rent', s.accounts.rent);
   set('#ac-rentNew', s.accounts.rentNew); set('#ac-rentNewFrom', s.accounts.rentNewFrom);
 }
+// 分行门槛：画面上改的先放 ruleDraft，按「保存设定」才存
+let ruleDraft = {}, ruleBr = '';
+const titleBr = k => k.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+function renderRuleBranches(){
+  $('#r-branch').innerHTML = Object.keys(ruleDraft).map(k => `<option value="${esc(k)}"${k === ruleBr ? ' selected' : ''}>${esc(titleBr(k))}${k === brKey(db.settings.company.branch) ? '（这个薪资系统）' : ''}</option>`).join('');
+}
+function showRules(){
+  const set = (sel, v) => $(sel).value = v ?? '', r = ruleDraft[ruleBr]; if (!r) return;
+  set('#r-t1', r.commission.t1); set('#r-r1', r.commission.r1); set('#r-t2', r.commission.t2); set('#r-r2', r.commission.r2); set('#r-r3', r.commission.r3);
+  const al = [...r.allowance].sort((a, b) => a.above - b.above);
+  [1,2,3].forEach(i => { set('#a-t' + i, al[i-1]?.above); set('#a-v' + i, al[i-1]?.amount); });
+}
+function readRules(){
+  const n = sel => Number($(sel).value) || 0;
+  return {commission:{t1:n('#r-t1'), r1:n('#r-r1'), t2:n('#r-t2'), r2:n('#r-r2'), r3:n('#r-r3')},
+    allowance:[1,2,3].map(i => ({above:n('#a-t' + i), amount:n('#a-v' + i)})).filter(a => a.above > 0)};
+}
+function ruleError(r, k){
+  const com = r.commission, who = Object.keys(ruleDraft).length > 1 ? titleBr(k) + ' ' : '';
+  if (!(com.t1 > 0 && com.t2 > com.t1)) return who + '抽成：第二个业绩数目要比第一个大';
+  if (![com.r1, com.r2, com.r3].every(x => x >= 0 && x < 100)) return who + '抽成巴仙要在 0 到 100 之间';
+  return '';
+}
+$('#r-branch').onchange = () => {
+  if (blockIfBad('#tab-settings')){ $('#r-branch').value = ruleBr; return; }
+  ruleDraft[ruleBr] = readRules(); ruleBr = $('#r-branch').value; showRules();
+};
+$('#r-addbr').onclick = () => {
+  const k = brKey($('#r-newbr').value);
+  if (!k) return toast('请先写新分行的名字');
+  if (ruleDraft[k]) return toast('已经有这间分行');
+  if (blockIfBad('#tab-settings')) return;
+  ruleDraft[ruleBr] = readRules();
+  ruleDraft[k] = structuredClone(ruleDraft[ruleBr]); ruleBr = k; $('#r-newbr').value = '';
+  renderRuleBranches(); showRules(); toast(`已加 ${titleBr(k)}（先抄现在选的分行的数字），改好门槛后按「保存设定」`);
+};
 $('#c-save').onclick = () => {
   if (blockIfBad('#tab-settings')) return;
   const n = sel => Number($(sel).value) || 0;
-  const com = {t1:n('#r-t1'), r1:n('#r-r1'), t2:n('#r-t2'), r2:n('#r-r2'), r3:n('#r-r3')};
-  if (!(com.t1 > 0 && com.t2 > com.t1)) return toast('抽成：第二个业绩数目要比第一个大');
-  if (![com.r1, com.r2, com.r3].every(r => r >= 0 && r < 100)) return toast('抽成巴仙要在 0 到 100 之间');
+  ruleDraft[ruleBr] = readRules();
+  for (const k of Object.keys(ruleDraft)){ const e = ruleError(ruleDraft[k], k); if (e){ if (k !== ruleBr){ ruleBr = k; renderRuleBranches(); showRules(); } return toast(e); } }
+  const here = brKey($('#c-branch').value), mine = ruleDraft[here] || ruleDraft[ruleBr];
   const pct = n('#sl-pct'); if (pct < 0 || pct > 100) return toast('货物损失：公司承担要在 0 到 100% 之间');
   db.settings = {
     company:{name:$('#c-name').value.trim(), reg:$('#c-reg').value.trim(), addr:$('#c-addr').value.trim(), epf:$('#c-epf').value.trim(), branch:$('#c-branch').value.trim()},
     accounts:{rent:n('#ac-rent'), rentNew:n('#ac-rentNew'), rentNewFrom:$('#ac-rentNewFrom').value, internet:n('#ac-internet')},
-    commission:com,
-    allowance:[1,2,3].map(i => ({above:n('#a-t' + i), amount:n('#a-v' + i)})).filter(a => a.above > 0),
+    commission:structuredClone(mine.commission),
+    allowance:structuredClone(mine.allowance),
+    branchRules:structuredClone(ruleDraft),
     attendanceBonus:n('#o-att'), defaultOt:n('#o-ot'), mode:$('#o-mode').value, punchFrom:$('#o-punchFrom').value,
     stockLoss:{companyPct:pct, slots:Math.max(1, Math.round(n('#sl-slots')))}
   };
