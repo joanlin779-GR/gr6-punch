@@ -222,6 +222,26 @@
   .btn.no { background:#FF5A4F26; color:#FF8E86; border:1px solid #FF5A4F55; }
   .bfix { margin-top:10px; padding:12px; border-radius:12px; background:#0F0F12; border:1px solid var(--line); }
   .bfix .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .bfix label { margin:0 0 4px; font-size:12px; }
+  /* 申请假期（老板 2026-12-21）*/
+  #v-boss .tabs { overflow-x:auto; scrollbar-width:none; } #v-boss .tabs::-webkit-scrollbar { display:none; }
+  #v-boss .tabs button { flex:1 0 auto; font-size:14px; padding:10px 9px; }
+  .tabs button .badge { display:inline-block; min-width:18px; padding:1px 5px; margin-left:4px; border-radius:999px; background:#FF5A4F; color:#fff; font-size:11px; line-height:16px; }
+  .calnav { display:flex; justify-content:space-between; align-items:center; margin:12px 0 6px; font-weight:800; }
+  .calnav button { width:40px; height:36px; border-radius:10px; border:1px solid var(--line); background:var(--card2); color:var(--text); font-size:18px; }
+  .calnav button:disabled { opacity:.3; }
+  .cal { display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; }
+  .cal .h { font-size:10px; letter-spacing:1px; color:var(--mute); text-align:center; font-weight:800; padding:2px 0; }
+  .cal button { aspect-ratio:1; min-height:40px; border-radius:10px; border:1px solid var(--line); background:#0F0F12; color:var(--text); font-weight:800; font-size:15px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0; line-height:1.1; }
+  .cal button small { font-size:8px; letter-spacing:.5px; color:var(--mute); font-weight:800; }
+  .cal button:disabled { opacity:.28; }
+  .cal button.tk:disabled { opacity:.6; } .cal button.tk small { color:var(--orange2); }
+  .cal button.sel { background:var(--orange); color:#111; border-color:var(--orange); } .cal button.sel small { color:#111; }
+  .cal button.today { border-color:var(--orange2); }
+  .warn { margin:8px 0 0; padding:10px 12px; border-radius:12px; background:#FF8A0018; border:1px solid #FF8A0055; color:var(--orange2); font-size:13px; }
+  .warn.bad { background:#FF5A4F1F; border-color:#FF5A4F55; color:#FF8E86; }
+  .lvdays { font-size:13px; color:var(--mute); margin-top:4px; overflow-wrap:anywhere; }
+  .fst.cancelled { background:#ffffff14; color:var(--mute); }
   .hide { display:none !important; }
 </style>
 </head>
@@ -262,7 +282,7 @@
 
   <!-- 员工 -->
   <section id="v-staff" class="hide">
-    <div class="tabs bottom" id="staff-nav"><button data-tab="punch" class="on"><span class="ic">⏱</span>PUNCH</button><button data-tab="sched"><span class="ic">📅</span>SCHEDULE</button><button data-tab="me"><span class="ic">👤</span>ME</button></div>
+    <div class="tabs bottom" id="staff-nav"><button data-tab="punch" class="on"><span class="ic">⏱</span>PUNCH</button><button data-tab="sched"><span class="ic">📅</span>SCHEDULE</button><button data-tab="leave"><span class="ic">🌴</span>LEAVE</button><button data-tab="me"><span class="ic">👤</span>ME</button></div>
     <div id="t-punch">
       <div class="card">
         <div class="hello" id="s-name"></div>
@@ -276,14 +296,16 @@
       </div>
     </div>
     <div id="t-sched" class="hide"><div id="sched"></div></div>
+    <div id="t-leave" class="hide"><div id="leave"><p class="mute">Loading…</p></div></div>
     <div id="t-me" class="hide"><div id="mine"><p class="mute">Loading…</p></div></div>
   </section>
 
   <!-- 老板 / 股东 -->
   <section id="v-boss" class="hide">
-    <div class="tabs"><button data-tab="today" class="on">Today</button><button data-tab="sched">Schedule</button><button data-tab="staff" id="tab-staff">Staff</button><button data-tab="docs">Docs</button><button data-tab="set" id="tab-set" class="hide">Settings</button></div>
+    <div class="tabs"><button data-tab="today" class="on">Today</button><button data-tab="leave" id="tab-leave">Leave</button><button data-tab="sched">Schedule</button><button data-tab="staff" id="tab-staff">Staff</button><button data-tab="docs">Docs</button><button data-tab="set" id="tab-set" class="hide">Settings</button></div>
     <div class="branchbar hide" id="b-branch"></div>
     <div id="t-today">
+      <div class="card hide" id="b-lvcard"><div class="row"><h2 style="margin:0">Leave requests</h2><button class="btn mini" id="b-lvgo" style="margin:0">Open</button></div><div class="mute" id="b-lvtxt" style="margin-top:6px"></div></div>
       <div class="card hide" id="b-fixcard"><h2>Punch fix requests</h2><div id="b-fixes"></div></div>
       <div class="card"><h2 id="b-title">Today</h2><div id="b-rows"></div><button class="btn light" id="b-refresh">Refresh</button></div>
       <div class="card"><h2>Last 7 days</h2><div id="b-recent"></div></div>
@@ -294,6 +316,7 @@
       <div class="card"><h2>Shops — clock-in area</h2><p class="mute">Staff can clock in only within this distance from the shop.</p><div id="b-shops"></div></div>
       <div class="card"><h2>Add a branch</h2><div id="b-newbr"></div></div>
     </div>
+    <div id="t-bleave" class="hide"><div id="b-leave"><p class="mute">Loading…</p></div></div>
     <div id="t-docs" class="hide"><div class="card"><h2>Staff documents (PDF)</h2><div id="b-docs"></div></div></div>
   </section>
 
@@ -525,6 +548,7 @@ function renderBranchBar(r){
     const d = cache.get('dashboard'), sc = cache.get('schedule');
     if (d) renderBoss(d);
     if (sc && !$('#t-bsched').classList.contains('hide')) renderSchedule($('#bsched'), sc);
+    const lb = cache.get('leaveBoss'); if (lb && !$('#t-bleave').classList.contains('hide')) renderLeaveBoss(lb);
   });
 }
 function loadSchedule(el, myName){
@@ -538,6 +562,8 @@ document.querySelectorAll('#v-staff .tabs button').forEach(b => b.onclick = () =
   $('#t-punch').classList.toggle('hide', b.dataset.tab !== 'punch');
   $('#t-sched').classList.toggle('hide', b.dataset.tab !== 'sched');
   $('#t-me').classList.toggle('hide', b.dataset.tab !== 'me');
+  $('#t-leave').classList.toggle('hide', b.dataset.tab !== 'leave');
+  if (b.dataset.tab === 'leave') loadLeave();
   if (b.dataset.tab === 'sched'){ delete $('#sched').dataset.sel; loadSchedule($('#sched'), me && me.name); }
   if (b.dataset.tab === 'me') loadMine();
   window.scrollTo(0, 0);
@@ -644,6 +670,159 @@ function renderMine(r){
   };
 }
 
+/* ---------- 申请假期（老板 2026-12-21）：AL/PH、MC（要照片）、住院 MC、无薪假 → 分行老板批准 → 自动写进排班表 ---------- */
+const LV_KIND = {AL:'AL / PH', MC:'MC', HMC:'Hospital MC', UNPAID:'Unpaid leave', MCNS:'MC (no slip)'};
+const LV_ST = {pending:'Waiting', approved:'Approved', rejected:'Rejected', cancelled:'Cancelled'};
+const lvKindText = x => x.as ? `${LV_KIND[x.kind]} → approved as ${LV_KIND[x.as]}` : LV_KIND[x.kind];
+const addDay = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+function daysText(ds){
+  // 1 Jan, 2 Jan, 3 Jan → 1–3 Jan（连续的合起来）
+  const out = []; let i = 0;
+  while (i < ds.length){ let j = i; while (j + 1 < ds.length && dayDiff(ds[j], ds[j + 1]) === 1) j++;
+    out.push(i === j ? shortDate(ds[i]) : ds[i].slice(0, 7) === ds[j].slice(0, 7) ? `${Number(ds[i].slice(8))}–${shortDate(ds[j])}` : `${shortDate(ds[i])} – ${shortDate(ds[j])}`); i = j + 1; }
+  return out.join(', ');
+}
+// 照片缩小成 JPEG（最长边 1600），PDF 原样
+function fileBase64(file){
+  return new Promise((ok, no) => {
+    const rd = new FileReader();
+    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)){
+      if (file.size > 5 * 1024 * 1024) return no(new Error('The PDF is too big (max 5 MB).'));
+      rd.onload = () => ok(String(rd.result).split(',')[1] || ''); rd.onerror = () => no(new Error('The file could not be read.')); return rd.readAsDataURL(file);
+    }
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', 0.82).split(',')[1] || '');
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); no(new Error('This photo cannot be read. Please take the photo again.')); };
+    img.src = url;
+  });
+}
+// 余额提醒（员工申请前、老板批准前都看）；b = 余额（leaveMine / leaveBoss 的 balance），c = 已经申请的
+function leaveWarnings(kind, days, asked, b, notice){
+  const W = [];
+  if (!days.length) return W;
+  if (kind === 'AL'){ const late = days.filter(d => dayDiff(asked, d) < notice); if (late.length) W.push(['', `Less than 2 weeks' notice (${daysText(late)}): leave counts as "LEAVE <2" — no full attendance bonus that month.`]); }
+  if (kind === 'UNPAID') W.push(['', 'Unpaid leave: 1 day of basic salary is deducted for each day.']);
+  if (!b || kind === 'UNPAID') return W;
+  if (b.kind === 'pb'){ W.push(['bad', 'You are on probation (PB): this leave will be unpaid until you are confirmed.']); return W; }
+  if (b.kind !== 'ok') return W;
+  const c = b.committed || {ap:0, mc:0, hmc:0}, n = days.length;
+  let ap = Math.max(0, b.alph - c.ap), mc = Math.max(0, b.mc - c.mc), hmc = Math.max(0, (b.hmc || 0) - c.hmc), need = n;
+  if (kind === 'HMC'){ const x = Math.min(need, hmc); need -= x; }
+  if (kind === 'HMC' || kind === 'MC'){ const x = Math.min(need, mc); need -= x; }
+  const fromAp = Math.min(need, ap); need -= fromAp;
+  if (kind !== 'AL' && fromAp) W.push(['', `Not enough ${kind === 'HMC' ? 'hospital MC / MC' : 'MC'} left: ${fromAp} day${fromAp > 1 ? 's' : ''} will be taken from AL / PH.`]);
+  if (need) W.push(['bad', `Not enough leave left (AL / PH: ${ap} day${ap === 1 ? '' : 's'}${c.ap ? `, after ${c.ap} already asked` : ''}): about ${need} day${need > 1 ? 's' : ''} will be unpaid leave.`]);
+  return W;
+}
+const warnHTML = W => W.map(([cls, t]) => `<div class="warn ${cls}">${esc(t)}</div>`).join('');
+
+let leaveOpen = false, lvKind = 'AL', lvSel = new Set(), lvMonth = '', lvFile = null;
+function loadLeave(){
+  const old = cache.get('leave');
+  if (old) renderLeave(old); else $('#leave').innerHTML = '<p class="mute">Loading…</p>';
+  call('leaveMine').then(r => {
+    if (loginAgain(r)) return;
+    if (!r.ok){ if (!old) $('#leave').innerHTML = `<p class="flag">${esc(r.error)}</p>`; return; }
+    cache.set('leave', r); renderLeave(r);
+  }).catch(() => { if (!old) $('#leave').innerHTML = '<p class="flag">No connection.</p>'; });
+}
+function renderLeave(r){
+  const el = $('#leave');
+  if (leaveOpen && el.querySelector('#lv-form')) return;   // 正在填，不要盖掉
+  const b = r.balance, c = r.committed || {ap:0, mc:0, hmc:0};
+  const tile = (n, l, sub) => `<div class="tile"><div class="n">${n}</div><div class="l">${esc(l)}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
+  let bal = '';
+  if (!r.can) bal = '<p class="mute" style="margin:0">Part-time staff do not need to apply for leave. Please tell your boss if you cannot come.</p>';
+  else if (b.kind === 'later') bal = `<p class="mute" style="margin:0">Leave balance starts on <b>${esc(longDate(b.from))}</b>.</p>`;
+  else if (b.kind === 'unknown') bal = '<p class="mute" style="margin:0">Balance not available yet. Please ask your boss.</p>';
+  else bal = `<div class="tiles t3">${tile(b.alph, 'AL / PH left', b.kind === 'pb' ? 'Can use after confirmation' : c.ap ? `${c.ap} more already asked` : 'Annual leave + public holiday')}
+      ${tile(b.mc, 'MC left', c.mc ? `${c.mc} more already asked` : '')}${tile(b.hmc ?? 0, 'Hospital MC left', c.hmc ? `${c.hmc} more already asked` : '')}</div>`;
+  const list = r.list.length ? r.list.map(x => `<div class="fx"><div class="row"><b>${esc(lvKindText(x))}</b><span class="fst ${x.status}">${esc(LV_ST[x.status])}</span></div>
+      <div class="lvdays">${esc(daysText(x.days.map(d => d.d)))} · ${x.days.length} day${x.days.length > 1 ? 's' : ''}</div>
+      <div class="mute">${x.reason ? esc(x.reason) + ' · ' : ''}asked ${esc(x.asked)}${x.file ? ` · <a class="sync" href="${esc(x.file)}" target="_blank" rel="noopener">my MC</a>` : ''}</div>
+      ${x.status !== 'pending' && x.by ? `<div class="mute">${esc(LV_ST[x.status])} by ${esc(x.by)}${x.note ? `: “${esc(x.note)}”` : ''}</div>` : ''}
+      ${x.status === 'pending' ? `<button class="btn light mini" data-lvc="${x.id}" style="margin-top:8px">Cancel request</button>` : ''}</div>`).join('') : '<p class="mute">No requests yet.</p>';
+  const form = !r.can ? '' : leaveOpen ? `<div class="form" id="lv-form">
+      <label>Type of leave</label>
+      <div class="opts" style="flex-wrap:wrap">${['AL', 'MC', 'HMC', 'UNPAID'].map(k => `<label style="flex:1 1 40%"><input type="radio" name="lv-k" value="${k}"${k === lvKind ? ' checked' : ''}><span>${esc(LV_KIND[k])}</span></label>`).join('')}</div>
+      <div class="hint" id="lv-hint"></div>
+      <label>Choose the day(s)</label><div id="lv-cal"></div>
+      <div id="lv-file-box"><label for="lv-file">Photo of your MC</label><input type="file" id="lv-file" accept="image/*,application/pdf,.pdf" style="color:var(--mute)"></div>
+      <label for="lv-r" id="lv-rl">Reason</label><input type="text" id="lv-r" maxlength="200">
+      <div id="lv-sum"></div>
+      <button class="btn" id="lv-send">Send to boss</button><button class="btn light" id="lv-cancel">Cancel</button><div class="msg" id="lv-msg"></div></div>`
+    : `<button class="btn" id="lv-open">Apply for leave</button>`;
+  el.innerHTML = `<div class="card"><h2>My leave</h2>${bal}${form}</div><div class="card"><h2>My requests</h2>${list}</div>
+    <p class="foot2">Your boss approves each request. Approved leave goes into the schedule automatically. Final numbers are confirmed by your boss at the end of the month.</p>`;
+  el.querySelectorAll('[data-lvc]').forEach(btn => btn.onclick = async () => {
+    if (!confirm('Cancel this leave request?')) return;
+    btn.disabled = true;
+    try { const q = await call('leaveCancel', {id:Number(btn.dataset.lvc)}); if (loginAgain(q)) return; if (!q.ok){ btn.disabled = false; return alert(q.error); } loadLeave(); }
+    catch (e){ btn.disabled = false; alert('No connection.'); }
+  });
+  const op = $('#lv-open'); if (op) op.onclick = () => { leaveOpen = true; lvSel = new Set(); lvFile = null; lvMonth = ''; el.innerHTML = ''; renderLeave(r); $('#lv-form').scrollIntoView({block:'start'}); };
+  if (!leaveOpen || !$('#lv-form')) return;
+  $('#lv-cancel').onclick = () => { leaveOpen = false; el.innerHTML = ''; renderLeave(r); };
+  el.querySelectorAll('input[name=lv-k]').forEach(x => x.onchange = () => { lvKind = x.value; lvSel = new Set(); lvMonth = ''; lvForm(r); });
+  $('#lv-file').onchange = e => { lvFile = e.target.files[0] || null; };
+  $('#lv-send').onclick = () => leaveSend(r);
+  lvForm(r);
+}
+// 种类换了：提示、日历、照片、原因
+function lvForm(r){
+  const mc = lvKind === 'MC' || lvKind === 'HMC';
+  $('#lv-hint').textContent = mc ? 'Choose all the days on your MC. Send it by 11:59pm the day after your first MC day.'
+    : lvKind === 'AL' ? `From tomorrow, up to 3 months ahead. Apply at least ${r.notice || 14} days before to keep your full attendance bonus.`
+    : 'From tomorrow, up to 3 months ahead.';
+  $('#lv-file-box').classList.toggle('hide', !mc);
+  $('#lv-rl').textContent = mc ? 'Note (optional)' : 'Reason';
+  $('#lv-r').placeholder = mc ? 'e.g. Fever' : 'e.g. Family wedding';
+  if (!lvMonth) lvMonth = r.ranges[lvKind][0].slice(0, 7);
+  lvCal(r);
+}
+function lvCal(r){
+  const [lo, hi] = r.ranges[lvKind], box = $('#lv-cal');
+  const [y, m] = lvMonth.split('-').map(Number), first = `${lvMonth}-01`, nDays = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const pad0 = new Date(first + 'T00:00:00Z').getUTCDay();
+  const prevOk = lvMonth > lo.slice(0, 7), nextOk = lvMonth < hi.slice(0, 7);
+  let cells = ['S','M','T','W','T','F','S'].map(h => `<div class="h">${h}</div>`).join('') + '<div></div>'.repeat(pad0);
+  for (let d = 1; d <= nDays; d++){
+    const date = `${lvMonth}-${String(d).padStart(2, '0')}`, txt = r.roster[date] || '', off = /^\s*OFF\b/i.test(txt), tk = r.taken[date];
+    const can = date >= lo && date <= hi && !off && !tk, sel = lvSel.has(date);
+    const sub = tk ? (tk === 'approved' ? 'LEAVE' : 'ASKED') : off ? 'OFF' : date === r.today ? 'TODAY' : '';
+    cells += `<button data-d="${date}" class="${sel ? 'sel' : ''}${tk ? ' tk' : ''}${date === r.today ? ' today' : ''}"${can ? '' : ' disabled'}>${d}${sub ? `<small>${sub}</small>` : ''}</button>`;
+  }
+  box.innerHTML = `<div class="calnav"><button data-mv="-1"${prevOk ? '' : ' disabled'}>‹</button><span>${esc(monthName(lvMonth))}</span><button data-mv="1"${nextOk ? '' : ' disabled'}>›</button></div><div class="cal">${cells}</div>`;
+  box.querySelectorAll('[data-mv]').forEach(x => x.onclick = () => { const t = new Date(Date.UTC(y, m - 1 + Number(x.dataset.mv), 1)); lvMonth = t.toISOString().slice(0, 7); lvCal(r); });
+  box.querySelectorAll('[data-d]').forEach(x => x.onclick = () => { const d = x.dataset.d; if (lvSel.has(d)) lvSel.delete(d); else lvSel.add(d); lvCal(r); });
+  const days = [...lvSel].sort();
+  $('#lv-sum').innerHTML = (days.length ? `<div class="warn" style="color:var(--text);background:var(--card2);border-color:var(--line)"><b>${days.length} day${days.length > 1 ? 's' : ''}:</b> ${esc(daysText(days))}</div>` : '')
+    + warnHTML(leaveWarnings(lvKind, days, r.today, r.balance, r.notice || 14));
+}
+async function leaveSend(r){
+  const mm = $('#lv-msg'), days = [...lvSel].sort(), mc = lvKind === 'MC' || lvKind === 'HMC', reason = $('#lv-r').value.trim(), sd = $('#lv-send');
+  if (!days.length) return msg(mm, 'Please choose the day(s) on the calendar.');
+  if (mc && !lvFile) return msg(mm, 'Please take a photo of your MC.');
+  if (!mc && reason.length < 3) return msg(mm, 'Please write the reason.');
+  const W = leaveWarnings(lvKind, days, r.today, r.balance, r.notice || 14).map(w => '• ' + w[1]).join('\n');
+  if (!confirm(`Send to your boss?\n\n${LV_KIND[lvKind]}: ${daysText(days)} (${days.length} day${days.length > 1 ? 's' : ''})` + (W ? '\n\n' + W : ''))) return;
+  sd.disabled = true; msg(mm, mc ? 'Sending your MC…' : '', true);
+  try {
+    const file = mc ? await fileBase64(lvFile) : undefined;
+    const q = await call('leaveApply', {kind:lvKind, days, reason, file});
+    if (loginAgain(q)) return;
+    if (!q.ok){ sd.disabled = false; return msg(mm, q.error); }
+    leaveOpen = false; lvSel = new Set(); lvFile = null; $('#leave').innerHTML = '';
+    loadLeave();
+  } catch (e){ sd.disabled = false; msg(mm, e && e.message && !/fetch/i.test(e.message) ? e.message : 'No connection. Please try again.'); }
+}
+
 /* ---------- 老板 / 股东 ---------- */
 const ST = {done:'Done', in:'Working', notIn:'Not in', noOut:'No clock-out', notYet:'Not yet'};
 function renderBoss(r){
@@ -651,6 +830,11 @@ function renderBoss(r){
   const br = branchNow(r), inBr = x => !br || !x.branch || x.branch === br;
   $('#b-title').textContent = 'Today — ' + niceDate(r.today);
   const rows = r.rows.filter(inBr), recent = r.recent.filter(inBr);
+  // 等批准的假（详细在 Leave 分页）
+  const lq = (r.leavePending || []).filter(inBr).length;
+  $('#b-lvcard').classList.toggle('hide', !lq);
+  $('#b-lvtxt').textContent = `${lq} request${lq === 1 ? '' : 's'} waiting for approval.`;
+  $('#tab-leave').innerHTML = 'Leave' + (lq ? `<span class="badge">${lq}</span>` : '');
   // 补打卡申请（自己分行的老板才能批准）
   const fq = (r.fixes || []).filter(inBr);
   $('#b-fixcard').classList.toggle('hide', !fq.length);
@@ -716,6 +900,7 @@ function loadBoss(){
     .catch(() => { if (!old) $('#b-rows').innerHTML = '<p class="flag">No connection.</p>'; });
 }
 $('#b-refresh').onclick = loadBoss;
+$('#b-lvgo').onclick = () => $('#tab-leave').click();
 document.querySelectorAll('#v-boss .tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#v-boss .tabs button').forEach(x => x.classList.toggle('on', x === b));
   $('#t-today').classList.toggle('hide', b.dataset.tab !== 'today');
@@ -723,6 +908,8 @@ document.querySelectorAll('#v-boss .tabs button').forEach(b => b.onclick = () =>
   $('#t-staff').classList.toggle('hide', b.dataset.tab !== 'staff');
   $('#t-set').classList.toggle('hide', b.dataset.tab !== 'set');
   $('#t-docs').classList.toggle('hide', b.dataset.tab !== 'docs');
+  $('#t-bleave').classList.toggle('hide', b.dataset.tab !== 'leave');
+  if (b.dataset.tab === 'leave') loadLeaveBoss();
   $('#b-branch').style.display = b.dataset.tab === 'set' || b.dataset.tab === 'docs' ? 'none' : '';
   if (b.dataset.tab === 'sched'){ delete $('#bsched').dataset.sel; loadSchedule($('#bsched')); }
   if (b.dataset.tab === 'staff'){ editing = null; renderStaffList(); loadManage(); }
@@ -898,6 +1085,60 @@ function renderShops(){
       delete shopGps._new; nb.innerHTML = ''; await loadManage(); loadBoss(); msg($('#n-msg'), 'Branch added.', true);
     } catch (e){ netError(mm)(e); }
   };
+}
+
+/* ---------- 老板：员工的请假申请（分行老板批准，股东只能看）---------- */
+const DAY_ST = {written:'in schedule', same:'already in schedule', wait:'waiting for the schedule', off:'OFF day — not counted', test:'test period — not written', reverted:'changed back', changed:'cell was changed — not touched', nocell:'not in schedule'};
+function loadLeaveBoss(){
+  const old = cache.get('leaveBoss');
+  if (old) renderLeaveBoss(old); else $('#b-leave').innerHTML = '<p class="mute">Loading…</p>';
+  call('leaveBoss').then(r => { if (loginAgain(r)) return; if (!r.ok){ if (!old) $('#b-leave').innerHTML = `<p class="flag">${esc(r.error)}</p>`; return; } cache.set('leaveBoss', r); renderLeaveBoss(r); })
+    .catch(() => { if (!old) $('#b-leave').innerHTML = '<p class="flag">No connection.</p>'; });
+}
+function renderLeaveBoss(r){
+  const br = branchNow(r), list = r.list.filter(x => !br || x.branch === br), today = r.today;
+  const pend = list.filter(x => x.status === 'pending'), up = list.filter(x => x.status === 'approved' && x.days.some(d => d.d >= today));
+  const done = list.filter(x => !pend.includes(x) && !up.includes(x));
+  const balText = b => !b ? '' : b.kind === 'part' ? 'Part-time' : b.kind === 'pb' ? '<b class="pen">Probation (PB): leave is unpaid</b>'
+    : b.kind === 'later' ? 'Leave balance starts 1 Jan 2027' : b.kind !== 'ok' ? 'Balance unknown (check payroll staff data)'
+    : `Left now: AL/PH <b>${b.alph}</b> · MC <b>${b.mc}</b> · Hospital MC <b>${b.hmc ?? 0}</b>${b.committed && (b.committed.ap + b.committed.mc + b.committed.hmc) ? ` <span class="mute">(other requests: AL/PH ${b.committed.ap}, MC ${b.committed.mc}, HMC ${b.committed.hmc})</span>` : ''}`;
+  const item = x => {
+    const ds = x.days.map(d => d.d), mc = x.kind === 'MC' || x.kind === 'HMC';
+    const W = x.status === 'pending' ? leaveWarnings(x.kind, ds, x.asked.slice(0, 10), x.balance, r.notice || 14) : [];
+    const btns = !x.canDecide ? '<div class="mute vo" style="margin-top:6px">View only</div>'
+      : x.status === 'pending' ? `<div class="btns"><button class="btn" data-lv="${x.id}" data-act="ok">Approve</button><button class="btn no" data-lv="${x.id}" data-act="no">Reject</button></div>`
+        + (x.kind === 'MC' ? `<button class="btn light mini" data-lv="${x.id}" data-act="MCNS" style="margin-top:8px">Approve as MC NO SLIP (MC not valid)</button>` : '')
+        + (x.kind === 'HMC' ? `<button class="btn light mini" data-lv="${x.id}" data-act="MC" style="margin-top:8px">Approve as normal MC</button> <button class="btn light mini" data-lv="${x.id}" data-act="MCNS" style="margin-top:8px">Approve as MC NO SLIP</button>` : '')
+      : x.status === 'approved' ? `<button class="btn light mini" data-lv="${x.id}" data-act="cancel" style="margin-top:8px">Cancel this leave</button>` : '';
+    const st = x.status === 'approved' ? x.days.map(d => `${shortDate(d.d)}: ${DAY_ST[d.st] || d.st}`).join(' · ') : '';
+    return `<div class="freq"><div class="row"><b>${esc(x.name)}</b><span class="fst ${x.status}">${esc(lvKindText(x))}</span></div>
+      <div class="lvdays"><b style="color:var(--text)">${esc(daysText(ds))}</b> · ${ds.length} day${ds.length > 1 ? 's' : ''} · asked ${esc(x.asked)}</div>
+      ${x.reason ? `<div style="margin-top:4px">“${esc(x.reason)}”</div>` : ''}
+      ${mc ? (x.file ? `<a class="btn light mini" href="${esc(x.file)}" target="_blank" rel="noopener" style="margin-top:8px;display:inline-block;text-decoration:none">View MC ${x.fileType === 'pdf' ? '(PDF)' : 'photo'}</a>` : '<div class="flag">No MC photo</div>') : ''}
+      ${x.status === 'pending' ? `<div class="mute" style="margin-top:6px">${balText(x.balance)}</div>${warnHTML(W)}` : ''}
+      ${x.status !== 'pending' ? `<div class="mute" style="margin-top:4px">${esc(LV_ST[x.status])}${x.by ? ' by ' + esc(x.by) : ''}${x.decided ? ' · ' + esc(x.decided) : ''}${x.note ? ` · “${esc(x.note)}”` : ''}</div>` : ''}
+      ${st ? `<div class="mute" style="font-size:12px;margin-top:2px">${esc(st)}</div>` : ''}${btns}<div class="msg"></div></div>`;
+  };
+  const sec = (t, l, empty) => `<div class="card"><h2>${t}${l.length ? ` · ${l.length}` : ''}</h2>${l.length ? l.map(item).join('') : `<p class="mute" style="margin:0">${empty}</p>`}</div>`;
+  $('#b-leave').innerHTML = sec('Waiting for approval', pend, 'No requests.') + sec('Coming up (approved)', up, 'None.') + (done.length ? sec('Past 7 days', done, '') : '')
+    + '<p class="foot2">Approved leave is written into the roster sheet automatically (e.g. “LEAVE >2 (App)”). The “原本排班” tab is not changed.</p>';
+  $('#b-leave').querySelectorAll('[data-lv]').forEach(b => b.onclick = async () => {
+    const x = list.find(y => y.id === Number(b.dataset.lv)), act = b.dataset.act, box = b.closest('.freq'), mm = box.querySelector('.msg'), ds = daysText(x.days.map(d => d.d));
+    let req;
+    if (act === 'no'){ const note = prompt(`Reject ${x.name}'s ${LV_KIND[x.kind]} (${ds})?\n\nReason for ${x.name} (optional):`, ''); if (note === null) return; req = ['leaveDecide', {id:x.id, approve:false, note}]; }
+    else if (act === 'cancel'){ const note = prompt(`Cancel ${x.name}'s approved ${LV_KIND[x.as || x.kind]} (${ds})?\nThe schedule goes back to the original shift.\n\nReason (optional):`, ''); if (note === null) return; req = ['leaveCancel', {id:x.id, note}]; }
+    else {
+      const asK = act === 'ok' ? '' : act;
+      if (!confirm(`Approve ${x.name}: ${asK ? LV_KIND[asK] + ' (asked ' + LV_KIND[x.kind] + ')' : LV_KIND[x.kind]}, ${ds}?\n\nIt will be written into the schedule.`)) return;
+      req = ['leaveDecide', {id:x.id, approve:true, as:asK || undefined}];
+    }
+    box.querySelectorAll('button').forEach(y => y.disabled = true);
+    try {
+      const q = await call(req[0], req[1]); if (loginAgain(q)) return;
+      if (!q.ok){ box.querySelectorAll('button').forEach(y => y.disabled = false); return msg(mm, q.error); }
+      loadLeaveBoss(); loadBoss();
+    } catch (e){ box.querySelectorAll('button').forEach(y => y.disabled = false); netError(mm)(e); }
+  });
 }
 
 /* ---------- 开始 ---------- */
