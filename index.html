@@ -97,6 +97,8 @@
   .form select:disabled { opacity:.6; }
   .form input:focus, .form select:focus, .shop input:focus, #b-newbr input:focus { border-color:var(--orange); box-shadow:0 0 0 3px #FF8A0030; }
   .hint { font-size:12px; color:var(--mute); margin-top:5px; }
+  .chk { display:flex; align-items:center; gap:8px; font-size:15px; margin:6px 0; }
+  .chk input { width:20px; height:20px; accent-color:var(--orange); }
   .btn.mini { width:auto; margin:0; padding:8px 14px; font-size:14px; }
   .person[data-edit] { cursor:pointer; }
   .sync { color:var(--orange2); }
@@ -660,7 +662,7 @@ function renderBoss(r){
     b.disabled = true;
     try { const q = await call('fixDecide', {id:x.id, approve:yes}); if (loginAgain(q)) return; if (!q.ok) alert(q.error); loadBoss(); } catch (e){ alert('No connection.'); b.disabled = false; }
   });
-  const canFix = x => r.role === 'boss' && (r.myBranch === 'ALL' || r.myBranch === (x.home || x.branch)) && (x.status === 'notIn' || x.status === 'noOut') && !x.fixPending;
+  const canFix = x => r.role === 'boss' && ('canFix' in x ? x.canFix : (r.myBranch === 'ALL' || r.myBranch === (x.home || x.branch))) && (x.status === 'notIn' || x.status === 'noOut') && !x.fixPending;
   const fixBtn = x => canFix(x) ? `<button class="btn light mini" data-bfix="${esc(x.name)}|${x.date}|${x.status}|${Number(x.fixUsed) || 0}" style="margin-top:8px">Fix (CCTV)</button>` : '';
   const fromTag = x => x.home ? ` <span class="mute">from ${esc(shortBr(x.home))}</span>` : '';
   $('#b-rows').innerHTML = rows.length ? rows.map(x => `
@@ -742,13 +744,14 @@ function renderStaffList(){
   if (!m){ el.innerHTML = '<p class="mute">Loading…</p>'; return; }
   if (editing) return renderStaffForm(m, editing);
   const br = branchNow(m), inBr = x => !br || x.branch === br, typ = x => x.type || 'full';
-  const work = m.staff.filter(x => x.active && x.role === 'staff' && inBr(x));
+  const alsoHere = x => br && x.branch !== br && (x.also || []).includes(br);   // 主要分行在别间，也在这间做
+  const work = m.staff.filter(x => x.active && x.role === 'staff' && (inBr(x) || alsoHere(x)));
   const groups = [['Full-time', work.filter(x => ['full', 'pb'].includes(typ(x)))], ['Part-time', work.filter(x => typ(x) === 'part')],
     ['Work from home', work.filter(x => typ(x) === 'wfh')], ['Boss & viewers', m.staff.filter(x => x.active && x.role !== 'staff' && (x.branch === 'ALL' || inBr(x)))]]
     .filter(g => g[1].length);
   const left = m.staff.filter(x => !x.active && (x.branch === 'ALL' || inBr(x)));
   const row = x => `<div class="person row"${x.canEdit ? ` data-edit="${x.id}"` : ''}><span>${esc(x.name)}${typ(x) === 'pb' && !hasPB(x.name) ? '<span class="pb">PB</span>' : ''}<br>
-    <span class="mute">${x.role !== 'staff' ? esc(ROLE_L[x.role]) + ' · ' + (x.branch === 'ALL' ? 'All branches' : esc(titleCase(x.branch))) + ' · ' : ''}${x.locked ? 'Locked (wrong PIN)' : x.linked ? 'Phone linked' : 'Not set up yet'}${x.syncing ? ' · <span class="sync">saving to Sheet…</span>' : ''}</span></span>
+    <span class="mute">${x.role !== 'staff' ? esc(ROLE_L[x.role]) + ' · ' + (x.branch === 'ALL' ? 'All branches' : esc(titleCase(x.branch))) + ' · ' : ''}${alsoHere(x) ? 'Main: ' + esc(shortBr(x.branch)) + ' · ' : (x.also || []).length ? 'Also: ' + x.also.map(b => esc(shortBr(b))).join(', ') + ' · ' : ''}${x.locked ? 'Locked (wrong PIN)' : x.linked ? 'Phone linked' : 'Not set up yet'}${x.syncing ? ' · <span class="sync">saving to Sheet…</span>' : ''}</span></span>
     ${x.canEdit ? '<button class="btn light mini">Edit</button>' : '<span class="mute vo">View only</span>'}</div>`;
   el.innerHTML = `<button class="btn" id="b-add" style="margin:0 0 4px">+ Add staff</button>`
     + groups.map(([t, l]) => `<div class="sgrp">${t} · ${l.length}</div>` + l.map(row).join('')).join('')
@@ -766,7 +769,9 @@ function renderStaffForm(m, x){
     <div class="hint">Must be the same as the name in the roster sheet. Part-time: add (PT).</div>
     <label>Phone</label><input id="f-phone" type="tel" value="${esc(x.phone)}" placeholder="012 345 6789">
     <label>Type</label><select id="f-type">${opt(Object.entries(TYPE_L), x.type || 'full')}</select>
-    <label>Branch</label><select id="f-branch"${m.canAll ? '' : ' disabled'}>${opt(brs, x.branch)}</select>
+    <label>Branch${m.branches.length > 1 ? ' (main)' : ''}</label><select id="f-branch"${m.canAll ? '' : ' disabled'}>${opt(brs, x.branch)}</select>
+    ${m.branches.length > 1 ? `<div id="f-also-box"><label>Also works at</label><div id="f-also">${m.branches.map(b => `<label class="chk"><input type="checkbox" value="${esc(b)}"${(x.also || []).includes(b) ? ' checked' : ''}> ${esc(titleCase(b))}</label>`).join('')}</div>
+    <div class="hint">Salary and roster stay in the main branch. On days at another branch, write it in the cell, e.g. WORK 8pm-1am (GP).</div></div>` : ''}
     ${m.canAll ? `<label>Role</label><select id="f-role"${x.id === m.me ? ' disabled' : ''}>${opt(Object.entries(ROLE_L), x.role)}</select>` : ''}
     <label>Status</label><select id="f-active"${x.id === m.me ? ' disabled' : ''}>${opt([['yes', 'Working'], ['no', 'Left (resigned)']], x.active ? 'yes' : 'no')}</select>
     <label>Note</label><input id="f-note" type="text" value="${esc(x.note)}">
@@ -775,9 +780,15 @@ function renderStaffForm(m, x){
     <div class="msg" id="f-msg"></div>
     <p class="mute">Changes also go into the Staff tab of the Google Sheet within 5 minutes.${isNew ? ' The new staff logs in with this phone number and sets a PIN.' : ''}</p></div>`;
   $('#f-back').onclick = () => { editing = null; renderStaffList(); };
+  // 主要分行那一间不用勾；ALL（老板 / 股东）不用选
+  const alsoSync = () => { const box = $('#f-also-box'); if (!box) return; const main = $('#f-branch').value;
+    box.style.display = main === 'ALL' ? 'none' : '';
+    box.querySelectorAll('input').forEach(c => { const me = c.value === main; c.disabled = me; if (me) c.checked = false; c.parentNode.style.display = me ? 'none' : ''; }); };
+  $('#f-branch').onchange = alsoSync; alsoSync();
   $('#f-save').onclick = async () => {
     const b = $('#f-save'), mm = $('#f-msg');
-    const staff = {id: x.id || undefined, name:$('#f-name').value, phone:$('#f-phone').value, type:$('#f-type').value, branch:$('#f-branch').value,
+    const also = [...el.querySelectorAll('#f-also input:checked')].map(c => c.value).filter(b => b !== $('#f-branch').value);
+    const staff = {id: x.id || undefined, name:$('#f-name').value, phone:$('#f-phone').value, type:$('#f-type').value, branch:$('#f-branch').value, also,
       role: $('#f-role') ? $('#f-role').value : x.role, active: $('#f-active').value === 'yes', note:$('#f-note').value};
     if (!isNew && x.active && !staff.active && !confirm(`${x.name} left the company? They cannot log in any more.`)) return;
     b.disabled = true; msg(mm, '');
