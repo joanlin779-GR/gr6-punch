@@ -280,7 +280,7 @@
 
   <!-- 老板 / 股东 -->
   <section id="v-boss" class="hide">
-    <div class="tabs"><button data-tab="today" class="on">Today</button><button data-tab="sched">Schedule</button><button data-tab="staff" id="tab-staff">Staff</button><button data-tab="set" id="tab-set" class="hide">Settings</button></div>
+    <div class="tabs"><button data-tab="today" class="on">Today</button><button data-tab="sched">Schedule</button><button data-tab="staff" id="tab-staff">Staff</button><button data-tab="docs">Docs</button><button data-tab="set" id="tab-set" class="hide">Settings</button></div>
     <div class="branchbar hide" id="b-branch"></div>
     <div id="t-today">
       <div class="card hide" id="b-fixcard"><h2>Punch fix requests</h2><div id="b-fixes"></div></div>
@@ -292,8 +292,8 @@
     <div id="t-set" class="hide">
       <div class="card"><h2>Shops — clock-in area</h2><p class="mute">Staff can clock in only within this distance from the shop.</p><div id="b-shops"></div></div>
       <div class="card"><h2>Add a branch</h2><div id="b-newbr"></div></div>
-      <div class="card"><h2>Company policy (PDF)</h2><div id="b-policy"></div></div>
     </div>
+    <div id="t-docs" class="hide"><div class="card"><h2>Staff documents (PDF)</h2><div id="b-docs"></div></div></div>
   </section>
 
   <div class="card hide" id="v-wait"><p class="mute">Loading…</p></div>
@@ -542,7 +542,7 @@ document.querySelectorAll('#v-staff .tabs button').forEach(b => b.onclick = () =
   window.scrollTo(0, 0);
 });
 
-/* ---------- ME：自己的假期、迟到、OT、打卡记录、补打卡、公司 Policy（老板 2026-12-20）---------- */
+/* ---------- ME：自己的假期、迟到、OT、打卡记录、补打卡、公司文件（老板 2026-12-20 / 12-21）---------- */
 let mineMonth = '', fixOpen = false;
 const TYPE_ME = {full:'Full-time', part:'Part-time', pb:'Probation (PB)'};
 const MON_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -618,7 +618,7 @@ function renderMine(r){
          : `You used all ${fx.max} free fixes this month. Each more fix costs <b>RM${pen}</b> from your salary.`} Rejected requests and fixes by your boss also count.</p>
        ${fx.fined ? `<p class="pen" style="margin:6px 0 0">Penalty this month: RM${fx.fined * pen} (${fx.fined} ${fx.fined > 1 ? 'fixes' : 'fix'} over ${fx.max})</p>` : ''}${form}
        <h2 style="margin-top:18px">My requests</h2>${fixList}</div>`
-    + `<div class="card"><h2>Company policy</h2>${r.policy ? `<a class="btn light" style="text-align:center;text-decoration:none" href="${esc(r.policy.url)}" target="_blank" rel="noopener">Open company policy (PDF)</a><p class="mute">Updated ${esc(longDate(r.policy.at))}</p>` : '<p class="mute" style="margin:0">Coming soon.</p>'}</div>`
+    + `<div class="card"><h2>Company documents</h2>${(r.docs || []).length ? r.docs.map(d => `<a class="btn light doc" style="text-align:center;text-decoration:none" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)} (PDF)</a><p class="mute" style="margin:2px 0 10px">Updated ${esc(longDate(d.at))}</p>`).join('') : '<p class="mute" style="margin:0">Coming soon.</p>'}</div>`
     + `<p class="foot2">These numbers are a guide from the roster sheet. Your boss confirms the final numbers at the end of each month.</p>`;
   el.querySelectorAll('.seg button').forEach(b => b.onclick = () => { mineMonth = b.dataset.m === months[0] ? '' : b.dataset.m; loadMine(); });
   const op = $('#fx-open'); if (op) op.onclick = () => { fixOpen = true; renderMine(r); $('#fix-form').scrollIntoView({block:'center'}); };
@@ -721,10 +721,12 @@ document.querySelectorAll('#v-boss .tabs button').forEach(b => b.onclick = () =>
   $('#t-bsched').classList.toggle('hide', b.dataset.tab !== 'sched');
   $('#t-staff').classList.toggle('hide', b.dataset.tab !== 'staff');
   $('#t-set').classList.toggle('hide', b.dataset.tab !== 'set');
-  $('#b-branch').style.display = b.dataset.tab === 'set' ? 'none' : '';
+  $('#t-docs').classList.toggle('hide', b.dataset.tab !== 'docs');
+  $('#b-branch').style.display = b.dataset.tab === 'set' || b.dataset.tab === 'docs' ? 'none' : '';
   if (b.dataset.tab === 'sched'){ delete $('#bsched').dataset.sel; loadSchedule($('#bsched')); }
   if (b.dataset.tab === 'staff'){ editing = null; renderStaffList(); loadManage(); }
   if (b.dataset.tab === 'set'){ renderShops(); loadManage(); }
+  if (b.dataset.tab === 'docs') loadDocs();
 });
 
 /* ---------- 员工（老板新增 / 修改，两边都能改：会写进 Sheet 的 Staff 分页）、设定（店、分行）---------- */
@@ -814,33 +816,48 @@ async function pickGps(key, btn, after){
   if (g.acc > 100){ alert(`Location is not accurate enough (±${Math.round(g.acc)} m). Go outside or near the door and try again.`); return; }
   shopGps[key] = g; after();
 }
-function renderPolicy(m){
-  const el = $('#b-policy'), p = m.policy;
-  el.innerHTML = `${p ? `<p style="margin:0 0 6px"><b>${esc(p.name)}</b><br><span class="mute">Uploaded ${esc(longDate(p.at))}</span>${p.url ? ` · <a class="sync" href="${esc(p.url)}" target="_blank" rel="noopener">open</a>` : ''}</p>` : '<p class="mute" style="margin:0 0 6px">No policy yet. Staff see “Coming soon” in ME.</p>'}
-    <label for="pol-file">${p ? 'Replace with a new PDF' : 'Choose the PDF'}</label><input type="file" id="pol-file" accept="application/pdf,.pdf" style="color:var(--mute)">
-    <button class="btn" id="pol-up">Upload</button><div class="msg" id="pol-msg"></div><p class="mute">All staff can open it in ME. Max 10 MB.</p>`;
-  $('#pol-up').onclick = () => {
-    const file = $('#pol-file').files[0], mm = $('#pol-msg');
-    if (!file) return msg(mm, 'Please choose a PDF file.');
-    if (file.size > 10 * 1024 * 1024) return msg(mm, 'The file is too big (max 10 MB).');
-    if (!confirm(`Upload "${file.name}"? All staff will see it in ME.`)) return;
-    const rd = new FileReader(), b = $('#pol-up');
-    rd.onload = async () => {
-      b.disabled = true; msg(mm, 'Uploading…', true);
-      try {
-        const q = await call('policyUpload', {pdf: String(rd.result).split(',')[1] || '', name:file.name});
-        if (loginAgain(q)) return;
-        b.disabled = false;
-        if (!q.ok) return msg(mm, q.error);
-        await loadManage(); renderPolicy(cache.get('manage')); msg($('#pol-msg'), 'Uploaded.', true);
-      } catch (e){ b.disabled = false; netError(mm)(e); }
+/* ---------- 员工文件（老板 2026-12-21）：每间分行一本 Handbook（员工看自己主要分行的）+ 全部分行一样的 SOP。全部老板 / 股东看得到，只有 ALL 老板能上传 ---------- */
+function loadDocs(){
+  const old = cache.get('docs');
+  if (old) renderDocs(old);
+  call('docs').then(r => { if (loginAgain(r)) return; if (!r.ok){ if (!old) $('#b-docs').innerHTML = `<p class="flag">${esc(r.error)}</p>`; return; } cache.set('docs', r); renderDocs(r); })
+    .catch(() => { if (!old) $('#b-docs').innerHTML = '<p class="flag">No connection.</p>'; });
+}
+function renderDocs(r){
+  const el = $('#b-docs');
+  if (el.querySelector('input[type=file]') && [...el.querySelectorAll('input[type=file]')].some(x => x.files.length)) return;   // 正在选文件，不要盖掉
+  el.innerHTML = r.docs.map((d, i) => `<div class="shop" data-doc="${esc(d.key)}"><b>${esc(d.title)}</b>
+    ${d.at ? `<p style="margin:4px 0 6px;overflow-wrap:anywhere">${esc(d.name)}<br><span class="mute">Uploaded ${esc(longDate(d.at))}</span>${d.url ? ` · <a class="sync" href="${esc(d.url)}" target="_blank" rel="noopener">open</a>` : ''}</p>` : '<p class="mute" style="margin:4px 0 6px">Not uploaded yet.</p>'}
+    ${r.canUpload ? `<label for="doc-f${i}">${d.at ? 'Replace with a new PDF' : 'Choose the PDF'}</label><input type="file" id="doc-f${i}" class="d-file" accept="application/pdf,.pdf" style="color:var(--mute)">
+    <button class="btn d-up">Upload</button><div class="msg"></div>` : ''}</div>`).join('')
+    + `<p class="mute">${r.canUpload ? 'Staff see the handbook of their main branch and the SOP in ME. Max 10 MB each.' : 'Staff see the handbook of their main branch and the SOP in ME.'}</p>`;
+  el.querySelectorAll('.shop').forEach(box => {
+    const up = box.querySelector('.d-up'); if (!up) return;
+    const d = r.docs.find(x => x.key === box.dataset.doc), mm = box.querySelector('.msg');
+    up.onclick = () => {
+      const file = box.querySelector('.d-file').files[0];
+      if (!file) return msg(mm, 'Please choose a PDF file.');
+      if (file.size > 10 * 1024 * 1024) return msg(mm, 'The file is too big (max 10 MB).');
+      if (!confirm(`Upload "${file.name}" as ${d.title}?`)) return;
+      const rd = new FileReader();
+      rd.onload = async () => {
+        up.disabled = true; msg(mm, 'Uploading…', true);
+        try {
+          const q = await call('docUpload', {doc:d.key, pdf: String(rd.result).split(',')[1] || '', name:file.name});
+          if (loginAgain(q)) return;
+          up.disabled = false;
+          if (!q.ok) return msg(mm, q.error);
+          box.querySelector('.d-file').value = '';
+          const again = await call('docs'); if (again.ok){ cache.set('docs', again); renderDocs(again); }
+          const nb = $('#b-docs').querySelector(`[data-doc="${CSS.escape(d.key)}"] .msg`); if (nb) msg(nb, 'Uploaded.', true);
+        } catch (e){ up.disabled = false; netError(mm)(e); }
+      };
+      rd.readAsDataURL(file);
     };
-    rd.readAsDataURL(file);
-  };
+  });
 }
 function renderShops(){
   const m = cache.get('manage'); if (!m || !m.canAll) return;
-  if (!$('#pol-file') || !$('#pol-file').files.length) renderPolicy(m);
   const loc = (g, s) => g ? `<b class="sync">New:</b> ${g.lat.toFixed(5)}, ${g.lng.toFixed(5)} (±${Math.round(g.acc)} m)` : `${Number(s.lat).toFixed(5)}, ${Number(s.lng).toFixed(5)}`;
   $('#b-shops').innerHTML = m.shops.map(s => `<div class="shop" data-shop="${esc(s.branch)}"><b>${esc(titleCase(s.branch))}</b>
     <label>Clock-in distance (metres)</label><input type="number" inputmode="numeric" min="30" max="1000" class="s-r" value="${esc(shopDraft[s.branch] ?? s.radius_m)}">
