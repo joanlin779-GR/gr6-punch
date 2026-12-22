@@ -290,6 +290,7 @@
         <div class="mute" id="s-date"></div>
         <div class="shift"><div class="lbl">Today's shift</div><div class="val" id="s-plan"></div></div>
         <div id="s-state" class="mute"></div>
+        <div id="s-mc"></div>
         <button class="btn big in" id="b-in">CLOCK IN</button>
         <button class="btn big out hide" id="b-out">CLOCK OUT</button>
         <div class="msg" id="punch-msg"></div>
@@ -426,6 +427,9 @@ function renderMe(r){
     : t.waiting ? 'Clock-out saved. <b>Waiting for your boss</b> to approve your punch fix.'
     : t.fixPending ? `Clock-in fix <b>${esc(t.clockedIn)}</b> — waiting for your boss. You can clock out as usual.`
     : clockedIn ? `Clocked in at <b>${esc(t.clockedIn)}</b>` : '';
+  // 批准了、还没补 MC 照片 → 提醒
+  $('#s-mc').innerHTML = (r.mcDue || []).map(x => `<div class="warn bad">Add the photo of your MC (${esc(daysText(x.days))}) by <b>11:59pm, ${esc(shortDate(x.due))}</b>. No photo = AL / PH is used.<br><button class="btn mini" style="margin-top:8px">Add MC photo</button></div>`).join('');
+  $('#s-mc').querySelectorAll('button').forEach(b => b.onclick = () => $('#staff-nav [data-tab="leave"]').click());
 }
 function gps(){
   return new Promise(ok => {
@@ -673,7 +677,7 @@ function renderMine(r){
 /* ---------- 申请假期（老板 2026-12-21）：AL/PH、MC（要照片）、住院 MC、无薪假 → 分行老板批准 → 自动写进排班表 ---------- */
 const LV_KIND = {AL:'AL / PH', MC:'MC', HMC:'Hospital MC', UNPAID:'Unpaid leave', MCNS:'MC (no slip)'};
 const LV_ST = {pending:'Waiting', approved:'Approved', rejected:'Rejected', cancelled:'Cancelled'};
-const lvKindText = x => x.as ? `${LV_KIND[x.kind]} → approved as ${LV_KIND[x.as]}` : LV_KIND[x.kind];
+const lvKindText = x => x.as ? `${LV_KIND[x.kind]} → ${LV_KIND[x.as]}` : LV_KIND[x.kind];
 const addDay = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
 function daysText(ds){
@@ -722,6 +726,35 @@ function leaveWarnings(kind, days, asked, b, notice){
 }
 const warnHTML = W => W.map(([cls, t]) => `<div class="warn ${cls}">${esc(t)}</div>`).join('');
 
+// 员工：MC 照片的状态 + 上传按钮（先申请、后补照片，老板 2026-12-22）
+const isMcLv = x => x.kind === 'MC' || x.kind === 'HMC';
+function slipStaffHTML(x){
+  if (!isMcLv(x) || !['pending', 'approved'].includes(x.status) || !x.slip) return '';
+  const T = {
+    need: x.status === 'pending' ? ['', 'MC photo not added yet. After your boss approves, you must add it by 11:59pm the next day.']
+      : ['bad', `Add the photo of your MC by 11:59pm, ${shortDate(x.slipDue)}. No photo = MC NO SLIP: AL / PH is used, or unpaid leave.`],
+    check: x.status === 'pending' ? null : ['', 'MC photo sent. Waiting for your boss to check it.' + (x.as === 'MCNS' ? ' Until then it counts as MC NO SLIP.' : '')],
+    bad: ['bad', `Your boss did not accept the MC${x.slipNote ? ` (“${x.slipNote}”)` : ''}. It counts as MC NO SLIP now. You can send a clear photo again.`],
+    late: ['bad', 'No MC photo was added in time. It counts as MC NO SLIP now. If you have the MC, send it — your boss will decide.'],
+    ok: null}[x.slip];
+  const btn = x.slip === 'ok' ? '<div class="mute" style="color:#6FE0A3">MC accepted ✓</div>'
+    : `<label class="btn ${x.slip === 'check' ? 'light' : ''} mini" style="display:inline-block;margin-top:8px;cursor:pointer">${x.slip === 'check' ? 'Change MC photo' : 'Add MC photo'}<input type="file" class="hide" data-slip="${x.id}" accept="image/*,application/pdf,.pdf"></label><div class="msg"></div>`;
+  return (T ? `<div class="warn ${T[0]}">${esc(T[1])}</div>` : '') + btn;
+}
+async function slipSend(inp){
+  const file = inp.files[0], lab = inp.closest('label'), mm = lab.nextElementSibling;
+  if (!file) return;
+  if (!confirm(`Send "${file.name}" as your MC?`)){ inp.value = ''; return; }
+  inp.disabled = true; msg(mm, 'Sending your MC…', true);
+  try {
+    const q = await call('leaveSlip', {id:Number(inp.dataset.slip), file:await fileBase64(file)});
+    if (loginAgain(q)) return;
+    if (!q.ok){ inp.disabled = false; inp.value = ''; return msg(mm, q.error); }
+    loadLeave();
+    call('me').then(r => { if (r.ok){ cache.set('me', r); renderMe(r); } }).catch(() => {});
+  } catch (e){ inp.disabled = false; inp.value = ''; msg(mm, e && e.message && !/fetch|load failed/i.test(e.message) ? e.message : 'No connection. Please try again.'); }
+}
+
 let leaveOpen = false, lvKind = 'AL', lvSel = new Set(), lvMonth = '', lvFile = null;
 function loadLeave(){
   const old = cache.get('leave');
@@ -747,13 +780,13 @@ function renderLeave(r){
       <div class="lvdays">${esc(daysText(x.days.map(d => d.d)))} · ${x.days.length} day${x.days.length > 1 ? 's' : ''}</div>
       <div class="mute">${x.reason ? esc(x.reason) + ' · ' : ''}asked ${esc(x.asked)}${x.file ? ` · <a class="sync" href="${esc(x.file)}" target="_blank" rel="noopener">my MC</a>` : ''}</div>
       ${x.status !== 'pending' && x.by ? `<div class="mute">${esc(LV_ST[x.status])} by ${esc(x.by)}${x.note ? `: “${esc(x.note)}”` : ''}</div>` : ''}
-      ${x.status === 'pending' ? `<button class="btn light mini" data-lvc="${x.id}" style="margin-top:8px">Cancel request</button>` : ''}</div>`).join('') : '<p class="mute">No requests yet.</p>';
+      ${slipStaffHTML(x)}${x.status === 'pending' ? `<button class="btn light mini" data-lvc="${x.id}" style="margin-top:8px">Cancel request</button>` : ''}</div>`).join('') : '<p class="mute">No requests yet.</p>';
   const form = !r.can ? '' : leaveOpen ? `<div class="form" id="lv-form">
       <label>Type of leave</label>
       <div class="opts" style="flex-wrap:wrap">${['AL', 'MC', 'HMC', 'UNPAID'].map(k => `<label style="flex:1 1 40%"><input type="radio" name="lv-k" value="${k}"${k === lvKind ? ' checked' : ''}><span>${esc(LV_KIND[k])}</span></label>`).join('')}</div>
       <div class="hint" id="lv-hint"></div>
       <label>Choose the day(s)</label><div id="lv-cal"></div>
-      <div id="lv-file-box"><label for="lv-file">Photo of your MC</label><input type="file" id="lv-file" accept="image/*,application/pdf,.pdf" style="color:var(--mute)"></div>
+      <div id="lv-file-box"><label for="lv-file">Photo of your MC (you can add it later)</label><input type="file" id="lv-file" accept="image/*,application/pdf,.pdf" style="color:var(--mute)"></div>
       <label for="lv-r" id="lv-rl">Reason</label><input type="text" id="lv-r" maxlength="200">
       <div id="lv-sum"></div>
       <button class="btn" id="lv-send">Send to boss</button><button class="btn light" id="lv-cancel">Cancel</button><div class="msg" id="lv-msg"></div></div>`
@@ -766,6 +799,7 @@ function renderLeave(r){
     try { const q = await call('leaveCancel', {id:Number(btn.dataset.lvc)}); if (loginAgain(q)) return; if (!q.ok){ btn.disabled = false; return alert(q.error); } loadLeave(); }
     catch (e){ btn.disabled = false; alert('No connection.'); }
   });
+  el.querySelectorAll('[data-slip]').forEach(i => i.onchange = () => slipSend(i));
   const op = $('#lv-open'); if (op) op.onclick = () => { leaveOpen = true; lvSel = new Set(); lvFile = null; lvMonth = ''; el.innerHTML = ''; renderLeave(r); $('#lv-form').scrollIntoView({block:'start'}); };
   if (!leaveOpen || !$('#lv-form')) return;
   $('#lv-cancel').onclick = () => { leaveOpen = false; el.innerHTML = ''; renderLeave(r); };
@@ -777,7 +811,7 @@ function renderLeave(r){
 // 种类换了：提示、日历、照片、原因
 function lvForm(r){
   const mc = lvKind === 'MC' || lvKind === 'HMC';
-  $('#lv-hint').textContent = mc ? 'Choose all the days on your MC. Send it by 11:59pm the day after your first MC day.'
+  $('#lv-hint').textContent = mc ? 'Not feeling well? Apply first. After your boss approves, add the photo of your MC by 11:59pm the next day. No photo = AL / PH is used. Apply by 11:59pm the day after your first MC day.'
     : lvKind === 'AL' ? `From tomorrow, up to 3 months ahead. Apply at least ${r.notice || 14} days before to keep your full attendance bonus.`
     : 'From tomorrow, up to 3 months ahead.';
   $('#lv-file-box').classList.toggle('hide', !mc);
@@ -808,13 +842,12 @@ function lvCal(r){
 async function leaveSend(r){
   const mm = $('#lv-msg'), days = [...lvSel].sort(), mc = lvKind === 'MC' || lvKind === 'HMC', reason = $('#lv-r').value.trim(), sd = $('#lv-send');
   if (!days.length) return msg(mm, 'Please choose the day(s) on the calendar.');
-  if (mc && !lvFile) return msg(mm, 'Please take a photo of your MC.');
   if (!mc && reason.length < 3) return msg(mm, 'Please write the reason.');
-  const W = leaveWarnings(lvKind, days, r.today, r.balance, r.notice || 14).map(w => '• ' + w[1]).join('\n');
+  const W = leaveWarnings(lvKind, days, r.today, r.balance, r.notice || 14).concat(mc && !lvFile ? [['', 'No MC photo yet: add it by 11:59pm the day after your boss approves. No photo = AL / PH is used (or unpaid leave).']] : []).map(w => '• ' + w[1]).join('\n');
   if (!confirm(`Send to your boss?\n\n${LV_KIND[lvKind]}: ${daysText(days)} (${days.length} day${days.length > 1 ? 's' : ''})` + (W ? '\n\n' + W : ''))) return;
-  sd.disabled = true; msg(mm, mc ? 'Sending your MC…' : '', true);
+  sd.disabled = true; msg(mm, lvFile && mc ? 'Sending your MC…' : '', true);
   try {
-    const file = mc ? await fileBase64(lvFile) : undefined;
+    const file = mc && lvFile ? await fileBase64(lvFile) : undefined;
     const q = await call('leaveApply', {kind:lvKind, days, reason, file});
     if (loginAgain(q)) return;
     if (!q.ok){ sd.disabled = false; return msg(mm, q.error); }
@@ -833,7 +866,8 @@ function renderBoss(r){
   // 等批准的假（详细在 Leave 分页）
   const lq = (r.leavePending || []).filter(inBr).length;
   $('#b-lvcard').classList.toggle('hide', !lq);
-  $('#b-lvtxt').textContent = `${lq} request${lq === 1 ? '' : 's'} waiting for approval.`;
+  const ls = (r.leavePending || []).filter(x => inBr(x) && x.slip).length, la = lq - ls;
+  $('#b-lvtxt').textContent = [la ? `${la} request${la === 1 ? '' : 's'} waiting for approval` : '', ls ? `${ls} MC photo${ls === 1 ? '' : 's'} to check` : ''].filter(Boolean).join(' · ') + '.';
   $('#tab-leave').innerHTML = 'Leave' + (lq ? `<span class="badge">${lq}</span>` : '');
   // 补打卡申请（自己分行的老板才能批准）
   const fq = (r.fixes || []).filter(inBr);
@@ -1088,6 +1122,15 @@ function renderShops(){
 }
 
 /* ---------- 老板：员工的请假申请（分行老板批准，股东只能看）---------- */
+// 老板：MC 照片的状态
+function slipBoss(x){
+  const t = x.status === 'pending' ? (x.slip === 'need' ? ['', 'No MC photo yet. If you approve, the staff must add it by 11:59pm the next day. No photo = MC NO SLIP automatically.'] : null)
+    : x.status !== 'approved' ? null
+    : x.slip === 'need' ? ['', `Waiting for the MC photo (until 11:59pm, ${shortDate(x.slipDue)}). After that: MC NO SLIP automatically.`]
+    : x.slip === 'late' ? ['bad', 'No MC photo in time → MC NO SLIP.'] : x.slip === 'bad' ? ['bad', `MC not valid → MC NO SLIP.${x.slipNote ? ` “${x.slipNote}”` : ''}`]
+    : x.slip === 'check' ? ['', `MC photo sent ${x.slipAt}.` + (x.as === 'MCNS' ? ' It is late: now MC NO SLIP. Press "MC is OK" to change it back to MC.' : ' Please check it.')] : null;
+  return t ? `<div class="warn ${t[0]}">${esc(t[1])}</div>` : x.slip === 'ok' ? '<div class="mute" style="color:#6FE0A3;margin-top:4px">MC accepted ✓</div>' : '';
+}
 const DAY_ST = {written:'in schedule', same:'already in schedule', wait:'waiting for the schedule', off:'OFF day — not counted', test:'test period — not written', reverted:'changed back', changed:'cell was changed — not touched', nocell:'not in schedule'};
 function loadLeaveBoss(){
   const old = cache.get('leaveBoss');
@@ -1097,8 +1140,9 @@ function loadLeaveBoss(){
 }
 function renderLeaveBoss(r){
   const br = branchNow(r), list = r.list.filter(x => !br || x.branch === br), today = r.today;
-  const pend = list.filter(x => x.status === 'pending'), up = list.filter(x => x.status === 'approved' && x.days.some(d => d.d >= today));
-  const done = list.filter(x => !pend.includes(x) && !up.includes(x));
+  const pend = list.filter(x => x.status === 'pending'), up = list.filter(x => x.status === 'approved' && x.slip !== 'check' && x.days.some(d => d.d >= today));
+  const chk = list.filter(x => x.status === 'approved' && x.slip === 'check');        // 补上来的 MC 照片等老板看
+  const done = list.filter(x => !pend.includes(x) && !chk.includes(x) && !up.includes(x));
   const balText = b => !b ? '' : b.kind === 'part' ? 'Part-time' : b.kind === 'pb' ? '<b class="pen">Probation (PB): leave is unpaid</b>'
     : b.kind === 'later' ? 'Leave balance starts 1 Jan 2027' : b.kind !== 'ok' ? 'Balance unknown (check payroll staff data)'
     : `Left now: AL/PH <b>${b.alph}</b> · MC <b>${b.mc}</b> · Hospital MC <b>${b.hmc ?? 0}</b>${b.committed && (b.committed.ap + b.committed.mc + b.committed.hmc) ? ` <span class="mute">(other requests: AL/PH ${b.committed.ap}, MC ${b.committed.mc}, HMC ${b.committed.hmc})</span>` : ''}`;
@@ -1106,6 +1150,9 @@ function renderLeaveBoss(r){
     const ds = x.days.map(d => d.d), mc = x.kind === 'MC' || x.kind === 'HMC';
     const W = x.status === 'pending' ? leaveWarnings(x.kind, ds, x.asked.slice(0, 10), x.balance, r.notice || 14) : [];
     const btns = !x.canDecide ? '<div class="mute vo" style="margin-top:6px">View only</div>'
+      : x.status === 'approved' && x.slip === 'check' ? `<div class="btns"><button class="btn" data-lv="${x.id}" data-act="slipok">MC is OK</button><button class="btn no" data-lv="${x.id}" data-act="slipno">Not valid</button></div>`
+        + (x.kind === 'HMC' && x.as !== 'MC' ? `<button class="btn light mini" data-lv="${x.id}" data-act="slipMC" style="margin-top:8px">OK, but as normal MC</button> ` : '')
+        + `<button class="btn light mini" data-lv="${x.id}" data-act="cancel" style="margin-top:8px">Cancel this leave</button>`
       : x.status === 'pending' ? `<div class="btns"><button class="btn" data-lv="${x.id}" data-act="ok">Approve</button><button class="btn no" data-lv="${x.id}" data-act="no">Reject</button></div>`
         + (x.kind === 'MC' ? `<button class="btn light mini" data-lv="${x.id}" data-act="MCNS" style="margin-top:8px">Approve as MC NO SLIP (MC not valid)</button>` : '')
         + (x.kind === 'HMC' ? `<button class="btn light mini" data-lv="${x.id}" data-act="MC" style="margin-top:8px">Approve as normal MC</button> <button class="btn light mini" data-lv="${x.id}" data-act="MCNS" style="margin-top:8px">Approve as MC NO SLIP</button>` : '')
@@ -1114,23 +1161,25 @@ function renderLeaveBoss(r){
     return `<div class="freq"><div class="row"><b>${esc(x.name)}</b><span class="fst ${x.status}">${esc(lvKindText(x))}</span></div>
       <div class="lvdays"><b style="color:var(--text)">${esc(daysText(ds))}</b> · ${ds.length} day${ds.length > 1 ? 's' : ''} · asked ${esc(x.asked)}</div>
       ${x.reason ? `<div style="margin-top:4px">“${esc(x.reason)}”</div>` : ''}
-      ${mc ? (x.file ? `<a class="btn light mini" href="${esc(x.file)}" target="_blank" rel="noopener" style="margin-top:8px;display:inline-block;text-decoration:none">View MC ${x.fileType === 'pdf' ? '(PDF)' : 'photo'}</a>` : '<div class="flag">No MC photo</div>') : ''}
+      ${mc ? (x.file ? `<a class="btn light mini" href="${esc(x.file)}" target="_blank" rel="noopener" style="margin-top:8px;display:inline-block;text-decoration:none">View MC ${x.fileType === 'pdf' ? '(PDF)' : 'photo'}</a>` : '') + slipBoss(x) : ''}
       ${x.status === 'pending' ? `<div class="mute" style="margin-top:6px">${balText(x.balance)}</div>${warnHTML(W)}` : ''}
       ${x.status !== 'pending' ? `<div class="mute" style="margin-top:4px">${esc(LV_ST[x.status])}${x.by ? ' by ' + esc(x.by) : ''}${x.decided ? ' · ' + esc(x.decided) : ''}${x.note ? ` · “${esc(x.note)}”` : ''}</div>` : ''}
       ${st ? `<div class="mute" style="font-size:12px;margin-top:2px">${esc(st)}</div>` : ''}${btns}<div class="msg"></div></div>`;
   };
   const sec = (t, l, empty) => `<div class="card"><h2>${t}${l.length ? ` · ${l.length}` : ''}</h2>${l.length ? l.map(item).join('') : `<p class="mute" style="margin:0">${empty}</p>`}</div>`;
-  $('#b-leave').innerHTML = sec('Waiting for approval', pend, 'No requests.') + sec('Coming up (approved)', up, 'None.') + (done.length ? sec('Past 7 days', done, '') : '')
+  $('#b-leave').innerHTML = sec('Waiting for approval', pend, 'No requests.') + (chk.length ? sec('MC photos to check', chk, '') : '') + sec('Coming up (approved)', up, 'None.') + (done.length ? sec('Past 7 days', done, '') : '')
     + '<p class="foot2">Approved leave is written into the roster sheet automatically (e.g. “LEAVE >2 (App)”). The “原本排班” tab is not changed.</p>';
   $('#b-leave').querySelectorAll('[data-lv]').forEach(b => b.onclick = async () => {
     const x = list.find(y => y.id === Number(b.dataset.lv)), act = b.dataset.act, box = b.closest('.freq'), mm = box.querySelector('.msg'), ds = daysText(x.days.map(d => d.d));
     let req;
     if (act === 'no'){ const note = prompt(`Reject ${x.name}'s ${LV_KIND[x.kind]} (${ds})?\n\nReason for ${x.name} (optional):`, ''); if (note === null) return; req = ['leaveDecide', {id:x.id, approve:false, note}]; }
     else if (act === 'cancel'){ const note = prompt(`Cancel ${x.name}'s approved ${LV_KIND[x.as || x.kind]} (${ds})?\nThe schedule goes back to the original shift.\n\nReason (optional):`, ''); if (note === null) return; req = ['leaveCancel', {id:x.id, note}]; }
+    else if (act === 'slipno'){ const note = prompt(`${x.name}'s MC (${ds}) is not valid?\nIt becomes MC NO SLIP (AL / PH is used).\n\nReason for ${x.name} (optional):`, ''); if (note === null) return; req = ['leaveSlipDecide', {id:x.id, approve:false, note, slipTs:x.slipTs}]; }
+    else if (act === 'slipok' || act === 'slipMC'){ if (!confirm(`Accept ${x.name}'s MC (${ds})${act === 'slipMC' ? ' as normal MC' : ''}?`)) return; req = ['leaveSlipDecide', {id:x.id, approve:true, as: act === 'slipMC' ? 'MC' : undefined, slipTs:x.slipTs}]; }
     else {
       const asK = act === 'ok' ? '' : act;
       if (!confirm(`Approve ${x.name}: ${asK ? LV_KIND[asK] + ' (asked ' + LV_KIND[x.kind] + ')' : LV_KIND[x.kind]}, ${ds}?\n\nIt will be written into the schedule.`)) return;
-      req = ['leaveDecide', {id:x.id, approve:true, as:asK || undefined}];
+      req = ['leaveDecide', {id:x.id, approve:true, as:asK || undefined, slipTs:x.slipTs || undefined}];
     }
     box.querySelectorAll('button').forEach(y => y.disabled = true);
     try {
