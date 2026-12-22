@@ -89,10 +89,10 @@
   .res.bad { color:#FF8E86; }
   .pb { font-size:10px; font-weight:800; letter-spacing:1px; color:var(--cyan); border:1px solid #35C4D866; border-radius:6px; padding:1px 5px; margin-left:6px; vertical-align:2px; }
   /* 员工资料表单、设定 */
-  .form input[type=text], .form input[type=tel], .form input[type=number], .form select, .shop input, #b-newbr input {
+  .form input[type=text], .form input[type=tel], .form input[type=number], .form select, .bfix select, .shop input, #b-newbr input {
     width:100%; font-size:17px; padding:12px 13px; background:#0F0F12; color:var(--text); border:1px solid var(--line); border-radius:12px;
     letter-spacing:0; outline:none; font-family:inherit; -webkit-appearance:none; appearance:none; }
-  .form select { background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);
+  .form select, .bfix select { background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);
     background-position:calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size:5px 5px; background-repeat:no-repeat; }
   .form select:disabled { opacity:.6; }
   .form input:focus, .form select:focus, .shop input:focus, #b-newbr input:focus { border-color:var(--orange); box-shadow:0 0 0 3px #FF8A0030; }
@@ -546,6 +546,8 @@ async function doPunch(kind){
     if (!r.ok) msg(m, r.error);
     else if (kind === 'IN') msg(m, `Clocked in at ${r.time}.` + (r.late ? ` You are ${r.late} min late.` : ''), !r.late);
     else if (r.waitFix) msg(m, `Clocked out at ${r.time}. Your result will be ready after your boss approves your clock-in fix.`, true);
+    else if (r.over) msg(m, `Clocked out at ${r.time}, ${r.over.text} late. Result: ${r.cell}. The extra time is not counted.`
+      + (r.over.used ? ` This is punch fix ${r.over.used > r.over.max ? `#${r.over.used} this month (RM${r.over.penalty} penalty)` : `${r.over.used}/${r.over.max} this month`}.` : '') + ' If your boss asked you to stay, tell your boss.');
     else msg(m, `Clocked out at ${r.time}. Result: ${r.cell}`, !r.late && !r.early);
     const again = await call('me'); if (again.ok){ cache.set('me', again); renderMe(again); }
   } catch (e){ netError(m)(e); }
@@ -713,8 +715,8 @@ function renderMine(r){
   }).join('') : '<p class="mute">No records.</p>';
   // 补打卡
   const fx = r.fixes, today = fx.dates[0];
-  const fixList = fx.list.length ? fx.list.map(x => `<div class="fx"><div class="row"><b>${esc(shortDate(x.date))} · ${x.kind === 'IN' ? 'Clock in' : 'Clock out'} ${esc(x.time)}</b><span class="fst ${x.status}">${esc(x.status)}</span></div>
-      <div class="mute">${esc(x.reason)} · ${x.boss ? 'by your boss' : 'asked'} ${esc(x.asked)}${x.fine ? ` · <b class="pen">RM${x.fine} penalty</b>` : ''}</div></div>`).join('') : '<p class="mute">No requests.</p>';
+  const fixList = fx.list.length ? fx.list.map(x => `<div class="fx"><div class="row"><b>${esc(shortDate(x.date))} · ${x.kind === 'IN' ? 'Clock in' : 'Clock out'} ${esc(x.time)}</b><span class="fst ${x.auto ? 'pending' : x.status}">${x.auto ? 'late' : esc(x.status)}</span></div>
+      <div class="mute">${x.auto ? `${esc(x.reason)}. The extra time is not counted. If your boss asked you to stay, tell your boss.` : `${esc(x.reason)} · ${x.boss ? 'by your boss' : 'asked'} ${esc(x.asked)}`}${x.fine ? ` · <b class="pen">RM${x.fine} penalty</b>` : ''}</div></div>`).join('') : '<p class="mute">No requests.</p>';
   const pen = fx.penalty || 50, usedFor = d => d.slice(0, 7) === r.today.slice(0, 7) ? fx.used : (fx.usedYday ?? fx.used);
   const form = fixOpen ? `<div class="form" id="fix-form">
       <label>Which day?</label><div class="opts">${fx.dates.map((d, i) => `<label><input type="radio" name="fx-d" value="${d}"${i ? '' : ' checked'}><span>${i ? 'Yesterday' : 'Today'} · ${esc(shortDate(d))}</span></label>`).join('')}</div>
@@ -971,12 +973,14 @@ function renderBoss(r){
   });
   const canFix = x => r.role === 'boss' && ('canFix' in x ? x.canFix : (r.myBranch === 'ALL' || r.myBranch === (x.home || x.branch))) && (x.status === 'notIn' || x.status === 'noOut') && !x.fixPending;
   const fixBtn = x => canFix(x) ? `<button class="btn light mini" data-bfix="${esc(x.name)}|${x.date}|${x.status}|${Number(x.fixUsed) || 0}" style="margin-top:8px">Fix (CCTV)</button>` : '';
+  // 超过下班时间 30 分钟以上：没有老板批准不算加班（老板 2026-12-22）
+  const otBtn = x => r.role === 'boss' && x.canFix && x.otMax ? `<button class="btn light mini" data-ot="${esc(x.name)}|${x.date}|${x.otMax}|${x.otOk || 0}" style="margin-top:8px">${x.otOk ? 'Change OT' : 'Approve OT'}</button>` : '';
   const fromTag = x => x.home ? ` <span class="mute">from ${esc(shortBr(x.home))}</span>` : '';
   $('#b-rows').innerHTML = rows.length ? rows.map(x => `
     <div class="person">
       <div class="row"><b>${esc(x.name)}${fromTag(x)}${x.date !== r.today ? ' <span class="mute">(yesterday)</span>' : ''}</b><span class="st ${x.status}">${ST[x.status] || ''}</span></div>
       <div class="mute"><span class="sh" style="display:inline-flex">${shiftHTML(x.plan)}</span>${x.in ? ' · in ' + esc(x.in) : ''}${x.out ? ' · out ' + esc(x.out) : ''}${x.cell ? ' · <b>' + esc(x.cell) + '</b>' : ''}</div>
-      ${x.flags.map(f => `<div class="flag">● ${esc(f)}</div>`).join('')}${fixBtn(x)}
+      ${x.flags.map(f => `<div class="flag">● ${esc(f)}</div>`).join('')}${fixBtn(x)}${otBtn(x)}
     </div>`).join('') : '<p class="mute">Nobody works today.</p>';
   // Last 7 days：按日期分组，有问题的排前面、标红
   let lastDay = '';
@@ -985,8 +989,28 @@ function renderBoss(r){
     const bad = x.flags.length || (x.status && x.status !== 'done');
     const time = x.in || x.out ? `${esc(x.in || '?')} – ${esc(x.out || '?')}` : '';
     return head + `<div class="person${bad ? ' bad' : ''}"><div class="row"><b>${esc(x.name)}${fromTag(x)}</b>${x.status && x.status !== 'done' ? `<span class="st ${x.status}">${ST[x.status] || ''}</span>` : x.cell ? `<b class="res${bad ? ' bad' : ''}">${esc(x.cell)}</b>` : ''}</div>
-      <div class="mute">${x.plan ? `Plan ${esc(x.plan)}` : 'Not on schedule'}${time ? ' · ' + time : ''}</div>${x.flags.map(f => `<div class="flag">● ${esc(f)}</div>`).join('')}${fixBtn(x)}</div>`;
+      <div class="mute">${x.plan ? `Plan ${esc(x.plan)}` : 'Not on schedule'}${time ? ' · ' + time : ''}</div>${x.flags.map(f => `<div class="flag">● ${esc(f)}</div>`).join('')}${fixBtn(x)}${otBtn(x)}</div>`;
   }).join('') : '<p class="mute">No records.</p>';
+  document.querySelectorAll('#t-today [data-ot]').forEach(b => b.onclick = () => {
+    const [name, date, maxS, okS] = b.dataset.ot.split('|'), box = b.parentElement, max = Number(maxS), cur = Number(okS);
+    if (box.querySelector('.bfix')) return;
+    const opt = h => `<option value="${h}"${h === (cur || max) ? ' selected' : ''}>${h} hour${h === 1 ? '' : 's'}</option>`;
+    b.insertAdjacentHTML('afterend', `<div class="bfix"><div class="mute" style="margin-bottom:8px">Only approve if you asked ${esc(name)} to stay. It will be paid, and the forgotten punch is removed.</div>
+      <label>Overtime</label><select class="ot-h">${Array.from({length:max * 2}, (_, i) => opt((i + 1) / 2)).join('')}</select>
+      <button class="btn ot-ok" style="margin-top:10px">Approve</button>${cur ? '<button class="btn light mini ot-no" style="margin-top:10px">Cancel this OT</button>' : ''}<div class="msg"></div></div>`);
+    const f = box.querySelector('.bfix'), mm = f.querySelector('.msg'), all = f.querySelectorAll('button');
+    const send = async hours => {
+      all.forEach(y => y.disabled = true);
+      try {
+        const q = await call('otApprove', {name, date, hours});
+        if (loginAgain(q)) return;
+        if (!q.ok){ all.forEach(y => y.disabled = false); return msg(mm, q.error); }
+        msg(mm, 'Saved. Result: ' + q.cell, true); setTimeout(loadBoss, 800);
+      } catch (e){ all.forEach(y => y.disabled = false); netError(mm)(e); }
+    };
+    f.querySelector('.ot-ok').onclick = () => send(Number(f.querySelector('.ot-h').value));
+    if (cur) f.querySelector('.ot-no').onclick = () => { if (confirm(`Cancel ${name}'s overtime on ${shortDate(date)}? It counts as a forgotten punch again.`)) send(0); };
+  });
   // 老板直接补（看闭路电视）：没打卡 → 上班 + 下班；没打下班卡 → 下班
   document.querySelectorAll('#t-today [data-bfix]').forEach(b => b.onclick = () => {
     const [name, date, status, usedS] = b.dataset.bfix.split('|'), box = b.parentElement, max = r.fixMax || 3, pen = r.fixPenalty || 50;
