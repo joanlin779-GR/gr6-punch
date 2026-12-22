@@ -290,6 +290,7 @@
         <div class="mute" id="s-date"></div>
         <div class="shift"><div class="lbl">Today's shift</div><div class="val" id="s-plan"></div></div>
         <div id="s-state" class="mute"></div>
+        <div id="s-push"></div>
         <div id="s-mc"></div>
         <button class="btn big in" id="b-in">CLOCK IN</button>
         <button class="btn big out hide" id="b-out">CLOCK OUT</button>
@@ -306,6 +307,7 @@
     <div class="tabs"><button data-tab="today" class="on">Today</button><button data-tab="leave" id="tab-leave">Leave</button><button data-tab="sched">Schedule</button><button data-tab="staff" id="tab-staff">Staff</button><button data-tab="docs">Docs</button><button data-tab="set" id="tab-set" class="hide">Settings</button></div>
     <div class="branchbar hide" id="b-branch"></div>
     <div id="t-today">
+      <div class="card hide" id="b-pushcard"><h2>Notifications</h2><div id="b-push"></div></div>
       <div class="card hide" id="b-lvcard"><div class="row"><h2 style="margin:0">Leave requests</h2><button class="btn mini" id="b-lvgo" style="margin:0">Open</button></div><div class="mute" id="b-lvtxt" style="margin-top:6px"></div></div>
       <div class="card hide" id="b-fixcard"><h2>Punch fix requests</h2><div id="b-fixes"></div></div>
       <div class="card"><h2 id="b-title">Today</h2><div id="b-rows"></div><button class="btn light" id="b-refresh">Refresh</button></div>
@@ -409,7 +411,7 @@ $('#b-login').onclick = () => {
     store.set('in', '1'); $('#pin').value = $('#pin2').value = ''; start();
   }).catch(e => { $('#b-login').disabled = false; netError($('#login-msg'))(e); });
 };
-$('#logout').onclick = () => { store.del('in'); cache.clear(); $('#pin-box').classList.add('hide'); $('#b-next').classList.remove('hide'); $('#phone').readOnly = false; $('#phone').value = store.get('phone'); show('v-login'); };
+$('#logout').onclick = () => { if (store.get('push')){ call('pushOff').catch(() => {}); store.del('push'); } store.del('in'); cache.clear(); $('#pin-box').classList.add('hide'); $('#b-next').classList.remove('hide'); $('#phone').readOnly = false; $('#phone').value = store.get('phone'); show('v-login'); };
 
 /* ---------- 员工 ---------- */
 let me = null;
@@ -430,7 +432,85 @@ function renderMe(r){
   // 批准了、还没补 MC 照片 → 提醒
   $('#s-mc').innerHTML = (r.mcDue || []).map(x => `<div class="warn bad">Add the photo of your MC (${esc(daysText(x.days))}) by <b>11:59pm, ${esc(shortDate(x.due))}</b>. No photo = AL / PH is used.<br><button class="btn mini" style="margin-top:8px">Add MC photo</button></div>`).join('');
   $('#s-mc').querySelectorAll('button').forEach(b => b.onclick = () => $('#staff-nav [data-tab="leave"]').click());
+  renderPush(r);
 }
+/* ---------- 手机通知（老板 2026-12-22）----------
+   一定要开通知才能打上班卡（r.push.must）；iPhone 要先加到主画面才有通知功能（iOS 16.4 起） */
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const isApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+function pushCan(){
+  if (isIOS && !isApp()) return 'home';
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return isIOS ? 'ios' : 'browser';
+  return Notification.permission === 'denied' ? 'blocked' : Notification.permission === 'granted' ? 'granted' : 'ask';
+}
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+async function pushSub(key, renew){
+  const reg = await navigator.serviceWorker.register('sw.js'); await withTimeout(navigator.serviceWorker.ready, 15000);
+  const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && renew){ await sub.unsubscribe(); sub = null; }
+  if (!sub) sub = await withTimeout(reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:raw}), 30000);
+  const j = sub.toJSON();
+  return {endpoint:j.endpoint, p256dh:j.keys.p256dh, auth:j.keys.auth};
+}
+// 每次打开 App 对一次：手机允许了但后台没有 → 补登记；手机关掉了但后台还有 → 取消
+let pushSyncing = false;
+async function pushSync(r){
+  const p = r.push; if (!p || !p.on || pushSyncing) return;
+  pushSyncing = true;
+  try {
+    const can = pushCan();
+    if (can === 'granted'){
+      const sub = await pushSub(p.key);
+      if (!p.have || store.get('push') !== sub.endpoint){
+        const q = await call('pushOn', {sub});
+        if (q.ok){ store.set('push', sub.endpoint); p.have = true; }
+      }
+    } else if (p.have){ const q = await call('pushOff'); if (q.ok){ store.del('push'); p.have = false; } }
+  } catch (e){ console.warn('push', e); }
+  pushSyncing = false;
+  renderPush(r);
+}
+const PUSH_HELP = {
+  home:'<b>iPhone:</b> open this page in Safari → tap the Share button → <b>Add to Home Screen</b>. Then open the app from your Home Screen, log in and turn on notifications there. If it says your account is linked to another phone, ask your boss to reset it.',
+  ios:'Your iPhone is too old for notifications. Update it: Settings → General → Software Update (iOS 16.4 or newer). If you cannot update, tell your boss.',
+  browser:'This browser cannot show notifications. Open the app in <b>Chrome</b>. If it still does not work, tell your boss.',
+  blocked: isIOS ? 'Notifications are blocked. iPhone <b>Settings → Notifications → GR6 Punch → Allow Notifications</b>. Then open the app again.'
+    : 'Notifications are blocked. In Chrome tap <b>⋮ → Settings → Site settings → Notifications</b>, find this app and choose <b>Allow</b>. Then open the app again.'};
+function renderPush(r){
+  const p = r.push, boss = r.role !== 'staff', el = $(boss ? '#b-push' : '#s-push');
+  const showIt = !!(p && p.on && !p.have && !p.skip);
+  if (boss) $('#b-pushcard').classList.toggle('hide', !showIt);
+  if (!showIt){ el.innerHTML = ''; return; }
+  const can = pushCan();
+  const why = boss ? 'Get a message when staff ask for leave or a punch fix, send an MC photo, or do not clock in.'
+    : p.must ? '<b>Turn on notifications to clock in.</b> You will be reminded about your shift, clock-out and leave.'
+    : `Turn on notifications: reminders for your shift, clock-out and leave.${p.from ? ` From <b>${esc(shortDate(p.from))}</b> you cannot clock in without it.` : ''}`;
+  el.innerHTML = `<div class="warn${p.must ? ' bad' : ''}">${why}${PUSH_HELP[can] ? `<div style="margin-top:8px">${PUSH_HELP[can]}</div>` : '<br><button class="btn mini" style="margin-top:8px">Turn on notifications</button>'}<div class="msg"></div></div>`;
+  const b = el.querySelector('button'), mm = el.querySelector('.msg');
+  if (b) b.onclick = async () => {
+    b.disabled = true; msg(mm, '');
+    try {
+      const ans = await Notification.requestPermission();     // 一定要在按下去的时候马上问（iPhone 规定）
+      if (ans !== 'granted') return renderPush(r);
+      msg(mm, 'Turning on…', true);
+      let sub; try { sub = await pushSub(p.key); } catch (e){ sub = await pushSub(p.key, true); }
+      const q = await call('pushOn', {sub, hello:true});
+      if (loginAgain(q)) return;
+      if (!q.ok){ b.disabled = false; return msg(mm, q.error); }
+      store.set('push', sub.endpoint); p.have = true; cache.set('me', r); renderPush(r);
+      if (!boss) msg($('#punch-msg'), 'Notifications are on.', true);
+    } catch (e){ b.disabled = false; msg(mm, 'Could not turn on notifications. Check your internet and try again. If it still fails, tell your boss.'); }
+  };
+}
+// 按了通知进来 → 去那一页
+function goTab(go){
+  const staff = !$('#v-staff').classList.contains('hide'), bossV = !$('#v-boss').classList.contains('hide');
+  const b = staff ? $(`#staff-nav [data-tab="${{leave:'leave', me:'me'}[go] || 'punch'}"]`) : bossV ? $(`#v-boss .tabs [data-tab="${go === 'leave' ? 'leave' : 'today'}"]`) : null;
+  if (b) b.click();
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && 'go' in e.data && store.get('in')){ start(); goTab(e.data.go); } });
+
 function gps(){
   return new Promise(ok => {
     if (!navigator.geolocation) return ok({error:'This phone has no GPS'});
@@ -441,7 +521,8 @@ function gps(){
   });
 }
 async function doPunch(kind){
-  const btn = kind === 'IN' ? $('#b-in') : $('#b-out'), m = $('#punch-msg');
+  const btn = kind === 'IN' ? $('#b-in') : $('#b-out'), m = $('#punch-msg'), p = me && me.push;
+  if (kind === 'IN' && p && p.must && !p.have) return msg(m, 'Please turn on notifications first (above), then clock in.');
   btn.disabled = true; msg(m, ''); btn.textContent = 'Getting location…';
   const g = await gps();
   let extra = {kind};
@@ -963,6 +1044,7 @@ function loadManage(){
     cache.set('manage', r); renderStaffList(); renderShops();
   }).catch(() => { if (!cache.get('manage')) $('#b-staff').innerHTML = '<p class="flag">No connection.</p>'; });
 }
+const loadManage2 = () => call('manage').then(r => { if (r.ok) cache.set('manage', r); }).catch(() => {});   // 只更新暂存，正在改的表格不重画
 function renderStaffList(){
   const m = cache.get('manage'), el = $('#b-staff');
   if (!m){ el.innerHTML = '<p class="mute">Loading…</p>'; return; }
@@ -975,7 +1057,7 @@ function renderStaffList(){
     .filter(g => g[1].length);
   const left = m.staff.filter(x => !x.active && (x.branch === 'ALL' || inBr(x)));
   const row = x => `<div class="person row"${x.canEdit ? ` data-edit="${x.id}"` : ''}><span>${esc(x.name)}${typ(x) === 'pb' && !hasPB(x.name) ? '<span class="pb">PB</span>' : ''}<br>
-    <span class="mute">${x.role !== 'staff' ? esc(ROLE_L[x.role]) + ' · ' + (x.branch === 'ALL' ? 'All branches' : esc(titleCase(x.branch))) + ' · ' : ''}${alsoHere(x) ? 'Main: ' + esc(shortBr(x.branch)) + ' · ' : (x.also || []).length ? 'Also: ' + x.also.map(b => esc(shortBr(b))).join(', ') + ' · ' : ''}${x.locked ? 'Locked (wrong PIN)' : x.linked ? 'Phone linked' : 'Not set up yet'}${x.syncing ? ' · <span class="sync">saving to Sheet…</span>' : ''}</span></span>
+    <span class="mute">${x.role !== 'staff' ? esc(ROLE_L[x.role]) + ' · ' + (x.branch === 'ALL' ? 'All branches' : esc(titleCase(x.branch))) + ' · ' : ''}${alsoHere(x) ? 'Main: ' + esc(shortBr(x.branch)) + ' · ' : (x.also || []).length ? 'Also: ' + x.also.map(b => esc(shortBr(b))).join(', ') + ' · ' : ''}${x.locked ? 'Locked (wrong PIN)' : x.linked ? 'Phone linked' : 'Not set up yet'}${x.push === 'off' && x.linked && x.active ? ` · <span style="color:#FF8A80">Notifications off${x.pushSkip ? ' (allowed)' : ''}</span>` : ''}${x.syncing ? ' · <span class="sync">saving to Sheet…</span>' : ''}</span></span>
     ${x.canEdit ? '<button class="btn light mini">Edit</button>' : '<span class="mute vo">View only</span>'}</div>`;
   el.innerHTML = `<button class="btn" id="b-add" style="margin:0 0 4px">+ Add staff</button>`
     + groups.map(([t, l]) => `<div class="sgrp">${t} · ${l.length}</div>` + l.map(row).join('')).join('')
@@ -1001,6 +1083,8 @@ function renderStaffForm(m, x){
     <label>Note</label><input id="f-note" type="text" value="${esc(x.note)}">
     <button class="btn" id="f-save">${isNew ? 'Add staff' : 'Save'}</button>
     ${!isNew && (x.linked || x.locked) ? `<button class="btn light" id="f-reset" data-reset="${esc(x.name)}">Reset phone & PIN</button>` : ''}
+    ${!isNew && x.push && x.role === 'staff' ? `<label class="chk"><input type="checkbox" id="f-pskip"${x.pushSkip ? ' checked' : ''}> Can clock in without notifications</label>
+    <div class="hint">Only for a phone that cannot get notifications. Notifications now: ${x.push === 'on' ? 'on' : 'off'}.</div>` : ''}
     <div class="msg" id="f-msg"></div>
     <p class="mute">Changes also go into the Staff tab of the Google Sheet within 5 minutes.${isNew ? ' The new staff logs in with this phone number and sets a PIN.' : ''}</p></div>`;
   $('#f-back').onclick = () => { editing = null; renderStaffList(); };
@@ -1022,6 +1106,14 @@ function renderStaffForm(m, x){
       if (!r.ok){ msg(mm, r.error); b.disabled = false; return; }
       editing = null; await loadManage(); loadBoss();
     } catch (e){ netError(mm)(e); b.disabled = false; }
+  };
+  const pk = $('#f-pskip');
+  if (pk) pk.onchange = async () => {
+    pk.disabled = true;
+    try { const r = await call('pushSkip', {id:x.id, skip:pk.checked}); if (loginAgain(r)) return;
+      if (r.ok){ x.pushSkip = pk.checked; msg($('#f-msg'), 'Saved.', true); loadManage2(); } else { pk.checked = !pk.checked; msg($('#f-msg'), r.error); } }
+    catch (e){ pk.checked = !pk.checked; netError($('#f-msg'))(e); }
+    pk.disabled = false;
   };
   const rs = $('#f-reset');
   if (rs) rs.onclick = () => {
@@ -1202,6 +1294,10 @@ function start(){
     if (!r.ok){ cache.clear(); show('v-login'); return msg($('#login-msg'), r.error); }
     cache.set('me', r);
     if (!old || old.role !== r.role) view(r); else if (r.role === 'staff') renderMe(r);
+    if (r.role !== 'staff') renderPush(r);
+    pushSync(r);
+    const go = new URLSearchParams(location.search).get('go');
+    if (go){ history.replaceState(null, '', location.pathname); goTab(go); }
   }).catch(e => { if (!old){ show('v-login'); netError($('#login-msg'))(e); } });
 }
 start();
