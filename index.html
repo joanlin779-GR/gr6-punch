@@ -304,7 +304,7 @@
 
   <!-- 老板 / 股东 -->
   <section id="v-boss" class="hide">
-    <div class="tabs"><button data-tab="today" class="on">Today</button><button data-tab="leave" id="tab-leave">Leave</button><button data-tab="sched">Schedule</button><button data-tab="staff" id="tab-staff">Staff</button><button data-tab="docs">Docs</button><button data-tab="set" id="tab-set" class="hide">Settings</button></div>
+    <div class="tabs"><button data-tab="today" id="tab-today" class="on">Today</button><button data-tab="leave" id="tab-leave">Leave</button><button data-tab="sched">Schedule</button><button data-tab="staff" id="tab-staff">Staff</button><button data-tab="docs">Docs</button><button data-tab="set" id="tab-set" class="hide">Settings</button></div>
     <div class="branchbar hide" id="b-branch"></div>
     <div id="t-today">
       <div class="card hide" id="b-pushcard"><h2>Notifications</h2><div id="b-push"></div></div>
@@ -471,6 +471,9 @@ async function pushSync(r){
   pushSyncing = false;
   renderPush(r);
 }
+// App 开着的时候去手机设定关 / 开通知，回来马上对一次（不用等重开 App）
+const pushStale = () => !!(me && me.push && me.push.on && store.get('in') && (pushCan() === 'granted') !== !!me.push.have);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && pushStale()) pushSync(me); });
 const PUSH_HELP = {
   home:'<b>iPhone:</b> open this page in Safari → tap the Share button → <b>Add to Home Screen</b>. Then open the app from your Home Screen, log in and turn on notifications there. If it says your account is linked to another phone, ask your boss to reset it.',
   ios:'Your iPhone is too old for notifications. Update it: Settings → General → Software Update (iOS 16.4 or newer). If you cannot update, tell your boss.',
@@ -522,7 +525,8 @@ function gps(){
 }
 async function doPunch(kind){
   const btn = kind === 'IN' ? $('#b-in') : $('#b-out'), m = $('#punch-msg'), p = me && me.push;
-  if (kind === 'IN' && p && p.must && !p.have) return msg(m, 'Please turn on notifications first (above), then clock in.');
+  if (kind === 'IN' && p && p.must && p.have && pushCan() !== 'granted') await pushSync(me);     // 刚刚在手机设定关掉的
+  if (kind === 'IN' && p && p.must && (!p.have || pushCan() !== 'granted')) return msg(m, 'Please turn on notifications first (above), then clock in.');
   btn.disabled = true; msg(m, ''); btn.textContent = 'Getting location…';
   const g = await gps();
   let extra = {kind};
@@ -624,6 +628,8 @@ function branchNow(r){
   if (list.includes(saved)) return saved;
   return list.includes(r.myBranch) ? r.myBranch : list[0];
 }
+// 等着处理的假期：不管现在选哪一间，自己管的分行全部算（老板 2026-12-22，免得漏看）；股东 = 全部
+const myDuty = (r, x) => r.role !== 'boss' || r.myBranch === 'ALL' || !x.branch || x.branch === r.myBranch;
 function renderBranchBar(r){
   const bar = $('#b-branch'), list = (r && r.branches) || [], now = branchNow(r);
   bar.classList.toggle('hide', list.length < 2);
@@ -945,15 +951,16 @@ function renderBoss(r){
   $('#b-title').textContent = 'Today — ' + niceDate(r.today);
   const rows = r.rows.filter(inBr), recent = r.recent.filter(inBr);
   // 等批准的假（详细在 Leave 分页）
-  const lq = (r.leavePending || []).filter(inBr).length;
+  const lp = (r.leavePending || []).filter(x => myDuty(r, x)), lq = lp.length;
   $('#b-lvcard').classList.toggle('hide', !lq);
-  const ls = (r.leavePending || []).filter(x => inBr(x) && x.slip).length, la = lq - ls;
-  $('#b-lvtxt').textContent = [la ? `${la} request${la === 1 ? '' : 's'} waiting for approval` : '', ls ? `${ls} MC photo${ls === 1 ? '' : 's'} to check` : ''].filter(Boolean).join(' · ') + '.';
+  const ls = lp.filter(x => x.slip).length, la = lq - ls, lb = (r.branches || []).length > 1 ? [...new Set(lp.map(x => x.branch).filter(Boolean))].map(titleCase).join(', ') : '';
+  $('#b-lvtxt').textContent = [la ? `${la} request${la === 1 ? '' : 's'} waiting for approval` : '', ls ? `${ls} MC photo${ls === 1 ? '' : 's'} to check` : ''].filter(Boolean).join(' · ') + (lb ? ` (${lb})` : '') + '.';
   $('#tab-leave').innerHTML = 'Leave' + (lq ? `<span class="badge">${lq}</span>` : '');
-  // 补打卡申请（自己分行的老板才能批准）
-  const fq = (r.fixes || []).filter(inBr);
+  // 补打卡申请（自己分行的老板才能批准）：自己要批准的不管选哪间分行都列出来（老板 2026-12-22）；其他分行的选到才看
+  const fixDuty = x => r.role !== 'boss' || x.canDecide, fq = (r.fixes || []).filter(x => fixDuty(x) || inBr(x)), fn = fq.filter(fixDuty).length;
+  $('#tab-today').innerHTML = 'Today' + (fn ? `<span class="badge">${fn}</span>` : '');
   $('#b-fixcard').classList.toggle('hide', !fq.length);
-  $('#b-fixes').innerHTML = fq.map(x => `<div class="freq"><div class="row"><b>${esc(x.name)}</b><span class="st in">${x.kind === 'IN' ? 'Clock in' : 'Clock out'} ${esc(x.time)}</span></div>
+  $('#b-fixes').innerHTML = fq.map(x => `<div class="freq"><div class="row"><b>${esc(x.name)}${(r.branches || []).length > 1 && x.branch ? ` <span class="mute">${esc(titleCase(x.branch))}</span>` : ''}</b><span class="st in">${x.kind === 'IN' ? 'Clock in' : 'Clock out'} ${esc(x.time)}</span></div>
       <div class="mute">Shift ${esc(niceDate(x.date))} · asked ${esc(x.asked)} · ${x.used > (r.fixMax || 3) ? `fix #${x.used} this month · <b class="pen">RM${r.fixPenalty || 50} penalty</b>` : `${x.used}/${r.fixMax || 3} this month`}</div><div style="margin-top:4px">“${esc(x.reason)}”</div>
       ${x.canDecide ? `<div class="btns"><button class="btn" data-fx="${x.id}" data-ok="1">Approve</button><button class="btn no" data-fx="${x.id}" data-ok="">Reject</button></div>` : '<div class="mute vo" style="margin-top:6px">View only</div>'}</div>`).join('');
   $('#b-fixes').querySelectorAll('[data-fx]').forEach(b => b.onclick = async () => {
@@ -1232,8 +1239,9 @@ function loadLeaveBoss(){
 }
 function renderLeaveBoss(r){
   const br = branchNow(r), list = r.list.filter(x => !br || x.branch === br), today = r.today;
-  const pend = list.filter(x => x.status === 'pending'), up = list.filter(x => x.status === 'approved' && x.slip !== 'check' && x.days.some(d => d.d >= today));
-  const chk = list.filter(x => x.status === 'approved' && x.slip === 'check');        // 补上来的 MC 照片等老板看
+  const many = (r.branches || []).length > 1, wait = r.list.filter(x => myDuty(r, x) || list.includes(x));     // 要处理的：全部分行；其他的：选到的那间
+  const pend = wait.filter(x => x.status === 'pending'), up = list.filter(x => x.status === 'approved' && x.slip !== 'check' && x.days.some(d => d.d >= today));
+  const chk = wait.filter(x => x.status === 'approved' && x.slip === 'check');        // 补上来的 MC 照片等老板看
   const done = list.filter(x => !pend.includes(x) && !chk.includes(x) && !up.includes(x));
   const balText = b => !b ? '' : b.kind === 'part' ? 'Part-time' : b.kind === 'pb' ? '<b class="pen">Probation (PB): leave is unpaid</b>'
     : b.kind === 'later' ? 'Leave balance starts 1 Jan 2027' : b.kind !== 'ok' ? 'Balance unknown (check payroll staff data)'
@@ -1250,7 +1258,7 @@ function renderLeaveBoss(r){
         + (x.kind === 'HMC' ? `<button class="btn light mini" data-lv="${x.id}" data-act="MC" style="margin-top:8px">Approve as normal MC</button> <button class="btn light mini" data-lv="${x.id}" data-act="MCNS" style="margin-top:8px">Approve as MC NO SLIP</button>` : '')
       : x.status === 'approved' ? `<button class="btn light mini" data-lv="${x.id}" data-act="cancel" style="margin-top:8px">Cancel this leave</button>` : '';
     const st = x.status === 'approved' ? x.days.map(d => `${shortDate(d.d)}: ${DAY_ST[d.st] || d.st}`).join(' · ') : '';
-    return `<div class="freq"><div class="row"><b>${esc(x.name)}</b><span class="fst ${x.status}">${esc(lvKindText(x))}</span></div>
+    return `<div class="freq"><div class="row"><b>${esc(x.name)}${many && x.branch && (x.status === 'pending' || x.slip === 'check') ? ` <span class="mute">${esc(titleCase(x.branch))}</span>` : ''}</b><span class="fst ${x.status}">${esc(lvKindText(x))}</span></div>
       <div class="lvdays"><b style="color:var(--text)">${esc(daysText(ds))}</b> · ${ds.length} day${ds.length > 1 ? 's' : ''} · asked ${esc(x.asked)}</div>
       ${x.reason ? `<div style="margin-top:4px">“${esc(x.reason)}”</div>` : ''}
       ${mc ? (x.file ? `<a class="btn light mini" href="${esc(x.file)}" target="_blank" rel="noopener" style="margin-top:8px;display:inline-block;text-decoration:none">View MC ${x.fileType === 'pdf' ? '(PDF)' : 'photo'}</a>` : '') + slipBoss(x) : ''}
@@ -1262,7 +1270,7 @@ function renderLeaveBoss(r){
   $('#b-leave').innerHTML = sec('Waiting for approval', pend, 'No requests.') + (chk.length ? sec('MC photos to check', chk, '') : '') + sec('Coming up (approved)', up, 'None.') + (done.length ? sec('Past 7 days', done, '') : '')
     + '<p class="foot2">Approved leave is written into the roster sheet automatically (e.g. “LEAVE >2 (App)”). The “原本排班” tab is not changed.</p>';
   $('#b-leave').querySelectorAll('[data-lv]').forEach(b => b.onclick = async () => {
-    const x = list.find(y => y.id === Number(b.dataset.lv)), act = b.dataset.act, box = b.closest('.freq'), mm = box.querySelector('.msg'), ds = daysText(x.days.map(d => d.d));
+    const x = r.list.find(y => y.id === Number(b.dataset.lv)), act = b.dataset.act, box = b.closest('.freq'), mm = box.querySelector('.msg'), ds = daysText(x.days.map(d => d.d));
     let req;
     if (act === 'no'){ const note = prompt(`Reject ${x.name}'s ${LV_KIND[x.kind]} (${ds})?\n\nReason for ${x.name} (optional):`, ''); if (note === null) return; req = ['leaveDecide', {id:x.id, approve:false, note}]; }
     else if (act === 'cancel'){ const note = prompt(`Cancel ${x.name}'s approved ${LV_KIND[x.as || x.kind]} (${ds})?\nThe schedule goes back to the original shift.\n\nReason (optional):`, ''); if (note === null) return; req = ['leaveCancel', {id:x.id, note}]; }
