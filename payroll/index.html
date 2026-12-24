@@ -2309,6 +2309,36 @@ function accAssets(m, a){
   return Calc.assets((a && a.items) || {});
 }
 
+/* 打卡 App 的店内杂货 claim（老板 2026-12-24）→ Claim Shop 自动带入。
+   空的、或还是上次自动带入的数字（items.claimShopApp）才会改；老板自己填的不动，只提醒 + 按钮。Closed 的月份不动。
+   acc.claims：还没读到 / 没用云端 = undefined，读不到 = null */
+async function claimTotals(m){
+  if (!cloudOn || !cloud.session) return undefined;
+  const r = await api('/rest/v1/rpc/payroll_claims', {method:'POST', body:{p_month:m, p_branch:db.settings.company.branch || ''}}).catch(() => ({ok:false}));
+  if (r.status === 404) return undefined;                       // 云端还没有这个功能
+  return r.ok && r.json && typeof r.json.shop === 'number' ? r.json : null;
+}
+const claimRM = sen => (sen / 100).toFixed(2);
+function useClaims(a, c){
+  const it = a.items, now = String(it.claimShop ?? ''), last = it.claimShopApp, v = c.n || last !== undefined ? claimRM(c.shop) : '';
+  if (v === '' || !(now === '' || (last !== undefined && Number(now) === Number(last)))) return false;
+  const changed = now === '' || Number(now) !== Number(v);
+  it.claimShop = v; it.claimShopApp = v; return changed;
+}
+async function pullClaims(){
+  const a = acc, c = await claimTotals(a.month);
+  if (acc !== a) return;                                        // 已经换了月份
+  a.claims = c;
+  if (c && a.status !== 'closed' && !isViewer()){
+    const was = isAccDirty();
+    if (useClaims(a, c)){
+      const i = $('#tab-accounts [data-a=claimShop]'); if (i){ i.value = a.items.claimShop; i.classList.remove('invalid'); }
+      if (!db.accounts[a.month] && !was) accClean = accState();  // 还没保存过的月份：自动带入不算「有改动」
+    }
+  }
+  renderAccountsLive();
+}
+
 function openAccounts(m, force){
   if (!force && acc && m !== acc.month && isAccDirty() && !confirm(`${monthLabel(acc.month)} 的月账有改动还没保存，确定要离开吗？`)){
     $('#a-month').value = acc.month; return;
@@ -2376,7 +2406,7 @@ function renderAccountsAll(){
     $(`#a-assets [data-a="${k}"]`).value = acc.items[k]; renderAccountsLive();
   });
   $$('#tab-accounts [data-a]').forEach(inp => inp.oninput = () => { acc.items[inp.dataset.a] = inp.value; renderAccountsLive(); });
-  renderStatusBar(); renderAccountsLive();
+  renderStatusBar(); renderAccountsLive(); pullClaims();
 }
 
 function renderStatusBar(){
@@ -2448,11 +2478,25 @@ function renderAccountsLive(){
     if (miss.length) n.push(['info', `还没填${miss.join('、')}。`]);
     const noDate = [['cash','Cash on hand'],['stockOH','Stock on hand'],['bank','Bank Balance']].filter(([k]) => acc.items[k] !== undefined && acc.items[k] !== '' && !acc.items[k + 'Date']).map(x => x[1]);
     if (noDate.length) n.push(['info', `${noDate.join('、')} 还没标记填写日期。`]);
-    if (r.otherClaims.length) n.push(['warn', `每月薪资里还有其他员工的报销（${r.otherClaims.map(c => esc(c.name) + ' ' + rm(c.amount)).join('，')}），没有算进广告 Claim。如果是店内杂货，请加进 Claim Shop。`]);
+    if (r.otherClaims.length) n.push(['warn', `每月薪资里还有其他员工的报销（${r.otherClaims.map(c => esc(c.name) + ' ' + rm(c.amount)).join('，')}），没有算进广告 Claim。如果是店内杂货，请加进 Claim Shop（已经在打卡 App claim 过的不要再加，会算两次）。`]);
+    const c = acc.claims;
+    if (c === null) n.push(['warn', '读不到打卡 App 的 claim，Claim Shop 可能不是最新的。请检查网络，再重新打开这一页。']);
+    if (c){
+      const app = c.shop / 100, mine = Number(acc.items.claimShop) || 0, auto = acc.items.claimShopApp !== undefined && mine === Number(acc.items.claimShopApp);
+      if (auto && mine === app) n.push(['info', `Claim Shop ${rm(app)} 是打卡 App 自动带入的（批准了 ${c.n} 张）。${db.accounts[acc.month] && isAccDirty() ? '记得按「保存这个月账」。' : ''}漏掉的请填在「其他支出」。`]);
+      else if ((c.n || acc.items.claimShopApp !== undefined) && mine !== app) n.push(['warn', `打卡 App 这个月批准的 claim 是 ${rm(app)}（${c.n} 张），跟你填的 Claim Shop ${rm(mine)} 不一样。`, isViewer() ? '' : `<button class="btn sm" id="a-useClaim">用 App 的数字</button>`]);
+      if (c.goods) n.push(['info', `另外有 ${rm(c.goods / 100)} 的 claim 是「要卖的货」，没有算进 Claim Shop（成本已经在 COST）。`]);
+      if (c.wait) n.push(['warn', `还有 ${c.wait} 张这个月的 claim 等你批准（${rm(c.wait_sen / 100)}），批准了才会算进 Claim Shop。`]);
+    }
     const badN = $$('#tab-accounts input[type=number]').filter(badNumber).length;
     if (badN) n.push(['bad', `有 ${badN} 个格子填错了（红色框）：只能填数字，不要加逗号。`]);
   }
   $('#a-notices').innerHTML = n.map(([k, t, a]) => `<div class="notice ${k}"><span>${t}</span>${a || ''}</div>`).join('');
+  const uc = $('#a-useClaim'); if (uc) uc.onclick = () => {
+    acc.items.claimShop = acc.items.claimShopApp = claimRM(acc.claims.shop);
+    const i = $('#tab-accounts [data-a=claimShop]'); i.value = acc.items.claimShop; i.classList.remove('invalid');
+    renderAccountsLive(); toast('已带入打卡 App 的 claim');
+  };
   const g = $('#a-gopay'); if (g) g.onclick = () => { go('month'); openMonth(acc.month); };
 
   renderWhere(r); renderTrend(); renderAccTable(); renderLog();
@@ -2649,6 +2693,11 @@ async function closeMonth(){
   if (blockIfBad('#tab-accounts')) return;
   if (!db.months[m]) return dialog({title: `还不能 Close ${monthLabel(m)}`, html: `<p>${monthLabel(m)} 的薪资还没保存。请先到「每月薪资」保存，再回来 Close。</p>`, ok: '知道了', cancel: null});
   if (current && current.month === m && isDirty()) return dialog({title: `还不能 Close ${monthLabel(m)}`, html: `<p>「每月薪资」的 ${monthLabel(m)} 有改动还没保存。请先保存或放弃改动。</p>`, ok: '知道了', cancel: null});
+  await pullClaims();                                           // Close 之前再读一次 App 的 claim（刚批准的也算进去）
+  if (!acc || acc.month !== m || acc.status === 'closed') return;
+  const cl = acc.claims, clWarn = cl === null ? '读不到打卡 App 的 claim，Claim Shop 可能不是最新的。' : !cl ? '' :
+    [cl.wait ? `还有 ${cl.wait} 张这个月的 claim 没批准（${rm(cl.wait_sen / 100)}）。现在 Close，之后批准的会算进下个月。` : '',
+     (cl.n || acc.items.claimShopApp !== undefined) && Number(acc.items.claimShop || 0) !== cl.shop / 100 ? `Claim Shop 填 ${rm(Number(acc.items.claimShop) || 0)}，打卡 App 批准的是 ${rm(cl.shop / 100)}。` : ''].filter(Boolean).join('<br>');
   const r = Calc.accounts({items: acc.items}, payFor(m));
   const miss = [];
   if (!(r.sales.sim > 0)) miss.push('赛车模拟器 + PS5 销售');
@@ -2660,6 +2709,7 @@ async function closeMonth(){
     `<p>Close 之后，这个月的月账和薪资都会<b>锁定</b>。以后修改员工资料、设定，或系统更新计算方式，这个月的数字都不会变。</p>
      <p style="margin:10px 0 0">Net Profit：<b>${r.net < 0 ? '−' : ''}${rm(Math.abs(r.net))}</b></p>
      ${miss.length ? `<div class="notice warn" style="margin:12px 0 0"><span>还没填：${miss.join('、')}</span></div>` : ''}
+     ${clWarn ? `<div class="notice warn" style="margin:12px 0 0"><span>${clWarn}</span></div>` : ''}
      <p class="hint" style="margin:10px 0 0">之后要修改，可以按 Reopen Month，需要写原因，原本的版本会保留。</p>`});
   if (!ok) return;
   const now = Date.now();

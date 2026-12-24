@@ -258,6 +258,14 @@
   .rl.tap { cursor:pointer; }
   .sf-why, #ro-why, .rk select { width:100%; font-size:16px; padding:11px 13px; background:#0F0F12; color:var(--text); border:1px solid var(--line); border-radius:12px; outline:none; font-family:inherit; }
   .sf-why:focus, #ro-why:focus { border-color:var(--orange); } .bfix > b { display:block; margin-bottom:6px; }
+  /* 店内杂货 claim（老板 2026-12-24）*/
+  .tabs.bottom.five { padding-left:4px; padding-right:4px; gap:2px; } .tabs.bottom.five button { letter-spacing:.3px; font-size:11px; }
+  .form input[type=date] { width:100%; font-size:17px; padding:11px 13px; background:#0F0F12; color:var(--text); border:1px solid var(--line); border-radius:12px; outline:none; font-family:inherit; color-scheme:dark; -webkit-appearance:none; appearance:none; min-height:46px; }
+  .bfix input[type=text] { width:100%; font-size:17px; padding:11px 13px; background:#17171B; color:var(--text); border:1px solid var(--line); border-radius:12px; outline:none; font-family:inherit; }
+  .bfix input[type=text]:focus { border-color:var(--orange); }
+  .cl-amt { font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; } .cl-amt small { font-size:12px; color:var(--mute); font-weight:700; }
+  .cl-amt s { color:var(--mute); font-size:14px; font-weight:400; margin-left:6px; }
+  .fst.paid { background:#35C4D826; color:#7EE3F0; }
   .hide { display:none !important; }
 </style>
 </head>
@@ -298,7 +306,7 @@
 
   <!-- 员工 -->
   <section id="v-staff" class="hide">
-    <div class="tabs bottom" id="staff-nav"><button data-tab="punch" class="on"><span class="ic">⏱</span>PUNCH</button><button data-tab="sched"><span class="ic">📅</span>SCHEDULE</button><button data-tab="leave"><span class="ic">🌴</span>LEAVE</button><button data-tab="me"><span class="ic">👤</span>ME</button></div>
+    <div class="tabs bottom" id="staff-nav"><button data-tab="punch" class="on"><span class="ic">⏱</span>PUNCH</button><button data-tab="sched"><span class="ic">📅</span>SCHEDULE</button><button data-tab="leave"><span class="ic">🌴</span>LEAVE</button><button data-tab="claim" id="nav-claim" class="hide"><span class="ic">🧾</span>CLAIM</button><button data-tab="me"><span class="ic">👤</span>ME</button></div>
     <div id="t-punch">
       <div class="card">
         <div class="hello" id="s-name"></div>
@@ -315,15 +323,18 @@
     </div>
     <div id="t-sched" class="hide"><div id="sched"></div></div>
     <div id="t-leave" class="hide"><div id="leave"><p class="mute">Loading…</p></div></div>
+    <div id="t-claim" class="hide"><div id="claim"><p class="mute">Loading…</p></div></div>
     <div id="t-me" class="hide"><div id="mine"><p class="mute">Loading…</p></div></div>
   </section>
 
   <!-- 老板 / 股东 -->
   <section id="v-boss" class="hide">
-    <div class="tabs"><button data-tab="today" id="tab-today" class="on">Today</button><button data-tab="leave" id="tab-leave">Leave</button><button data-tab="sched">Schedule</button><button data-tab="staff" id="tab-staff">Staff</button><button data-tab="docs">Docs</button><button data-tab="set" id="tab-set" class="hide">Settings</button></div>
+    <div class="tabs"><button data-tab="today" id="tab-today" class="on">Today</button><button data-tab="leave" id="tab-leave">Leave</button><button data-tab="claims" id="tab-claims">Claims</button><button data-tab="sched">Schedule</button><button data-tab="staff" id="tab-staff">Staff</button><button data-tab="docs">Docs</button><button data-tab="set" id="tab-set" class="hide">Settings</button></div>
     <div class="branchbar hide" id="b-branch"></div>
     <div id="t-today">
       <div class="card hide" id="b-pushcard"><h2>Notifications</h2><div id="b-push"></div></div>
+      <div class="warn bad hide" id="b-sync" style="margin:0 0 14px"></div>
+      <div class="card hide" id="b-clcard"><div class="row"><h2 style="margin:0">Claims</h2><button class="btn mini" id="b-clgo" style="margin:0">Open</button></div><div class="mute" id="b-cltxt" style="margin-top:6px"></div></div>
       <div class="card hide" id="b-lvcard"><div class="row"><h2 style="margin:0">Leave requests</h2><button class="btn mini" id="b-lvgo" style="margin:0">Open</button></div><div class="mute" id="b-lvtxt" style="margin-top:6px"></div></div>
       <div class="card hide" id="b-shcard"><h2>Shift change requests</h2><div id="b-shifts"></div></div>
       <div class="card hide" id="b-fixcard"><h2>Punch fix requests</h2><div id="b-fixes"></div></div>
@@ -337,6 +348,7 @@
       <div class="card"><h2>Add a branch</h2><div id="b-newbr"></div></div>
     </div>
     <div id="t-bleave" class="hide"><div id="b-leave"><p class="mute">Loading…</p></div></div>
+    <div id="t-bclaims" class="hide"><div id="b-myclaim"></div><div id="b-claims"><p class="mute">Loading…</p></div></div>
     <div id="t-docs" class="hide"><div class="card"><h2>Staff documents (PDF)</h2><div id="b-docs"></div></div></div>
   </section>
 
@@ -435,6 +447,7 @@ let me = null;
 setInterval(() => { const d = new Date(); $('#clock').textContent = d.toLocaleTimeString('en-MY', {hour:'numeric', minute:'2-digit', timeZone:'Asia/Kuala_Lumpur'}); }, 1000);
 function renderMe(r){
   me = r;
+  $('#nav-claim').classList.toggle('hide', !r.claim); $('#staff-nav').classList.toggle('five', !!r.claim);
   $('#s-name').textContent = 'Hi, ' + r.name;
   const t = r.today || {};
   $('#s-date').textContent = t.date ? niceDate(t.date) : '';
@@ -526,7 +539,7 @@ function renderPush(r){
 // 按了通知进来 → 去那一页
 function goTab(go){
   const staff = !$('#v-staff').classList.contains('hide'), bossV = !$('#v-boss').classList.contains('hide');
-  const b = staff ? $(`#staff-nav [data-tab="${{leave:'leave', me:'me', sched:'sched'}[go] || 'punch'}"]`) : bossV ? $(`#v-boss .tabs [data-tab="${{leave:'leave', sched:'sched'}[go] || 'today'}"]`) : null;
+  const b = staff ? $(`#staff-nav [data-tab="${{leave:'leave', me:'me', sched:'sched', claims:me && me.claim ? 'claim' : 'punch'}[go] || 'punch'}"]`) : bossV ? $(`#v-boss .tabs [data-tab="${{leave:'leave', sched:'sched', claims:'claims'}[go] || 'today'}"]`) : null;
   if (b) b.click();
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && 'go' in e.data && store.get('in')){ start(); goTab(e.data.go); } });
@@ -664,6 +677,7 @@ function renderBranchBar(r){
     if (d) renderBoss(d);
     if (sc && !$('#t-bsched').classList.contains('hide')) renderSchedule($('#bsched'), sc);
     const lb = cache.get('leaveBoss'); if (lb && !$('#t-bleave').classList.contains('hide')) renderLeaveBoss(lb);
+    if (clBoss && !$('#t-bclaims').classList.contains('hide')) renderClaimsBoss(clBoss);
   });
 }
 function loadSchedule(el, myName){
@@ -678,6 +692,8 @@ document.querySelectorAll('#v-staff .tabs button').forEach(b => b.onclick = () =
   $('#t-sched').classList.toggle('hide', b.dataset.tab !== 'sched');
   $('#t-me').classList.toggle('hide', b.dataset.tab !== 'me');
   $('#t-leave').classList.toggle('hide', b.dataset.tab !== 'leave');
+  $('#t-claim').classList.toggle('hide', b.dataset.tab !== 'claim');
+  if (b.dataset.tab === 'claim') loadClaim($('#claim'));
   if (b.dataset.tab === 'leave') loadLeave();
   if (b.dataset.tab === 'sched'){ delete $('#sched').dataset.sel; loadSchedule($('#sched'), me && me.name); }
   if (b.dataset.tab === 'me') loadMine();
@@ -980,6 +996,12 @@ function renderBoss(r){
   const ls = lp.filter(x => x.slip).length, la = lq - ls, lb = (r.branches || []).length > 1 ? [...new Set(lp.map(x => x.branch).filter(Boolean))].map(titleCase).join(', ') : '';
   $('#b-lvtxt').textContent = [la ? `${la} request${la === 1 ? '' : 's'} waiting for approval` : '', ls ? `${ls} MC photo${ls === 1 ? '' : 's'} to check` : ''].filter(Boolean).join(' · ') + (lb ? ` (${lb})` : '') + '.';
   $('#tab-leave').innerHTML = 'Leave' + (lq ? `<span class="badge">${lq}</span>` : '');
+  // 等批准的 claim（自己管的分行）、Google Sheet 同步停了
+  const cq = (r.claimPending || []).filter(x => myDuty(r, x)).length;
+  $('#b-clcard').classList.toggle('hide', !cq); $('#b-cltxt').textContent = `${cq} claim${cq === 1 ? '' : 's'} waiting for approval.`;
+  $('#tab-claims').innerHTML = 'Claims' + (cq ? `<span class="badge">${cq}</span>` : '');
+  $('#b-sync').classList.toggle('hide', !r.syncLate);
+  $('#b-sync').textContent = r.syncLate ? `Google Sheet sync stopped ${r.syncLate < 120 ? r.syncLate + ' minutes' : Math.floor(r.syncLate / 60) + ' hours'} ago. Clock-in still works, but the Sheet and the reminders are not updated. Open the private Sheet → menu “GR6 打卡”.` : '';
   // 补打卡申请（自己分行的老板才能批准）：自己要批准的不管选哪间分行都列出来（老板 2026-12-22）；其他分行的选到才看
   const fixDuty = x => r.role !== 'boss' || x.canDecide, fq = (r.fixes || []).filter(x => fixDuty(x) || inBr(x)), fn = fq.filter(fixDuty).length;
   const sq = (r.shiftReqs || []).filter(x => fixDuty(x) || inBr(x)), sn = sq.filter(fixDuty).length;
@@ -1071,6 +1093,7 @@ function loadBoss(){
 }
 $('#b-refresh').onclick = loadBoss;
 $('#b-lvgo').onclick = () => $('#tab-leave').click();
+$('#b-clgo').onclick = () => $('#tab-claims').click();
 document.querySelectorAll('#v-boss .tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#v-boss .tabs button').forEach(x => x.classList.toggle('on', x === b));
   $('#t-today').classList.toggle('hide', b.dataset.tab !== 'today');
@@ -1080,6 +1103,8 @@ document.querySelectorAll('#v-boss .tabs button').forEach(b => b.onclick = () =>
   $('#t-docs').classList.toggle('hide', b.dataset.tab !== 'docs');
   $('#t-bleave').classList.toggle('hide', b.dataset.tab !== 'leave');
   if (b.dataset.tab === 'leave') loadLeaveBoss();
+  $('#t-bclaims').classList.toggle('hide', b.dataset.tab !== 'claims');
+  if (b.dataset.tab === 'claims'){ clMonth = ''; loadClaimsBoss(); }
   $('#b-branch').style.display = b.dataset.tab === 'set' || b.dataset.tab === 'docs' ? 'none' : '';
   if (b.dataset.tab === 'sched'){ delete $('#bsched').dataset.sel; $('#bsched').innerHTML = ''; roDone = ''; renderRoster(); loadSchedule($('#bsched')); }
   if (b.dataset.tab === 'staff'){ editing = null; renderStaffList(); loadManage(); }
@@ -1140,6 +1165,9 @@ function renderStaffForm(m, x){
     ${!isNew && (x.linked || x.locked) ? `<button class="btn light" id="f-reset" data-reset="${esc(x.name)}">Reset phone & PIN</button>` : ''}
     ${!isNew && x.push && x.role === 'staff' ? `<label class="chk"><input type="checkbox" id="f-pskip"${x.pushSkip ? ' checked' : ''}> Can clock in without notifications</label>
     <div class="hint">Only for a phone that cannot get notifications. Notifications now: ${x.push === 'on' ? 'on' : 'off'}.</div>` : ''}
+    ${!isNew && x.role === 'staff' && x.type !== 'wfh' && x.active ? `<label class="chk"><input type="checkbox" id="f-claim"${x.canClaim ? ' checked' : ''}> Can send claims (shop purchases)</label>
+    <label class="chk"><input type="checkbox" id="f-petty"${x.petty ? ' checked' : ''}> Keeps the petty cash of this shop</label>
+    <div class="hint">Only one person per shop keeps the petty cash. These two are saved at once.</div>` : ''}
     <div class="msg" id="f-msg"></div>
     <p class="mute">Changes also go into the Staff tab of the Google Sheet within 5 minutes.${isNew ? ' The new staff logs in with this phone number and sets a PIN.' : ''}</p></div>`;
   $('#f-back').onclick = () => { editing = null; renderStaffList(); };
@@ -1170,6 +1198,17 @@ function renderStaffForm(m, x){
     catch (e){ pk.checked = !pk.checked; netError($('#f-msg'))(e); }
     pk.disabled = false;
   };
+  const fc = $('#f-claim'), fp = $('#f-petty');
+  if (fc) [fc, fp].forEach(k => k.onchange = async () => {
+    if (k === fc && !fc.checked) fp.checked = false;
+    if (k === fp && fp.checked) fc.checked = true;
+    const can = fc.checked, petty = fp.checked, undo = () => { fc.checked = !!x.canClaim; fp.checked = !!x.petty; };
+    fc.disabled = fp.disabled = true;
+    try { const r = await call('claimAllow', {id:x.id, can, petty}); if (loginAgain(r)) return;
+      if (r.ok){ x.canClaim = can; x.petty = petty; msg($('#f-msg'), 'Saved.', true); loadManage2(); } else { undo(); msg($('#f-msg'), r.error); } }
+    catch (e){ undo(); netError($('#f-msg'))(e); }
+    fc.disabled = fp.disabled = false;
+  });
   const rs = $('#f-reset');
   if (rs) rs.onclick = () => {
     if (!confirm(`Reset ${x.name}? They must set a new PIN on their phone.`)) return;
@@ -1487,6 +1526,167 @@ async function roRead(){
     if (!q.ok){ $('#b-roster').querySelectorAll('button').forEach(b => b.disabled = false); return mm ? msg(mm, q.error) : alert(q.error); }
     RO.res = q; renderRoster(); window.scrollTo(0, first ? 0 : y);
   } catch (e){ $('#b-roster').querySelectorAll('button').forEach(b => b.disabled = false); if (mm) netError(mm)(e); else alert('No connection.'); }
+}
+
+/* ---------- 店内杂货 claim + petty cash（老板 2026-12-24）---------- */
+const rm2 = sen => 'RM' + (sen / 100).toLocaleString('en-MY', {minimumFractionDigits:2, maximumFractionDigits:2});
+const CL_ST = {pending:'Waiting', approved:'Approved', rejected:'Not approved', cancelled:'Cancelled'};
+const clChip = x => x.paid ? '<span class="fst paid">Paid</span>' : `<span class="fst ${x.status}">${esc(CL_ST[x.status])}</span>`;
+const clAmt = x => x.status === 'approved' && x.ok < x.amount ? `${rm2(x.ok)}<s>${rm2(x.amount)}</s>` : rm2(x.amount);
+const clPhoto = x => x.file ? `<a class="btn light mini" href="${esc(x.file)}" target="_blank" rel="noopener" style="margin-top:8px;display:inline-block;text-decoration:none">View receipt${x.fileType === 'pdf' ? ' (PDF)' : ''}</a>`
+  : x.noReceipt ? `<div class="warn bad">No receipt: “${esc(x.noReceipt)}”</div>` : '<div class="mute">Receipt photo could not be loaded.</div>';
+const badMoney = v => !/^\d{1,6}(\.\d{1,2})?$/.test(String(v).trim());
+let clOpen = false, clFile = null, clMine = null, clBoss = null, clMonth = '';
+
+// 自己的 claim（员工 CLAIM 分页、分行老板 Claims 分页最上面）
+function loadClaim(el){
+  if (!clMine || !el.innerHTML.includes('cl-')) el.innerHTML = '<p class="mute">Loading…</p>';
+  return call('claimMine').then(r => { if (loginAgain(r)) return; if (!r.ok){ el.innerHTML = `<p class="flag">${esc(r.error)}</p>`; return; } clMine = r; if (!el.querySelector('#cl-form')) renderClaim(el, r); })
+    .catch(() => { el.innerHTML = '<p class="flag">No connection.</p>'; });
+}
+function renderClaim(el, r){
+  const tile = (v, l, s) => `<div class="tile"><div class="n" style="font-size:21px">${rm2(v)}</div><div class="l">${l}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
+  const petty = r.petty ? `<div class="card"><h2>Petty cash</h2><div class="left3" id="cl-petty">${rm2(r.petty.balance)}</div><div class="mute">should be in the box now (receipts waiting for approval are already taken off)</div>
+      <button class="btn light" id="cl-count">Count the cash</button><div id="cl-cbox"></div></div>` : '';
+  const form = clOpen ? `<div class="form" id="cl-form">
+      ${r.petty ? `<label>Paid with</label><div class="opts"><label><input type="radio" name="cl-from" value="petty" checked><span>Petty cash</span></label><label><input type="radio" name="cl-from" value="own"><span>My own money</span></label></div>` : ''}
+      <label for="cl-a">Amount (RM)</label><input type="text" inputmode="decimal" id="cl-a" placeholder="87.40" autocomplete="off">
+      <label for="cl-d">Date on the receipt</label><input type="date" id="cl-d" value="${esc(r.today)}" min="${esc(r.oldest)}" max="${esc(r.today)}">
+      <label for="cl-w">What is it for?</label><select id="cl-w"><option value="">Choose…</option>${Object.entries(r.kinds).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+      <label for="cl-r">What did you buy, and why?</label><input type="text" id="cl-r" maxlength="200" placeholder="e.g. Mop and floor cleaner, old mop broke">
+      <label for="cl-f">Photo of the receipt</label><input type="file" id="cl-f" accept="image/*,application/pdf,.pdf" style="color:var(--mute)">
+      <label class="chk"><input type="checkbox" id="cl-no"> I have no receipt</label>
+      <div id="cl-nobox" class="hide"><label for="cl-nr">Why is there no receipt?</label><input type="text" id="cl-nr" maxlength="200" placeholder="e.g. The stall does not give receipts"></div>
+      <button class="btn" id="cl-send">Send to boss</button><button class="btn light" id="cl-cancel">Cancel</button><div class="msg" id="cl-msg"></div></div>`
+    : '<button class="btn" id="cl-open">New claim</button>';
+  const list = r.list.length ? r.list.map(x => `<div class="fx"><div class="row"><span class="cl-amt">${clAmt(x)}</span>${clChip(x)}</div>
+      <div>${esc(x.reason)}</div><div class="mute">${esc(r.kinds[x.what] || x.what)} · bought ${esc(shortDate(x.date))}${x.from === 'petty' ? ' · petty cash' : ''}${x.file ? ` · <a class="sync" href="${esc(x.file)}" target="_blank" rel="noopener">receipt</a>` : ' · no receipt'}</div>
+      ${x.by && x.status !== 'cancelled' ? `<div class="mute">${esc(CL_ST[x.status])} by ${esc(x.by)}${x.paid ? ` · paid ${esc(shortDate(x.paid))}` : ''}</div>` : ''}${x.note ? `<div class="flag">“${esc(x.note)}”</div>` : ''}
+      ${x.status === 'pending' ? `<button class="btn light mini" data-clc="${x.id}" style="margin-top:8px">Cancel claim</button>` : ''}</div>`).join('') : '<p class="mute" style="margin:0">No claims yet.</p>';
+  el.innerHTML = petty + `<div class="card"><h2>My claims</h2><div class="tiles">${tile(r.toPay, 'To be paid to you', 'Paid every Sunday')}${tile(r.monthOk, 'Approved this month', esc(monthName(r.month)))}</div>
+      ${r.waiting ? `<p class="mute" style="margin:10px 0 0">${rm2(r.waiting)} waiting for approval.</p>` : ''}${form}</div><div class="card"><h2>Last 4 months</h2>${list}</div>
+    <p class="foot2">Keep the paper receipts and give them to your boss.</p>`;
+  el.querySelectorAll('[data-clc]').forEach(b => b.onclick = async () => {
+    if (!confirm('Cancel this claim?')) return;
+    b.disabled = true;
+    try { const q = await call('claimCancel', {id:Number(b.dataset.clc)}); if (loginAgain(q)) return; if (!q.ok) alert(q.error); clAfter(el); } catch (e){ b.disabled = false; alert('No connection.'); }
+  });
+  const ct = el.querySelector('#cl-count');
+  if (ct) ct.onclick = () => pettyBox(el.querySelector('#cl-cbox'), 'count', '', r.petty.balance, () => clAfter(el));
+  const op = el.querySelector('#cl-open'); if (op) op.onclick = () => { clOpen = true; clFile = null; renderClaim(el, r); el.querySelector('#cl-form').scrollIntoView({block:'start'}); };
+  if (!clOpen) return;
+  el.querySelector('#cl-cancel').onclick = () => { clOpen = false; renderClaim(el, r); };
+  el.querySelector('#cl-f').onchange = e => { clFile = e.target.files[0] || null; if (clFile){ $('#cl-no').checked = false; $('#cl-nobox').classList.add('hide'); } };
+  el.querySelector('#cl-no').onchange = e => { $('#cl-nobox').classList.toggle('hide', !e.target.checked); if (e.target.checked){ clFile = null; $('#cl-f').value = ''; } };
+  el.querySelector('#cl-send').onclick = () => claimSend(el, r);
+}
+const clAfter = el => { const q = loadClaim(el); if (el.id === 'b-myclaim'){ loadClaimsBoss(true); loadBoss(); } return q; };
+async function claimSend(el, r){
+  const mm = $('#cl-msg'), sd = $('#cl-send'), v = id => $(id).value.trim(), amount = v('#cl-a'), date = v('#cl-d'), what = v('#cl-w'), reason = v('#cl-r'), no = $('#cl-no').checked, noReceipt = no ? v('#cl-nr') : '';
+  const fr = el.querySelector('input[name=cl-from]:checked'), from = fr ? fr.value : 'own';
+  if (badMoney(amount) || !(Number(amount) > 0)) return msg(mm, 'Please enter the amount, e.g. 87.40 (no comma).');
+  if (!date) return msg(mm, 'Please choose the date on the receipt.');
+  if (!what) return msg(mm, 'Please choose what it is for.');
+  if (reason.length < 3) return msg(mm, 'Please write what you bought and why.');
+  if (!no && !clFile) return msg(mm, 'Please add a photo of the receipt. No receipt? Tick “I have no receipt”.');
+  if (no && noReceipt.length < 3) return msg(mm, 'Please write why there is no receipt.');
+  if (!confirm(`Send this claim?\n\nRM${Number(amount).toFixed(2)} · ${r.kinds[what]}\nBought ${shortDate(date)}\n${from === 'petty' ? 'Paid with petty cash' : 'Paid with my own money'}${no ? '\nNo receipt' : ''}`)) return;
+  sd.disabled = true; msg(mm, 'Sending…', true);
+  try {
+    const req = {amount, date, what, reason, from, noReceipt, file: no ? undefined : await fileBase64(clFile)};
+    let q = await call('claimApply', req); if (loginAgain(q)) return;
+    if (!q.ok && q.dup && confirm(q.error + '\n\nSend it anyway? Your boss will see that it may be a duplicate.')) q = await call('claimApply', Object.assign(req, {sure:true}));
+    if (!q.ok){ sd.disabled = false; return msg(mm, q.error); }
+    clOpen = false; clFile = null; renderClaim(el, r); clAfter(el);
+  } catch (e){ sd.disabled = false; msg(mm, e && e.message && !/fetch|load failed/i.test(e.message) ? e.message : 'No connection. Please try again.'); }
+}
+// petty cash：给钱 / 拿回 / 点现金
+function pettyBox(box, kind, branch, balance, after){
+  const T = {in:['Cash you put into the box (RM)', 'Add cash'], back:['Cash you take back (RM)', 'Take back'], count:['Cash in the box now (RM)', 'Save the count']}[kind];
+  box.innerHTML = `<div class="bfix"><label>${T[0]}</label><input type="text" inputmode="decimal" class="pc-a" placeholder="${kind === 'in' ? '500' : '0.00'}" autocomplete="off"><label style="margin-top:8px">Note (optional)</label><input type="text" class="pc-n" maxlength="200">
+    <button class="btn" style="margin-top:10px">${T[1]}</button><button class="btn light" style="margin-top:8px">Cancel</button><div class="msg"></div></div>`;
+  const [go, no] = box.querySelectorAll('.btn'), mm = box.querySelector('.msg'), a = box.querySelector('.pc-a');
+  no.onclick = () => { box.innerHTML = ''; }; a.focus();
+  go.onclick = async () => {
+    if (badMoney(a.value) || (kind !== 'count' && !(Number(a.value) > 0))) return msg(mm, 'Please enter the amount, e.g. 500 (no comma).');
+    const d = Math.round(Number(a.value) * 100) - balance;
+    if (kind === 'count' && d && !confirm(`The box should have ${rm2(balance)}.\nYou counted ${rm2(balance + d)}: ${rm2(Math.abs(d))} ${d < 0 ? 'short' : 'over'}.\n\nSave this count? Your boss will be told.`)) return;
+    go.disabled = true;
+    try { const q = await call('pettyMove', {branch, kind, amount:a.value.trim(), note:box.querySelector('.pc-n').value}); if (loginAgain(q)) return;
+      if (!q.ok){ go.disabled = false; return msg(mm, q.error); }
+      if (kind === 'count') alert(q.diff ? `Saved. ${rm2(Math.abs(q.diff))} ${q.diff < 0 ? 'short' : 'over'}.` : 'Saved. The cash is correct.');
+      after(); } catch (e){ go.disabled = false; netError(mm)(e); }
+  };
+}
+// 老板 / 股东：批、结账、petty cash、每个月多少
+function loadClaimsBoss(keep){
+  const el = $('#b-claims'), meR = cache.get('me');
+  if (!keep && meR && meR.claim){ clOpen = false; $('#b-myclaim').innerHTML = ''; loadClaim($('#b-myclaim')); }
+  if (!clBoss) el.innerHTML = '<p class="mute">Loading…</p>';
+  return call('claimBoss', {month:clMonth || undefined}).then(r => { if (loginAgain(r)) return; if (!r.ok){ el.innerHTML = `<p class="flag">${esc(r.error)}</p>`; return; } clBoss = r; clMonth = r.month; renderClaimsBoss(r); })
+    .catch(() => { if (!clBoss) el.innerHTML = '<p class="flag">No connection.</p>'; });
+}
+function renderClaimsBoss(r){
+  const el = $('#b-claims'), bn = branchNow(cache.get('dashboard') || r), br = r.branches.includes(bn) ? bn : r.branches[0], many = r.branches.length > 1;
+  const inBr = x => !br || x.branch === br, duty = x => myDuty(r, x) || inBr(x);      // 要处理的：自己管的全部分行；其他：选到的那间
+  const pend = r.list.filter(x => x.status === 'pending' && duty(x)), pay = r.pay.filter(duty), petty = r.petty.filter(inBr);
+  const mon = r.list.filter(x => x.inMonth && inBr(x) && x.status !== 'cancelled'), okd = mon.filter(x => x.status === 'approved'), sum = l => l.reduce((t, x) => t + x.ok, 0);
+  const shop = okd.filter(x => x.what !== 'goods'), goods = okd.filter(x => x.what === 'goods'), who = {};
+  okd.forEach(x => who[x.name] = (who[x.name] || 0) + x.ok);
+  const item = (x, big) => `<div class="freq" data-id="${x.id}"><div class="row"><b>${esc(x.name)}${many && big ? ` <span class="mute">${esc(titleCase(x.branch))}</span>` : ''}</b>${big ? '' : clChip(x)}</div>
+      <div class="row"><span class="cl-amt">${clAmt(x)}</span><span class="mute">bought ${esc(shortDate(x.date))}</span></div>
+      <div>“${esc(x.reason)}”</div><div class="mute">${esc(r.kinds[x.what] || x.what)} · ${x.from === 'petty' ? '<b class="sync">petty cash</b>' : 'own money'}${big ? ` · sent ${esc(x.asked)}` : ''}</div>
+      ${big && x.what === 'goods' ? '<div class="warn">Goods to sell: paid back as usual, but not counted in Claim Shop (the cost is already in COST).</div>' : ''}
+      ${x.dup.length ? `<div class="warn bad">May be a duplicate of: ${x.dup.map(esc).join('; ')}</div>` : ''}
+      ${x.by ? `<div class="mute">${esc(CL_ST[x.status])} by ${esc(x.by)} · ${esc(x.decided)}${x.paid ? ` · paid ${esc(shortDate(x.paid))}` : ''}</div>` : ''}${x.note ? `<div class="mute">Reason: “${esc(x.note)}”</div>` : ''}
+      ${clPhoto(x)}
+      ${!x.canDecide ? (big ? '<div class="mute vo" style="margin-top:6px">View only</div>' : '') : big ? `<div class="btns"><button class="btn" data-cl="ok">Approve</button><button class="btn light" data-cl="part">Part</button><button class="btn no" data-cl="no">Reject</button></div>`
+        : ' <button class="btn light mini" data-cl="change" style="margin-top:8px">Change</button>'}
+      ${x.paid && x.status === 'approved' && r.role === 'boss' && myDuty(r, x) ? ' <button class="btn light mini" data-cl="unpaid" style="margin-top:8px">Undo paid</button>' : ''}<div class="cl-box"></div><div class="msg"></div></div>`;
+  const payH = pay.map((p, i) => `<div class="freq"><div class="row"><b>${esc(p.name)}${many ? ` <span class="mute">${esc(titleCase(p.branch))}</span>` : ''}</b><span class="cl-amt">${rm2(p.total)}</span></div>
+      <div class="mute">${p.ids.length} claim${p.ids.length > 1 ? 's' : ''}</div>${p.canPay ? `<button class="btn" data-pay="${i}" style="margin-top:10px">I have paid ${rm2(p.total)}</button>` : ''}<div class="msg"></div></div>`).join('');
+  const petH = petty.map((p, i) => `<div class="left3">${rm2(p.balance)}${p.holder && p.balance < r.low ? ' <span class="fst rejected">Low</span>' : ''}</div><div class="mute">should be in the box · ${p.holder ? 'kept by ' + esc(p.holder) : 'nobody keeps it now'}</div>
+      ${p.canEdit ? `<div class="btns" style="display:flex;gap:8px;margin-top:10px">${p.holder ? `<button class="btn mini" data-pt="in|${i}" style="flex:1">Add cash</button>` : ''}<button class="btn light mini" data-pt="back|${i}" style="flex:1">Take back</button><button class="btn light mini" data-pt="count|${i}" style="flex:1">Count</button></div><div class="cl-box" id="pt-box${i}"></div>` : ''}
+      ${p.moves.map(m => `<div class="rl"><span>${esc(shortDate(m.at))} · ${{in:'Added', back:'Taken back', count:'Counted'}[m.kind]} by ${esc(m.by)}${m.note ? ` “${esc(m.note)}”` : ''}</span><span class="v">${rm2(m.amount)}${m.kind === 'count' ? (m.amount === m.expect ? ' ✓' : `<span class="old" style="text-decoration:none;color:#FF8E86">${rm2(Math.abs(m.amount - m.expect))} ${m.amount < m.expect ? 'short' : 'over'}</span>`) : ''}</span></div>`).join('')}`).join('');
+  const thisM = r.today.slice(0, 7);
+  el.innerHTML = `<div class="card"><h2>To approve${pend.length ? ' · ' + pend.length : ''}</h2>${pend.length ? pend.map(x => item(x, true)).join('') : '<p class="mute" style="margin:0">No claims waiting.</p>'}</div>
+    <div class="card"><h2>To pay (every Sunday)</h2>${payH || '<p class="mute" style="margin:0">Nothing to pay.</p>'}</div>
+    ${petH ? `<div class="card"><h2>Petty cash${many ? ' · ' + esc(titleCase(br)) : ''}</h2>${petH}</div>` : ''}
+    <div class="card" id="cl-month"><h2>Month total${many ? ' · ' + esc(titleCase(br)) : ''}</h2><div class="calnav" style="margin-top:0"><button data-cm="-1">‹</button><span>${esc(monthName(r.month))}</span><button data-cm="1"${r.month >= thisM ? ' disabled' : ''}>›</button></div>
+      <div class="tiles"><div class="tile"><div class="n" style="font-size:21px" id="cl-shop">${rm2(sum(shop))}</div><div class="l">Claim Shop</div><div class="s">goes into the monthly accounts</div></div>
+        <div class="tile"><div class="n" style="font-size:21px">${rm2(sum(goods))}</div><div class="l">Goods to sell</div><div class="s">not in Claim Shop</div></div></div>
+      ${Object.keys(who).length ? `<div style="margin-top:10px">${Object.entries(who).map(([n, v]) => `<div class="rl"><span>${esc(n)}</span><span class="v">${rm2(v)}</span></div>`).join('')}</div>` : ''}
+      ${mon.length ? `<details class="left"><summary class="sgrp">All claims · ${mon.length}</summary>${mon.slice().reverse().map(x => item(x, false)).join('')}</details>` : '<p class="mute">No claims this month.</p>'}</div>
+    <p class="foot2">Counted by the date bought. If that month is already closed in the accounts, it goes into the next month.</p>`;
+  const send = async (box, mm, action, req) => {
+    box.querySelectorAll('button').forEach(b => b.disabled = true);
+    try { const q = await call(action, req); if (loginAgain(q)) return; if (!q.ok){ box.querySelectorAll('button').forEach(b => b.disabled = false); return msg(mm, q.error); }
+      await loadClaimsBoss(true); loadBoss(); const my = $('#b-myclaim'); if (my.innerHTML && !my.querySelector('#cl-form')) loadClaim(my); }
+    catch (e){ box.querySelectorAll('button').forEach(b => b.disabled = false); netError(mm)(e); }
+  };
+  el.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { const [y, m] = r.month.split('-').map(Number); clMonth = new Date(Date.UTC(y, m - 1 + Number(b.dataset.cm), 1)).toISOString().slice(0, 7); el.querySelectorAll('[data-cm]').forEach(z => z.disabled = true); loadClaimsBoss(true).then(() => $('#cl-month').scrollIntoView({block:'start'})); });
+  el.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => { const p = pay[Number(b.dataset.pay)], box = b.closest('.freq');
+    if (confirm(`Did you already transfer ${rm2(p.total)} to ${p.name}?\n\nThis only marks it as paid. It does not send money.`)) send(box, box.querySelector('.msg'), 'claimPaid', {ids:p.ids, total:p.total}); });
+  el.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { const [k, i] = b.dataset.pt.split('|'), p = petty[Number(i)]; pettyBox($('#pt-box' + i), k, p.branch, p.balance, () => loadClaimsBoss(true)); });
+  el.querySelectorAll('[data-cl]').forEach(b => b.onclick = () => {
+    const box = b.closest('.freq'), x = r.list.find(y => y.id === Number(box.dataset.id)), act = b.dataset.cl, mm = box.querySelector(':scope > .msg'), f = box.querySelector('.cl-box');
+    if (act === 'ok'){ if (confirm(`Approve ${rm2(x.amount)} for ${x.name}?`)) send(box, mm, 'claimDecide', {id:x.id, approve:true, was:x.status}); return; }
+    if (act === 'unpaid'){ if (confirm(`Mark ${rm2(x.ok)} for ${x.name} as NOT paid?`)) send(box, mm, 'claimPaid', {ids:[x.id], undo:true}); return; }
+    const no = act === 'no';
+    f.innerHTML = `<div class="bfix">${no ? '' : `<label>Approve how much? (of ${rm2(x.amount)}${act === 'change' ? '; 0 = reject' : ''})</label><input type="text" inputmode="decimal" class="cl-ok" autocomplete="off" value="${act === 'change' ? ((x.status === 'approved' ? x.ok : x.amount) / 100).toFixed(2) : ''}" placeholder="0.00"><div class="hint cl-pct"></div>`}
+      <label style="margin-top:8px">Reason (${esc(x.name)} will see it)</label><input type="text" class="cl-why" maxlength="200" value="${act === 'change' ? esc(x.note) : ''}"><button class="btn" style="margin-top:10px">${no ? 'Reject this claim' : 'Save'}</button><button class="btn light" style="margin-top:8px">Cancel</button></div>`;
+    const a = f.querySelector('.cl-ok'), why = f.querySelector('.cl-why'), [go, cancel] = f.querySelectorAll('.btn'), pct = () => { f.querySelector('.cl-pct').textContent = badMoney(a.value) ? '' : `= ${Math.round(Number(a.value) * 10000 / x.amount)}%`; };
+    if (a){ a.oninput = pct; pct(); a.focus(); } else why.focus();
+    cancel.onclick = () => { f.innerHTML = ''; msg(mm, ''); };
+    go.onclick = () => {
+      if (a && badMoney(a.value)) return msg(mm, 'Please enter how much to approve, e.g. 50.00.');
+      const sen = a ? Math.round(Number(a.value) * 100) : 0;
+      if (sen > x.amount) return msg(mm, `You cannot approve more than ${rm2(x.amount)}.`);
+      if (!no && act === 'part' && !sen) return msg(mm, 'To approve nothing, press Reject.');
+      if (sen < x.amount && why.value.trim().length < 3) return msg(mm, 'Please write the reason.');
+      send(box, mm, 'claimDecide', {id:x.id, approve:sen > 0, ok: sen > 0 ? a.value.trim() : undefined, note:why.value, was:x.status});
+    };
+  });
 }
 
 /* ---------- 开始 ---------- */
