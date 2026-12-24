@@ -278,6 +278,11 @@
   .mrow .ic { font-size:22px; } .mrow small { display:block; font-size:13px; font-weight:400; color:var(--mute); margin-top:2px; } .mrow .go { margin-left:auto; color:var(--mute); font-size:22px; font-weight:400; }
   .mrow .badge { min-width:22px; padding:2px 7px; border-radius:999px; background:#FF5A4F; color:#fff; font-size:13px; text-align:center; }
   #b-back { margin:0 0 12px; }
+  .acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .acts.dl { margin-top:12px; flex-wrap:nowrap; } .acts.dl .btn { flex:1; padding:8px 6px; font-size:14px; }
+  .mo-t { display:block; width:100%; text-align:left; background:none; border:0; padding:0; color:var(--text); font:inherit; cursor:pointer; min-height:44px; }
+  .mchip { font-size:12px; font-weight:800; padding:4px 10px; border-radius:999px; white-space:nowrap; background:#FF5A4F1F; color:#FF8E86; } .mchip.y { background:#3DDC841F; color:#3DDC84; }
+  .res.dim { color:var(--mute); font-weight:600; } .bfix .sep { border-top:1px solid var(--line); margin:16px 0 12px; }
   .bad-t { color:#FF8E86; } .good-t { color:#6FE0A3; }
   .grp.k-ot { --k:#7EE3F0; }
   /* 时间格子：iPhone 的时间格子有自己的最小宽度，会顶出去、叠在一起 */
@@ -364,12 +369,13 @@
 
   <!-- 老板 / 股东 -->
   <section id="v-boss" class="hide">
-    <div class="tabs bottom" id="boss-nav"><button data-tab="today" class="on"><span class="ic">⏱</span><span id="tab-today">TODAY</span></button><button data-tab="sched"><span class="ic">📅</span>SCHEDULE</button><button data-tab="leave"><span class="ic">🌴</span><span id="tab-leave">LEAVE</span></button><button data-tab="staff" id="tab-staff"><span class="ic">👥</span>STAFF</button><button data-tab="more"><span class="ic">☰</span><span id="tab-more">MORE</span></button></div>
+    <div class="tabs bottom" id="boss-nav"><button data-tab="today" class="on"><span class="ic">⏱</span><span id="tab-today">TODAY</span></button><button data-tab="sched"><span class="ic">📅</span>SCHEDULE</button><button data-tab="leave"><span class="ic">🌴</span><span id="tab-leave">LEAVE</span></button><button data-tab="month"><span class="ic">📊</span>MONTH</button><button data-tab="more"><span class="ic">☰</span><span id="tab-more">MORE</span></button></div>
     <button class="btn light mini hide" id="b-back">‹ More</button>
     <div class="branchbar hide" id="b-branch"></div>
     <div id="t-today">
       <div class="card hide" id="b-pushcard"><h2>Notifications</h2><div id="b-push"></div></div>
       <div class="warn bad hide" id="b-sync" style="margin:0 0 14px"></div>
+      <div class="warn hide" id="b-trial" style="margin:0 0 14px"></div>
       <div class="warn bad hide" id="b-notice" style="margin:0 0 14px"></div>
       <div class="card hide" id="b-clcard"><div class="row"><h2 style="margin:0">Claims</h2><button class="btn mini" id="b-clgo" style="margin:0">Open</button></div><div class="mute" id="b-cltxt" style="margin-top:6px"></div></div>
       <div class="card hide" id="b-lvcard"><div class="row"><h2 style="margin:0">Leave requests</h2><button class="btn mini" id="b-lvgo" style="margin:0">Open</button></div><div class="mute" id="b-lvtxt" style="margin-top:6px"></div></div>
@@ -379,10 +385,12 @@
       <div class="card"><h2>Last 7 days</h2><div id="b-recent"></div></div>
     </div>
     <div id="t-more" class="hide">
+      <button class="mrow" data-tab="staff" id="tab-staff"><span class="ic">👥</span><span>Staff<small>Add or edit staff, reset PIN, notice period</small></span><span class="go">›</span></button>
       <button class="mrow" data-tab="docs"><span class="ic">📄</span><span>Docs<small>Employee Handbook, Store SOP</small></span><span class="go">›</span></button>
       <button class="mrow" data-tab="claims"><span class="ic">🧾</span><span>Claims<small>Shop purchases, petty cash</small></span><span id="tab-claims"></span><span class="go">›</span></button>
       <button class="mrow hide" data-tab="set" id="tab-set"><span class="ic">⚙️</span><span>Settings<small>Clock-in distance, shop location, new branch</small></span><span class="go">›</span></button>
     </div>
+    <div id="t-month" class="hide"><div id="b-month"></div></div>
     <div id="t-bsched" class="hide"><div id="b-roster"></div><div id="bsched"></div></div>
     <div id="t-staff" class="hide"><div class="card"><h2>Staff</h2><div id="b-staff"></div></div></div>
     <div id="t-set" class="hide">
@@ -605,6 +613,9 @@ async function doPunch(kind){
   const btn = kind === 'IN' ? $('#b-in') : $('#b-out'), m = $('#punch-msg'), p = me && me.push;
   if (kind === 'IN' && p && p.must && p.have && pushCan() !== 'granted') await pushSync(me);     // 刚刚在手机设定关掉的
   if (kind === 'IN' && p && p.must && (!p.have || pushCan() !== 'granted')) return msg(m, 'Please turn on notifications first (above), then clock in.');
+  // OFF / 请假那天按到上班 → 先问（老板 2026-12-24）
+  const off = me && me.today && me.today.noWork;
+  if (kind === 'IN' && off && !confirm(`${off === 'OFF' ? 'Today is your OFF day.' : `You are ${off === 'MC' ? 'on MC' : off} today.`}\n\nAre you sure you want to clock in?`)) return;
   // 早过下班时间 15 分钟以上 → 再问一次（按完上班卡，同一个位置就是下班按钮，怕按错；按错了自己改不回来）
   const endAt = me && me.today && me.today.endAt;
   if (kind === 'OUT' && endAt && endAt - Date.now() >= 15 * 60000){
@@ -732,6 +743,7 @@ function renderBranchBar(r){
     if (d) renderBoss(d);
     if (sc && !$('#t-bsched').classList.contains('hide')) renderSchedule($('#bsched'), sc);
     const lb = cache.get('leaveBoss'); if (lb && !$('#t-bleave').classList.contains('hide')) renderLeaveBoss(lb);
+    if (moData && !$('#t-month').classList.contains('hide')) renderMonth();
     if (clBoss && !$('#t-bclaims').classList.contains('hide')) renderClaimsBoss(clBoss);
   });
 }
@@ -820,7 +832,7 @@ function renderMine(r){
     + `<div class="card"><h2>Attendance · ${esc(monthName(r.month))}</h2>${att}</div>`
     + `<div class="card"><h2>My punch card · ${esc(monthName(r.month))}</h2>${card}</div>`
     + `<div class="card"><h2>Fix my punch</h2><div class="row"><span class="mute">Forgot to clock in or out? You can fix today or yesterday. Your boss must approve.</span><span class="left3">${fx.left}<small class="mute" style="font-size:13px">/${fx.max}</small></span></div>
-       <p class="mute" style="margin:6px 0 0">${fx.left
+       <p class="mute" style="margin:6px 0 0">${fx.trial ? `Trial period until ${esc(longDate(fx.trial))}: fixes are not counted now. After that:` : ''} ${fx.left
          ? `${fx.left} of ${fx.max} free fixes left this month. After that, each fix costs <b>RM${pen}</b> from your salary.`
          : `You used all ${fx.max} free fixes this month. Each more fix costs <b>RM${pen}</b> from your salary.`} Rejected requests and fixes by your boss also count.</p>
        ${fx.fined ? `<p class="pen" style="margin:6px 0 0">Penalty this month: RM${fx.fined * pen} (${fx.fined} ${fx.fined > 1 ? 'fixes' : 'fix'} over ${fx.max})</p>` : ''}${form}
@@ -837,7 +849,7 @@ function renderMine(r){
     if (!time) return msg(mm, 'Please enter the time.');
     if (reason.length < 3) return msg(mm, 'Please write the reason.');
     const n = usedFor(date);
-    if (!confirm(`Send this fix to your boss?\n\n${kind === 'IN' ? 'Clock in' : 'Clock out'} ${time}, ${shortDate(date)}\n\n` + (n >= fx.max
+    if (!confirm(`Send this fix to your boss?\n\n${kind === 'IN' ? 'Clock in' : 'Clock out'} ${time}, ${shortDate(date)}\n\n` + ((fx.noCount || []).includes(date) ? 'Trial period: this is not counted.' : n >= fx.max
       ? `This is fix #${n + 1} this month: RM${pen} will be taken from your salary, even if your boss rejects it.`
       : `This uses 1 of your ${fx.max - n} free fixes left this month (even if your boss rejects it).`))) return;
     sd.disabled = true; msg(mm, '');
@@ -1058,8 +1070,128 @@ async function leaveSend(r){
 }
 
 /* ---------- 老板 / 股东 ---------- */
-const cellEn = c => String(c).replace('(补打卡)', '(fixed)').replace('(老板批准)', '(OT approved)');
+const cellEn = c => String(c).replace('(补打卡)', '(fixed)').replace('(老板改时间)', '(corrected)').replace('(老板批准)', '(OT approved)');
 const ST = {done:'Done', in:'Working', notIn:'Not in', noOut:'No clock-out', notYet:'Not yet'};
+/* ---------- 老板：一个人一天的动作（Today、Last 7 days、Month 共用）----------
+   Fix (CCTV) = 没打卡的补；Approve OT = 批准加班；Edit = 改正打错的时间 / 删掉按错的卡（老板 2026-12-24，35 天内） */
+// 「老板改正过」不是问题：红色只给没有全勤 / 要处理的（老板 2026-12-24）
+const issues = x => x.flags.filter(f => !/^Corrected by the boss/.test(f));
+function actBtns(x, r){
+  if (r.role !== 'boss') return '';
+  const can = 'canFix' in x ? x.canFix : (r.myBranch === 'ALL' || r.myBranch === (x.home || x.branch)), B = [], cnt = !(r.liveFrom && x.date < r.liveFrom);
+  if (!can) return '';
+  if ((x.status === 'notIn' || x.status === 'noOut') && !x.fixPending) B.push(`<button class="btn light mini" data-bfix="${esc(x.name)}|${x.date}|${x.status}|${Number(x.fixUsed) || 0}|${cnt ? '' : 'trial'}">Fix (CCTV)</button>`);
+  // 超过下班时间 30 分钟以上：没有老板批准不算加班（老板 2026-12-22）
+  if (x.otMax) B.push(`<button class="btn light mini" data-ot="${esc(x.name)}|${x.date}|${x.otMax}|${x.otOk || 0}">${x.otOk ? 'Change OT' : 'Approve OT'}</button>`);
+  if (x.ed || x.canVoid) B.push(`<button class="btn light mini" data-pe="${esc(JSON.stringify({name:x.name, date:x.date, ed:x.ed || null, del:!!x.canVoid, in:x.in, out:x.out}))}">Edit</button>`);
+  return B.length ? `<div class="acts">${B.join('')}</div>` : '';
+}
+function bindActs(root, r, after){
+  // 打开一个表格；再按同一个按钮 = 关掉
+  const open = (b, k, html) => {
+    const bar = b.parentElement, box = bar.parentElement, old = box.querySelector('.bfix'), same = old && old.dataset.k === k;
+    if (old) old.remove(); if (same) return null;
+    bar.insertAdjacentHTML('afterend', `<div class="bfix" data-k="${k}">${html}<div class="msg"></div></div>`); return box.querySelector('.bfix');
+  };
+  const sender = f => async (action, body, done) => {
+    const mm = f.querySelector('.msg'), all = f.querySelectorAll('button'); all.forEach(y => y.disabled = true); msg(mm, '');
+    try {
+      const q = await call(action, body); if (loginAgain(q)) return;
+      if (!q.ok){ all.forEach(y => y.disabled = false); return msg(mm, q.error); }
+      msg(mm, done(q), true); setTimeout(after, 800);
+    } catch (e){ all.forEach(y => y.disabled = false); netError(mm)(e); }
+  };
+  const result = q => q.cell ? 'Saved. Result: ' + cellEn(q.cell) : 'Saved.';
+  root.querySelectorAll('[data-ot]').forEach(b => b.onclick = () => {
+    const [name, date, maxS, okS] = b.dataset.ot.split('|'), max = Number(maxS), cur = Number(okS), opt = h => `<option value="${h}"${h === (cur || max) ? ' selected' : ''}>${h} hour${h === 1 ? '' : 's'}</option>`;
+    const f = open(b, 'ot', `<div class="mute" style="margin-bottom:8px">Only approve if you asked ${esc(name)} to stay. It will be paid, and the forgotten punch is removed.</div>
+      <label>Overtime</label><select class="ot-h">${Array.from({length:max * 2}, (_, i) => opt((i + 1) / 2)).join('')}</select>
+      <button class="btn ot-ok" style="margin-top:10px">Approve</button>${cur ? '<button class="btn light mini ot-no" style="margin-top:10px">Cancel this OT</button>' : ''}`); if (!f) return;
+    const send = hours => sender(f)('otApprove', {name, date, hours}, result);
+    f.querySelector('.ot-ok').onclick = () => send(Number(f.querySelector('.ot-h').value));
+    if (cur) f.querySelector('.ot-no').onclick = () => { if (confirm(`Cancel ${name}'s overtime on ${shortDate(date)}? It counts as a forgotten punch again.`)) send(0); };
+  });
+  // 老板直接补（看闭路电视）：没打卡 → 上班 + 下班；没打下班卡 → 下班
+  root.querySelectorAll('[data-bfix]').forEach(b => b.onclick = () => {
+    const [name, date, status, usedS, trial] = b.dataset.bfix.split('|'), max = r.fixMax || 3, pen = r.fixPenalty || 50, used = Number(usedS);
+    const f = open(b, 'fix', `<div class="mute" style="margin-bottom:8px">Check the CCTV, then enter the real time.</div><div class="two">
+      ${status === 'notIn' ? '<div><label>Clock in</label><input type="time" class="bf-in"></div>' : '<div></div>'}<div><label>Clock out</label><input type="time" class="bf-out"></div></div>
+      <div class="mute" style="margin-top:8px">${trial ? 'Trial period: this is not counted.' : `This counts as ${esc(name)}'s punch fix (${used} used this month; from #${max + 1} each one is RM${pen}).`}</div>
+      <button class="btn" style="margin-top:10px">Save</button>`); if (!f) return;
+    const mm = f.querySelector('.msg');
+    f.querySelector('.btn').onclick = () => {
+      const tin = f.querySelector('.bf-in') ? f.querySelector('.bf-in').value : '', tout = f.querySelector('.bf-out').value;
+      if (status === 'notIn' && !tin) return msg(mm, 'Please enter the clock-in time.');
+      if (!tin && !tout) return msg(mm, 'Please enter the time.');
+      const n = (tin ? 1 : 0) + (tout ? 1 : 0), fines = trial ? 0 : Math.max(0, used + n - Math.max(max, used));
+      if (fines && !confirm(`This will be ${name}'s fix #${used + n} this month.\nRM${fines * pen} will be taken from ${name}'s salary.\n\nSave?`)) return;
+      sender(f)('fixBoss', {name, date, in: tin || undefined, out: tout || undefined}, q => result(q) + (q.fines ? ` · ${name}: ${q.used} fixes this month, RM${q.fines * (q.penalty || pen)} penalty.` : ''));
+    };
+  });
+  // 改正时间 / 删掉按错的卡
+  root.querySelectorAll('[data-pe]').forEach(b => b.onclick = () => {
+    const x = JSON.parse(b.dataset.pe), f = open(b, 'edit', `${x.ed ? `<div class="mute" style="margin-bottom:8px">Change only the wrong time. This is not counted as a punch fix.</div><div class="two"><div><label>Clock in</label><input type="time" class="pe-in" value="${esc(x.ed.in)}"></div><div><label>Clock out</label><input type="time" class="pe-out" value="${esc(x.ed.out)}"></div></div>` : ''}
+      <label style="margin-top:10px">Reason (staff will see this)</label><input type="text" class="pe-why" maxlength="200" placeholder="e.g. Pressed too late, checked CCTV">
+      ${x.ed ? '<button class="btn pe-ok" style="margin-top:10px">Save time</button>' : ''}${x.del ? `${x.ed ? '<div class="sep"></div>' : ''}<div class="mute" style="margin-top:8px">Pressed by mistake? Deleting removes all punches of this day (${esc([x.in, x.out].filter(Boolean).join(' – '))}).</div><button class="btn no pe-del" style="margin-top:10px">Delete punch</button>` : ''}`); if (!f) return;
+    const mm = f.querySelector('.msg'), why = () => { const t = f.querySelector('.pe-why').value.trim(); if (t.length < 3){ msg(mm, 'Please write the reason.'); return ''; } return t; };
+    const old = x.date.slice(0, 7) < r.today.slice(0, 7) ? ' If the salary of that month is already saved, import the attendance again.' : '';
+    if (x.ed) f.querySelector('.pe-ok').onclick = () => {
+      const tin = f.querySelector('.pe-in').value, tout = f.querySelector('.pe-out').value;
+      if (!tin || !tout) return msg(mm, 'Please enter the clock-in and clock-out time.');
+      if (tin === x.ed.in && tout === x.ed.out) return msg(mm, 'Nothing was changed.');
+      const reason = why(); if (reason) sender(f)('dayFix', {name:x.name, date:x.date, in:tin, out:tout, reason}, q => result(q) + old);
+    };
+    if (x.del) f.querySelector('.pe-del').onclick = () => { const reason = why(); if (reason && confirm(`Delete ${x.name}'s punch on ${shortDate(x.date)}?\n\nIt will not count anymore.`)) sender(f)('dayVoid', {name:x.name, date:x.date, reason}, () => 'Deleted.' + old); };
+  });
+}
+
+/* ---------- Month：每个人整个月的考勤，按下去看每天；可以下载 Excel（老板 2026-12-24）---------- */
+let moMonth = '', moData = null, moOpen = '';
+const plural = (n, w) => `${n} ${n === 1 ? w : w === 'punch fix' ? 'punch fixes' : w + 's'}`;
+function loadMonth(){
+  const el = $('#b-month'); if (!moData) el.innerHTML = '<p class="mute">Loading…</p>';
+  return call('monthReport', {month:moMonth || undefined}).then(r => { if (loginAgain(r)) return; if (!r.ok){ el.innerHTML = `<p class="flag">${esc(r.error)}</p>`; return; } moData = r; moMonth = r.month; renderMonth(); })
+    .catch(() => { if (!moData) el.innerHTML = '<p class="flag">No connection.</p>'; else { alert('No connection.'); moMonth = moData.month; renderMonth(); } });
+}
+const dayResult = x => x.cell || (x.status === 'off' ? 'Not in the roster' : x.status === 'old' ? 'No record' : ST[x.status] || '');
+function renderMonth(){
+  const r = moData, el = $('#b-month'), br = r.branches.length > 1 ? branchNow(r) : '', list = r.list.filter(x => !br || x.branch === br || x.also.includes(br)), thisM = r.today.slice(0, 7), red = t => `<span class="pen">${t}</span>`;
+  const line = x => [x.type === 'part' ? `<b>${x.hours} hours</b>` : '', plural(x.workDays, 'day') + ' worked', `${x.off} OFF`, x.lateTimes ? red(`late ${x.lateTimes}× (${x.lateMin} min)`) : '', x.earlyTimes ? red(`left early ${x.earlyTimes}×`) : '', x.otHours ? `OT ${x.otHours} h` : '',
+    x.mc ? red(`MC ${x.mc}`) : '', x.hmc ? red(`hospital MC ${x.hmc}`) : '', x.mcNoSlip ? red(`MC no slip ${x.mcNoSlip}`) : '', x.leaveEarly ? `leave >2 ${x.leaveEarly}` : '', x.leaveLate ? red(`leave <2 ${x.leaveLate}`) : '', x.unpaid ? red(`unpaid ${x.unpaid}`) : '', x.noPunch ? red(`no punch ${x.noPunch}`) : '', x.missing ? red(`not in the roster ${x.missing}`) : '',
+    x.fixes ? plural(x.fixes, 'punch fix') + (x.fine ? ` <b class="pen">RM${x.fine}</b>` : '') : ''].filter(Boolean).join(' · ');
+  const day = x => { const bad = x.bad || issues(x).length || ['notIn', 'noOut'].includes(x.status), dim = ['off', 'old'].includes(x.status);
+    return `<div class="person${bad ? ' bad' : ''}" data-d="${x.date}"><div class="row"><b>${esc(shortDate(x.date))} <span class="mute">${esc(DAY[new Date(x.date + 'T00:00:00').getDay()].slice(0, 3))}</span></b><b class="res${bad ? ' bad' : dim ? ' dim' : ''}">${esc(dayResult(x))}</b></div>
+      ${x.plan || x.in || x.out ? `<div class="mute">${x.plan ? `Plan ${esc(x.plan)}` : 'Not on schedule'}${x.home ? ' at ' + esc(shortBr(x.branch)) : ''}${x.in || x.out ? ` · ${esc(x.in || '?')} – ${esc(x.out || '?')}` : ''}</div>` : ''}${x.byHand ? '<div class="mute">Changed by hand in the Google Sheet</div>' : ''}${issues(x).map(f => `<div class="flag">● ${esc(f)}</div>`).join('')}${(x.log || []).map(f => `<div class="mute">${esc(f)}</div>`).join('')}${actBtns(x, r)}</div>`; };
+  const lvText = lv => ['ok', 'pb'].includes(lv.kind) ? `<div class="mute" style="margin-top:8px">Leave left: AL/PH <b>${lv.alph}</b> · MC <b>${lv.mc}</b> · Hospital MC <b>${lv.hmc}</b>${lv.kind === 'pb' ? ' (after confirmation)' : ''}</div>` : '';
+  el.innerHTML = `<div class="card"><div class="calnav" style="margin-top:0"><button data-mo="-1"${r.month <= '2026-12' ? ' disabled' : ''}>‹</button><span>${esc(monthName(r.month))}${r.sofar ? ' (so far)' : ''}</span><button data-mo="1"${r.month >= thisM ? ' disabled' : ''}>›</button></div>
+      <div class="acts dl"><button class="btn light mini" id="mo-sum">Download summary</button><button class="btn light mini" id="mo-day">Download every day</button></div><p class="mute" style="font-size:13px;margin:10px 0 0">The files open in Excel. Tap a name to see every day.</p></div>
+    ${r.liveFrom ? `<div class="warn" style="margin:0 0 14px">Trial period until ${esc(longDate(r.liveFrom))}: punch fixes are not counted and there are no penalties.</div>` : ''}
+    ${r.closed && list.some(x => x.branch === r.closed) ? '<div class="warn" style="margin:0 0 14px">The accounts of this month are closed, so punches cannot be changed. Reopen the month in the payroll system first.</div>' : ''}
+    ${list.length ? list.map(x => { const op = moOpen === x.name;
+      return `<div class="card mo" data-n="${esc(x.name)}"><button class="mo-t" aria-expanded="${op}"><span class="row"><b>${esc(x.name)}${x.type === 'part' ? ' <span class="mute">part-time</span>' : x.type === 'pb' ? ' <span class="mute">PB</span>' : ''}${x.active ? '' : ' <span class="mute">(left)</span>'}${br && x.branch !== br ? ` <span class="mute">Main: ${esc(shortBr(x.branch))}</span>` : ''}</b>${x.full && !x.full.empty ? `<span class="mchip ${x.full.ok ? 'y' : ''}">Full ${x.full.ok ? '✓' : '✗'}</span>` : ''}</span>
+        <span class="mute" style="display:block;margin-top:6px;line-height:1.55">${line(x)}</span></button>
+        ${op ? `${x.full && x.full.why.length ? `<ul class="why">${x.full.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}${lvText(x.leave)}<div style="margin-top:12px">${r.days.filter(d => d.name === x.name).map(day).join('')}</div>` : ''}</div>`; }).join('') : '<p class="mute">Nobody worked in this month.</p>'}
+    <p class="foot2">A guide from the punches and the roster sheet. The final numbers are in the payroll system.</p>`;
+  el.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => { const [y, m] = r.month.split('-').map(Number); moMonth = new Date(Date.UTC(y, m - 1 + Number(b.dataset.mo), 1)).toISOString().slice(0, 7); el.querySelectorAll('[data-mo]').forEach(z => z.disabled = true); loadMonth(); });
+  el.querySelectorAll('.mo-t').forEach(b => b.onclick = () => { const n = b.closest('.mo').dataset.n; moOpen = moOpen === n ? '' : n; renderMonth(); const c = [...el.querySelectorAll('.mo')].find(q => q.dataset.n === n); if (c && moOpen) c.scrollIntoView({block:'start'}); });
+  bindActs(el, r, () => { loadMonth(); call('dashboard').then(d => { if (d.ok){ cache.set('dashboard', d); renderBoss(d); } }).catch(() => {}); });
+  const file = k => `GR6 ${r.month}${br ? ' ' + titleCase(br) : ''} ${k}.csv`, ty = {full:'Full-time', part:'Part-time', pb:'PB', notice:'Notice period'}, wd = d => DAY[new Date(d + 'T00:00:00').getDay()].slice(0, 3);
+  $('#mo-sum').onclick = () => saveCSV(file('summary'), [['Branch', 'Name', 'Type', 'Position', 'Days worked', 'OFF', 'Late (times)', 'Late (minutes)', 'Late (hours to deduct)', 'Left early (times)', 'Left early (hours to deduct)', 'OT hours', 'Part-time hours', 'MC', 'MC no slip', 'Hospital MC', 'Leave >2', 'Leave <2', 'Extra AL/PH deducted', 'Unpaid days', 'No punch', 'Not in roster', 'Full attendance', 'Why not', 'Punch fixes', 'Penalty (RM)', 'AL/PH left', 'MC left', 'Hospital MC left'],
+    ...list.map(x => { const lv = ['ok', 'pb'].includes(x.leave.kind) ? [x.leave.alph, x.leave.mc, x.leave.hmc] : ['', '', '']; return [x.branch, x.name, ty[x.type] || x.type, x.position, x.workDays, x.off, x.lateTimes, x.lateMin, x.lateHours, x.earlyTimes, x.earlyHours, x.otHours, x.type === 'part' ? x.hours : '', x.mc, x.mcNoSlip, x.hmc, x.leaveEarly, x.leaveLate, x.deductAL, x.unpaid, x.noPunch, x.missing,
+      !x.full || x.full.empty ? '' : x.full.ok ? 'Yes' : 'No', x.full ? x.full.why.join('; ') : '', x.fixes, x.fine, ...lv]; })]);
+  $('#mo-day').onclick = () => { const home = {}; list.forEach(x => home[x.name] = x.branch); saveCSV(file('every day'), [['Date', 'Day', 'Name', 'Branch', 'Worked at', 'Shift', 'Clock in', 'Clock out', 'Result', 'Notes'],
+    ...r.days.filter(x => home[x.name]).map(x => [x.date, wd(x.date), x.name, home[x.name], ['off', 'old'].includes(x.status) ? '' : x.branch, x.plan, x.in, x.out, dayResult(x), [...x.flags, x.byHand ? 'Changed by hand in the Google Sheet' : '', ...(x.log || [])].filter(Boolean).join('; ')])]); };
+}
+// 下载 CSV（有 BOM，Excel 看得懂中文）。开头是 = + - @ 的字加 '，免得 Excel 当成公式。手机 → 分享（可以存到 Files / 传 WhatsApp）
+const csvText = rows => '\uFEFF' + rows.map(l => l.map(v => { let s = v === null || v === undefined ? '' : String(v); if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n');
+async function saveCSV(name, rows){
+  const file = new File([csvText(rows)], name, {type:'text/csv'});
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({files:[file]})){
+    try { await navigator.share({files:[file], title:name}); return; } catch (e){ if (e && e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'), u = URL.createObjectURL(file); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000);
+}
+
 function renderBoss(r){
   renderBranchBar(r);
   const br = branchNow(r), inBr = x => !br || !x.branch || x.branch === br;
@@ -1077,7 +1209,9 @@ function renderBoss(r){
   $('#tab-claims').innerHTML = cq ? `<span class="badge">${cq}</span>` : ''; $('#tab-more').innerHTML = 'MORE' + (cq ? `<span class="badge">${cq}</span>` : '');
   const nts = r.notices || [];
   $('#b-notice').classList.toggle('hide', !nts.length);
-  $('#b-notice').textContent = nts.map(n => n.last ? `${n.name}: last day was ${shortDate(n.last)}. Open Staff and set them to Left.` : `${n.name}: notice period, but the dates are missing. Open Staff and fill them in.`).join(' ');
+  $('#b-notice').textContent = nts.map(n => n.last ? `${n.name}: last day was ${shortDate(n.last)}. Open More → Staff and set them to Left.` : `${n.name}: notice period, but the dates are missing. Open More → Staff and fill them in.`).join(' ');
+  $('#b-trial').classList.toggle('hide', !r.liveFrom);
+  $('#b-trial').textContent = r.liveFrom ? `Trial period until ${longDate(r.liveFrom)}: punches are saved, but punch fixes are not counted and there are no penalties.` : '';
   $('#b-sync').classList.toggle('hide', !r.syncLate);
   $('#b-sync').textContent = r.syncLate ? `Google Sheet sync stopped ${r.syncLate < 120 ? r.syncLate + ' minutes' : Math.floor(r.syncLate / 60) + ' hours'} ago. Clock-in still works, but the Sheet and the reminders are not updated. Open the private Google Sheet and run the sync from the GR6 menu.` : '';
   // 补打卡申请（自己分行的老板才能批准）：自己要批准的不管选哪间分行都列出来（老板 2026-12-22）；其他分行的选到才看
@@ -1095,71 +1229,24 @@ function renderBoss(r){
     b.disabled = true;
     try { const q = await call('fixDecide', {id:x.id, approve:yes}); if (loginAgain(q)) return; if (!q.ok) alert(q.error); loadBoss(); } catch (e){ alert('No connection.'); b.disabled = false; }
   });
-  const canFix = x => r.role === 'boss' && ('canFix' in x ? x.canFix : (r.myBranch === 'ALL' || r.myBranch === (x.home || x.branch))) && (x.status === 'notIn' || x.status === 'noOut') && !x.fixPending;
-  const fixBtn = x => canFix(x) ? `<button class="btn light mini" data-bfix="${esc(x.name)}|${x.date}|${x.status}|${Number(x.fixUsed) || 0}" style="margin-top:8px">Fix (CCTV)</button>` : '';
-  // 超过下班时间 30 分钟以上：没有老板批准不算加班（老板 2026-12-22）
-  const otBtn = x => r.role === 'boss' && x.canFix && x.otMax ? `<button class="btn light mini" data-ot="${esc(x.name)}|${x.date}|${x.otMax}|${x.otOk || 0}" style="margin-top:8px">${x.otOk ? 'Change OT' : 'Approve OT'}</button>` : '';
   const fromTag = x => x.home ? ` <span class="mute">from ${esc(shortBr(x.home))}</span>` : '';
   $('#b-rows').innerHTML = rows.length ? rows.map(x => `
     <div class="person">
       <div class="row"><b>${esc(x.name)}${fromTag(x)}${x.date !== r.today ? ' <span class="mute">(yesterday)</span>' : ''}</b><span class="st ${x.status}">${ST[x.status] || ''}</span></div>
       <div class="mute"><span class="sh" style="display:inline-flex">${shiftHTML(x.plan)}</span>${x.in ? ' · in ' + esc(x.in) : ''}${x.out ? ' · out ' + esc(x.out) : ''}${x.cell ? ` · <b class="${x.bad ? 'bad-t' : 'good-t'}">${esc(x.cell)}</b>` : ''}</div>
-      ${x.flags.map(f => `<div class="flag">● ${esc(f)}</div>`).join('')}${fixBtn(x)}${otBtn(x)}
+      ${x.flags.map(f => `<div class="flag">● ${esc(f)}</div>`).join('')}${actBtns(x, r)}
     </div>`).join('') : '<p class="mute">Nobody works today.</p>';
   // Last 7 days：只放有问题的 + 请假的（老板 2026-12-24）；红色 = 没有全勤，LEAVE >2 = 绿色
   let lastDay = '';
-  const probs = recent.filter(x => x.bad || x.flags.length || (x.status && x.status !== 'done'));
+  const probs = recent.filter(x => x.bad || issues(x).length || (x.status && x.status !== 'done'));
   $('#b-recent').innerHTML = probs.length ? probs.map(x => {
     const head = x.date !== lastDay ? `<div class="rday">${esc(niceDate(x.date))}</div>` : ''; lastDay = x.date;
-    const off = x.status === 'off', bad = off ? x.bad : x.flags.length || x.bad || (x.status && x.status !== 'done');
+    const off = x.status === 'off', bad = off ? x.bad : issues(x).length || x.bad || (x.status && x.status !== 'done');
     const time = x.in || x.out ? `${esc(x.in || '?')} – ${esc(x.out || '?')}` : '';
     return head + `<div class="person${bad ? ' bad' : ''}"><div class="row"><b>${esc(x.name)}${fromTag(x)}</b>${x.status && x.status !== 'done' && !off ? `<span class="st ${x.status}">${ST[x.status] || ''}</span>` : x.cell ? `<b class="res${x.bad ? ' bad' : ''}">${esc(x.cell)}</b>` : ''}</div>
-      <div class="mute">${off ? (x.part ? 'Part-time' : x.bad ? 'No full attendance' : 'Keeps full attendance') : x.plan ? `Plan ${esc(x.plan)}` : 'Not on schedule'}${time ? ' · ' + time : ''}</div>${x.flags.map(f => `<div class="flag">● ${esc(f)}</div>`).join('')}${fixBtn(x)}${otBtn(x)}</div>`;
+      <div class="mute">${off ? (x.part ? 'Part-time' : x.bad ? 'No full attendance' : 'Keeps full attendance') : x.plan ? `Plan ${esc(x.plan)}` : 'Not on schedule'}${time ? ' · ' + time : ''}</div>${x.flags.map(f => `<div class="flag">● ${esc(f)}</div>`).join('')}${actBtns(x, r)}</div>`;
   }).join('') : '<p class="mute">No problems in the last 7 days.</p>';
-  document.querySelectorAll('#t-today [data-ot]').forEach(b => b.onclick = () => {
-    const [name, date, maxS, okS] = b.dataset.ot.split('|'), box = b.parentElement, max = Number(maxS), cur = Number(okS);
-    if (box.querySelector('.bfix')) return;
-    const opt = h => `<option value="${h}"${h === (cur || max) ? ' selected' : ''}>${h} hour${h === 1 ? '' : 's'}</option>`;
-    b.insertAdjacentHTML('afterend', `<div class="bfix"><div class="mute" style="margin-bottom:8px">Only approve if you asked ${esc(name)} to stay. It will be paid, and the forgotten punch is removed.</div>
-      <label>Overtime</label><select class="ot-h">${Array.from({length:max * 2}, (_, i) => opt((i + 1) / 2)).join('')}</select>
-      <button class="btn ot-ok" style="margin-top:10px">Approve</button>${cur ? '<button class="btn light mini ot-no" style="margin-top:10px">Cancel this OT</button>' : ''}<div class="msg"></div></div>`);
-    const f = box.querySelector('.bfix'), mm = f.querySelector('.msg'), all = f.querySelectorAll('button');
-    const send = async hours => {
-      all.forEach(y => y.disabled = true);
-      try {
-        const q = await call('otApprove', {name, date, hours});
-        if (loginAgain(q)) return;
-        if (!q.ok){ all.forEach(y => y.disabled = false); return msg(mm, q.error); }
-        msg(mm, 'Saved. Result: ' + cellEn(q.cell), true); setTimeout(loadBoss, 800);
-      } catch (e){ all.forEach(y => y.disabled = false); netError(mm)(e); }
-    };
-    f.querySelector('.ot-ok').onclick = () => send(Number(f.querySelector('.ot-h').value));
-    if (cur) f.querySelector('.ot-no').onclick = () => { if (confirm(`Cancel ${name}'s overtime on ${shortDate(date)}? It counts as a forgotten punch again.`)) send(0); };
-  });
-  // 老板直接补（看闭路电视）：没打卡 → 上班 + 下班；没打下班卡 → 下班
-  document.querySelectorAll('#t-today [data-bfix]').forEach(b => b.onclick = () => {
-    const [name, date, status, usedS] = b.dataset.bfix.split('|'), box = b.parentElement, max = r.fixMax || 3, pen = r.fixPenalty || 50;
-    if (box.querySelector('.bfix')) return;
-    b.insertAdjacentHTML('afterend', `<div class="bfix"><div class="mute" style="margin-bottom:8px">Check the CCTV, then enter the real time.</div><div class="two">
-      ${status === 'notIn' ? '<div><label>Clock in</label><input type="time" class="bf-in"></div>' : '<div></div>'}<div><label>Clock out</label><input type="time" class="bf-out"></div></div>
-      <div class="mute" style="margin-top:8px">This counts as ${esc(name)}'s punch fix (${usedS} used this month; from #${max + 1} each one is RM${pen}).</div>
-      <button class="btn" style="margin-top:10px">Save</button><div class="msg"></div></div>`);
-    const f = box.querySelector('.bfix'), sv = f.querySelector('.btn'), mm = f.querySelector('.msg');
-    sv.onclick = async () => {
-      const tin = f.querySelector('.bf-in') ? f.querySelector('.bf-in').value : '', tout = f.querySelector('.bf-out').value;
-      if (status === 'notIn' && !tin) return msg(mm, 'Please enter the clock-in time.');
-      if (!tin && !tout) return msg(mm, 'Please enter the time.');
-      const n = (tin ? 1 : 0) + (tout ? 1 : 0), fines = Math.max(0, Number(usedS) + n - Math.max(max, Number(usedS)));
-      if (fines && !confirm(`This will be ${name}'s fix #${Number(usedS) + n} this month.\nRM${fines * pen} will be taken from ${name}'s salary.\n\nSave?`)) return;
-      sv.disabled = true;
-      try {
-        const q = await call('fixBoss', {name, date, in: tin || undefined, out: tout || undefined});
-        if (loginAgain(q)) return;
-        if (!q.ok){ sv.disabled = false; return msg(mm, q.error); }
-        msg(mm, (q.cell ? 'Saved. Result: ' + cellEn(q.cell) : 'Saved.') + (q.fines ? ` · ${name}: ${q.used} fixes this month, RM${q.fines * (q.penalty || pen)} penalty.` : ''), true); setTimeout(loadBoss, 800);
-      } catch (e){ sv.disabled = false; netError(mm)(e); }
-    };
-  });
+  bindActs($('#t-today'), r, loadBoss);
   $('#tab-staff').classList.toggle('hide', r.role !== 'boss');
   $('#tab-set').classList.toggle('hide', !(r.role === 'boss' && r.myBranch === 'ALL'));
   if (!editing) renderStaffList();
@@ -1174,8 +1261,8 @@ $('#b-refresh').onclick = loadBoss;
 $('#b-lvgo').onclick = () => $('#boss-nav [data-tab="leave"]').click();
 $('#b-clgo').onclick = () => $('#t-more [data-tab="claims"]').click();
 $('#b-back').onclick = () => $('#boss-nav [data-tab="more"]').click();
-// 下面 5 个按钮：Today / Schedule / Leave / Staff / More；More 里面 = Docs / Claims / Settings（老板 2026-12-24 排的）
-const IN_MORE = ['docs', 'claims', 'set'];
+// 下面 5 个按钮：Today / Schedule / Leave / Month / More；More 里面 = Staff / Docs / Claims / Settings（老板 2026-12-24 排的）
+const IN_MORE = ['staff', 'docs', 'claims', 'set'];
 document.querySelectorAll('#boss-nav button, #t-more .mrow').forEach(b => b.onclick = () => {
   const inMore = IN_MORE.includes(b.dataset.tab);
   document.querySelectorAll('#boss-nav button').forEach(x => x.classList.toggle('on', x.dataset.tab === (inMore ? 'more' : b.dataset.tab)));
@@ -1186,6 +1273,8 @@ document.querySelectorAll('#boss-nav button, #t-more .mrow').forEach(b => b.oncl
   $('#t-set').classList.toggle('hide', b.dataset.tab !== 'set');
   $('#t-docs').classList.toggle('hide', b.dataset.tab !== 'docs');
   $('#t-bleave').classList.toggle('hide', b.dataset.tab !== 'leave');
+  $('#t-month').classList.toggle('hide', b.dataset.tab !== 'month');
+  if (b.dataset.tab === 'month'){ moMonth = ''; moOpen = ''; moData = null; loadMonth(); }
   if (b.dataset.tab === 'leave') loadLeaveBoss();
   $('#t-bclaims').classList.toggle('hide', b.dataset.tab !== 'claims');
   if (b.dataset.tab === 'claims'){ clMonth = ''; loadClaimsBoss(); }
@@ -1544,7 +1633,7 @@ function renderShiftReqs(r, list){
 let RO = null, roOpen = false, roDone = '';
 const roDraft = () => { try { return JSON.parse(store.get('roster') || '{}') || {}; } catch (e){ return {}; } };
 const roSave = () => store.set('roster', JSON.stringify({text:RO.text, names:RO.names, fix:RO.fix, oks:RO.oks, reason:RO.reason}));
-const NEED = {missing:'Not in your list. Choose the shift.', time:'I cannot read the time. Choose the shift.', leave:'Leave: asked 2 weeks before, or less?', twice:'Written twice that day. Choose the shift.',
+const NEED = {missing:'Not in your list. Choose the shift.', time:'This time is wrong or not clear. Choose the shift.', leave:'Leave: asked 2 weeks before, or less?', twice:'Written twice that day. Choose the shift.',
   nocell:'No place in the Sheet for this day.', notyours:'Not in your branch. Ask the boss to add your branch in Staff.', taken:'Already works at another branch that day. Ask that boss.'};
 function renderRoster(){
   const el = $('#b-roster'), sc = cache.get('schedule'), d = cache.get('dashboard');
