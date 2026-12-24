@@ -220,6 +220,23 @@
   .freq { border-top:1px solid var(--line); padding:12px 0; } .freq:first-child { border-top:0; padding-top:0; }
   .freq .btns { display:flex; gap:8px; margin-top:10px; } .freq .btns .btn { margin:0; flex:1; padding:11px; font-size:15px; }
   .btn.no { background:#FF5A4F26; color:#FF8E86; border:1px solid #FF5A4F55; }
+  /* 直接在 App 排班 */
+  .ro-two { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 14px; } .ro-two .btn { margin:0; padding:12px 6px; font-size:15px; }
+  .rw-nav { display:flex; align-items:center; justify-content:space-between; margin-top:12px; font-size:17px; } .rw-nav button { width:48px; height:44px; border-radius:12px; border:1px solid var(--line); background:#ffffff0d; color:var(--text); font-size:22px; } .rw-nav button:disabled { opacity:.3; }
+  .rw-seg { display:grid; grid-template-columns:1fr 1fr; gap:4px; background:#0F0F12; border:1px solid var(--line); border-radius:12px; padding:4px; margin-top:12px; } .rw-seg button { min-height:44px; border:0; border-radius:9px; background:transparent; color:var(--mute); font-size:15px; font-weight:800; } .rw-seg button.on { background:var(--orange); color:#111; }
+  .rw-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; margin:0 0 12px; } .rw-days button { border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:12px; padding:7px 0; font-size:17px; font-weight:800; min-height:58px; }
+  .rw-days small { display:block; font-size:11px; color:var(--mute); font-weight:700; } .rw-days i { display:block; width:7px; height:7px; border-radius:50%; margin:3px auto 0; background:transparent; } .rw-days i.r { background:#FF5A4F; } .rw-days i.g { background:#2FBF71; } .rw-days button.on { border-color:var(--orange); color:var(--orange); background:#FF8A0018; } .rw-days button:disabled { opacity:.35; }
+  .rw-c { padding:14px; } .rw-time { font-size:18px; } .rw-tag { font-size:12px; font-weight:800; border-radius:20px; padding:4px 11px; } .rw-tag.day { background:#2FBF7126; color:#6FE0A3; } .rw-tag.night { background:#3E7BFA2b; color:#8FB6FF; } .rw-tag.ot { background:#19B8C22b; color:#6FDFE6; }
+  .rw-p { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); margin-top:8px; } .rw-p + .rw-p { margin-top:0; } .rw-p .nm { flex:1; min-width:0; font-weight:700; } .rw-p .av { width:34px; height:34px; border-radius:50%; background:#ffffff14; display:grid; place-items:center; font-weight:800; flex:none; }
+  .rw-p .x { width:44px; height:44px; border:0; background:transparent; color:var(--mute); font-size:18px; flex:none; } .rw-t { display:block; border:0; background:transparent; color:var(--orange); font-size:14px; font-weight:700; padding:6px 0; text-decoration:underline; } .rw-t:disabled { color:var(--mute); text-decoration:none; } .rw-p.bad .nm { color:#FF8E86; } .rw-p .flag { font-weight:600; }
+  .rw-add { width:100%; min-height:44px; border:1px solid #ffffff2b; background:transparent; color:var(--mute); border-radius:22px; font-size:15px; font-weight:700; margin-top:8px; }
+  .rw-pick { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; } .rw-pick button { min-height:44px; padding:6px 14px; border-radius:12px; border:1px solid var(--orange); background:#FF8A0018; color:var(--text); font-size:15px; font-weight:700; } .rw-pick small { display:block; color:var(--mute); font-size:11px; }
+  .rw-b { display:flex; gap:6px; flex:none; } .rw-b button, .rw-b select { min-height:44px; border-radius:10px; border:1px solid var(--line); background:#ffffff0d; color:var(--mute); font-size:14px; font-weight:700; padding:0 12px; } .rw-b select { width:92px; padding:0 8px; } .rw-b .on { border-color:var(--orange); color:var(--orange); }
+  .rw-ask { font-size:12px; color:#FFB454; font-weight:600; } .rw-copy { display:flex; align-items:center; gap:10px; margin:0 2px 14px; color:var(--mute); font-size:14px; } .rw-copy label { flex:none; margin:0; } .rw-copy select, .rw-lvs { flex:1; min-width:0; width:100%; min-height:44px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font-size:15px; padding:0 10px; }
+  .rw-br { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-bottom:10px; } .rw-br button { min-height:44px; border-radius:10px; border:1px solid var(--line); background:#ffffff0d; color:var(--text); font-size:13px; font-weight:800; padding:0 2px; } .rw-br button.on { background:var(--orange); border-color:var(--orange); color:#111; }
+  .rw-g { display:grid; grid-template-columns:54px repeat(7,minmax(0,1fr)); gap:3px; align-items:center; margin:12px -13px 0; } .rw-g .h { text-align:center; font-size:11px; color:var(--mute); } .rw-g .h b { display:block; font-size:14px; color:var(--text); } .rw-g .nm { font-size:12px; font-weight:700; line-height:1.15; overflow:hidden; text-overflow:ellipsis; max-height:44px; } .rw-g .nm small { display:block; color:var(--mute); font-size:10px; }
+  .rw-g button { height:44px; min-width:0; padding:0; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--mute); font-size:12px; font-weight:800; letter-spacing:-.3px; overflow-wrap:anywhere; line-height:1.1; } .rw-g .day { background:#2FBF7126; color:#6FE0A3; } .rw-g .night { background:#3E7BFA2b; color:#8FB6FF; } .rw-g .ot { background:#19B8C22b; color:#6FDFE6; } .rw-g .lv { background:#FFB45426; color:#FFB454; } .rw-g .miss { border-color:#FF5A4F99; color:#FF8E86; } .rw-g .lock { opacity:.55; border-style:dashed; } .rw-g .ask { border-bottom:3px solid #FFB454; }
+  .rw-g .cv { text-align:center; font-weight:800; font-size:13px; color:#6FE0A3; padding:5px 0; border-radius:6px; } .rw-g .cv.low { background:#FFB45433; color:#FFB454; }
   .bfix { margin-top:10px; padding:12px; border-radius:12px; background:#0F0F12; border:1px solid var(--line); }
   .bfix .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .bfix label { margin:0 0 4px; font-size:12px; }
   /* 申请假期（老板 2026-12-21）*/
@@ -361,7 +378,7 @@
         <div id="s-next"></div>
       </div>
     </div>
-    <div id="t-sched" class="hide"><div id="sched"></div></div>
+    <div id="t-sched" class="hide"><div id="s-roster"></div><div id="sched"></div></div>
     <div id="t-leave" class="hide"><div id="leave"><p class="mute">Loading…</p></div></div>
     <div id="t-claim" class="hide"><div id="claim"><p class="mute">Loading…</p></div></div>
     <div id="t-me" class="hide"><div id="mine"><p class="mute">Loading…</p></div></div>
@@ -490,7 +507,7 @@ $('#b-login').onclick = () => {
     store.set('in', '1'); $('#pin').value = $('#pin2').value = ''; start();
   }).catch(e => { $('#b-login').disabled = false; netError($('#login-msg'))(e); });
 };
-$('#logout').onclick = () => { if (store.get('push')){ call('pushOff').catch(() => {}); store.del('push'); } store.del('in'); cache.clear(); $('#pin-box').classList.add('hide'); $('#b-next').classList.remove('hide'); $('#phone').readOnly = false; $('#phone').value = store.get('phone'); show('v-login'); };
+$('#logout').onclick = () => { if (store.get('push')){ call('pushOff').catch(() => {}); store.del('push'); } store.del('in'); cache.clear(); RO = RW = null; roOpen = ''; $('#pin-box').classList.add('hide'); $('#b-next').classList.remove('hide'); $('#phone').readOnly = false; $('#phone').value = store.get('phone'); show('v-login'); };
 
 /* ---------- 员工 ---------- */
 let me = null;
@@ -750,7 +767,7 @@ function renderBranchBar(r){
 function loadSchedule(el, myName){
   const old = cache.get('schedule');
   if (old) renderSchedule(el, old, myName); else el.innerHTML = '<p class="mute">Loading…</p>';
-  call('schedule').then(r => { if (loginAgain(r)) return; if (!r.ok) el.innerHTML = `<p class="flag">${esc(r.error)}</p>`; else { cache.set('schedule', r); if (!el.querySelector('.bfix')) renderSchedule(el, r, myName); if (r.role === 'boss') renderRoster(); } })
+  call('schedule').then(r => { if (loginAgain(r)) return; if (!r.ok) el.innerHTML = `<p class="flag">${esc(r.error)}</p>`; else { cache.set('schedule', r); if (!el.querySelector('.bfix')) renderSchedule(el, r, myName); if (!(roOpen && roHost().el.innerHTML)) renderRoster(); } })
     .catch(e => { if (!old) el.innerHTML = '<p class="flag">No connection.</p>'; });
 }
 document.querySelectorAll('#v-staff .tabs button').forEach(b => b.onclick = () => {
@@ -762,7 +779,7 @@ document.querySelectorAll('#v-staff .tabs button').forEach(b => b.onclick = () =
   $('#t-claim').classList.toggle('hide', b.dataset.tab !== 'claim');
   if (b.dataset.tab === 'claim') loadClaim($('#claim'));
   if (b.dataset.tab === 'leave') loadLeave();
-  if (b.dataset.tab === 'sched'){ delete $('#sched').dataset.sel; loadSchedule($('#sched'), me && me.name); }
+  if (b.dataset.tab === 'sched'){ delete $('#sched').dataset.sel; if (!roOpen){ roDone = ''; renderRoster(); } loadSchedule($('#sched'), me && me.name); }
   if (b.dataset.tab === 'me') loadMine();
   window.scrollTo(0, 0);
 });
@@ -1351,7 +1368,9 @@ function renderStaffForm(m, x){
     <div class="hint">Only for a phone that cannot get notifications. Notifications now: ${x.push === 'on' ? 'on' : 'off'}.</div>` : ''}
     ${!isNew && x.role === 'staff' && x.type !== 'wfh' && x.active ? `<label class="chk"><input type="checkbox" id="f-claim"${x.canClaim ? ' checked' : ''}> Can send claims (shop purchases)</label>
     <label class="chk"><input type="checkbox" id="f-petty"${x.petty ? ' checked' : ''}> Keeps the petty cash of this shop</label>
-    <div class="hint">Only one person per shop keeps the petty cash. These two are saved at once.</div>` : ''}
+    <div class="hint">Only one person per shop keeps the petty cash.</div>
+    <label class="chk"><input type="checkbox" id="f-roster"${x.canRoster ? ' checked' : ''}> Can make the roster (supervisor)</label>
+    <div class="hint">For ${esc(titleCase(x.branch))}, from tomorrow on. You get a notification when they publish. These three are saved at once.</div>` : ''}
     <div class="msg" id="f-msg"></div>
     <p class="mute">Changes also go into the Staff tab of the Google Sheet within 5 minutes.${isNew ? ' The new staff logs in with this phone number and sets a PIN.' : ''}</p></div>`;
   $('#f-back').onclick = () => { editing = null; renderStaffList(); };
@@ -1396,6 +1415,14 @@ function renderStaffForm(m, x){
     catch (e){ undo(); netError($('#f-msg'))(e); }
     fc.disabled = fp.disabled = false;
   });
+  const fr = $('#f-roster');
+  if (fr) fr.onchange = async () => {
+    fr.disabled = true;
+    try { const r = await call('rosterAllow', {id:x.id, can:fr.checked}); if (loginAgain(r)) return;
+      if (r.ok){ x.canRoster = fr.checked; msg($('#f-msg'), 'Saved.', true); loadManage2(); } else { fr.checked = !fr.checked; msg($('#f-msg'), r.error); } }
+    catch (e){ fr.checked = !fr.checked; netError($('#f-msg'))(e); }
+    fr.disabled = false;
+  };
   const rs = $('#f-reset');
   if (rs) rs.onclick = () => {
     if (!confirm(`Reset ${x.name}? They must set a new PIN on their phone.`)) return;
@@ -1629,20 +1656,174 @@ function renderShiftReqs(r, list){
     catch (e){ box.querySelectorAll('button').forEach(y => y.disabled = false); netError(mm)(e); }
   });
 }
+/* ---------- 直接在 App 排班（老板 2026-12-24）----------
+   Day = 一天一天排，每个班次一张卡（一打开就是这个）；Week = 整个星期一张表，先选班次再点格子（排得快）。两边同一份草稿。
+   草稿自动存在云端，员工看不到；按 Check and publish → 跟贴列表同一个检查画面（renderRoster）。 */
+let RW = null;
+const RW_SLOTS = [['11:30', '20:30', 'Day'], ['13:30', '22:30', 'Day'], ['13:30', '01:30', 'OT'], ['17:00', '02:00', 'Night'], ['18:00', '03:00', 'Night']];
+const RW_CLS = {Day:'day', Night:'night', OT:'ot'}, minOf = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const isW = v => !!v && (v.type === 'WORK' || v.type === 'OT');
+const spanOf = v => { const a = minOf(v.start); let b = minOf(v.end); if (b <= a) b += 1440; return [a, b]; };
+const slotOf = v => isW(v) && v.start ? RW_SLOTS.findIndex(s => s[0] === v.start && s[1] === v.end) : -1;
+const rwEff = id => RW.draft[id] || RW.g.cells[id] || {};
+const rwLock = id => { const c = RW.g.cells[id] || {}; return c.lock || (c.at && !RW.draft[id] ? 'away' : ''); };
+const rwShift = (p, start, end) => { const [a, b] = spanOf({start, end}); return {type: !p.part && b - a === 720 ? 'OT' : 'WORK', start, end}; };
+const timeText = v => v.start ? `${t12(v.start)} – ${t12(v.end)}` : v.type === 'OT' ? 'OT' : 'Work';
+const LV_SHORT = {'LEAVE >2':'Leave (2 weeks notice)', 'LEAVE <2':'Leave (short notice)', MC:'MC', 'MC NO SLIP':'MC, no slip', 'HOSPITAL MC':'Hospital MC', UNPAID:'Unpaid leave'};
+function rwSet(id, v){
+  if (rwLock(id)) return;
+  const c = RW.g.cells[id] || {};
+  if (!v || (v.type === c.type && (v.start || '') === (c.start || '') && (v.end || '') === (c.end || ''))) delete RW.draft[id]; else RW.draft[id] = v;
+  RW.dirty = true; RW.note = ''; clearTimeout(RW.timer); RW.timer = setTimeout(rwSave, 500); rwState('Saving…');
+}
+const rwState = t => { RW.st = t; const x = $('#rw-st'); if (x) x.textContent = t; };
+// 一次只存一个；存的时候又改了 → 存完再存一次
+function rwSave(){
+  clearTimeout(RW.timer);
+  if (RW.job) return RW.job;
+  if (!RW.dirty) return Promise.resolve(true);
+  const w = RW; w.dirty = false;
+  w.job = call('rosterDraft', {branch:w.g.branch, monday:w.g.monday, cells:w.draft, rev:w.rev}).then(async q => {
+    w.job = null; if (loginAgain(q) || RW !== w) return false;
+    if (q.ok){ w.rev = q.rev; if (w.dirty) return rwSave(); rwState('Draft saved'); return true; }
+    if (q.again){ alert(q.error); await rwLoad(w.g.branch, w.g.monday); return false; }
+    w.dirty = true; rwState('Not saved'); alert(q.error); return false;
+  }).catch(() => { w.job = null; w.dirty = true; if (RW === w) rwState('Not saved: no connection'); return false; });
+  return w.job;
+}
+async function rwLoad(branch, monday){
+  const {el} = roHost(), old = RW; if (!old) el.innerHTML = '<p class="mute">Loading…</p>';
+  try {
+    const g = await call('rosterGrid', {branch, monday}); if (loginAgain(g)) return;
+    if (!g.ok){ roOpen = ''; RW = null; renderRoster(); return alert(g.error); }
+    const open = g.dates.find(d => d >= g.from) || g.dates[6];
+    RW = {g, draft:g.draft.cells, rev:g.draft.rev, view: store.get('rwview') === 'week' ? 'week' : 'day', date: old && g.dates.includes(old.date) && old.date >= g.from ? old.date : open, brush:'1',
+      other:{start:'14:00', end:'20:00'}, leave:'LEAVE >2', add:'', st: g.draft.rev ? 'Draft saved' : '', note:'', oks:[], reason:''};
+    RO = null; renderRoster(); window.scrollTo(0, 0);
+  } catch (e){ if (!old){ roOpen = ''; renderRoster(); } alert('No connection. Please try again.'); }
+}
+// 换星期 / 分行 / 关掉之前先存好
+async function rwLeave(go){ if (RW.dirty || RW.job){ if (!await rwSave()){ if (RW && RW.dirty && !confirm('The last change is not saved. Leave anyway?')) return; if (!RW || !RW.dirty) return; } } go(); }
+const rwCover = date => { let early = 0, late = 0; RW.g.people.forEach(p => { const id = `${p.key}|${date}`, v = rwEff(id); if (!isW(v) || !v.start || (v.at && !RW.draft[id])) return; const [a, b] = spanOf(v); if (a < RW.g.min.before) early++; if (b > RW.g.min.after) late++; }); return {early, late}; };
+const rwMissing = date => RW.g.people.filter(p => !p.home && !p.extra && !p.part && !rwEff(`${p.key}|${date}`).type);
+const rwTag = p => `${p.pb ? ' <span class="mute">PB</span>' : ''}${p.part ? ' <span class="mute">PT</span>' : ''}${p.home ? ` <span class="mute">from ${esc(shortBr(p.home))}</span>` : ''}`;
+const cleanName = p => p.name.replace(/\s*\((PB|PT)\)/i, '');
+const rwAsk = c => c && c.ask ? `<div class="rw-ask">Asked for leave: ${esc(c.ask)}</div>` : '';
+
+function rwDay(){
+  const g = RW.g, date = RW.date, idOf = p => `${p.key}|${date}`, here = p => { const v = rwEff(idOf(p)); return isW(v) && !(v.at && !RW.draft[idOf(p)]); };
+  const working = g.people.filter(here), slot = p => { const i = slotOf(rwEff(idOf(p))); return p.part ? -1 : i; };
+  const lockT = {in:'Clocked in', past:'Over'}, free = part => g.people.filter(p => !here(p) && !rwLock(idOf(p)) && (part === null || !!p.part === part));
+  const line = (p, time) => { const l = rwLock(idOf(p)); return `<div class="rw-p"><span class="av">${esc(cleanName(p).charAt(0))}</span><span class="nm">${esc(cleanName(p))}${rwTag(p)}${time ? `<button class="rw-t" data-oe="${esc(p.key)}"${l ? ' disabled' : ''}>${esc(timeText(rwEff(idOf(p))))}</button>` : ''}${rwAsk(g.cells[idOf(p)])}</span>
+      ${l ? `<span class="mute">${lockT[l] || ''}</span>` : `<button class="x" data-rm="${esc(p.key)}" aria-label="Remove ${esc(p.name)}">✕</button>`}</div>`; };
+  const pick = i => { const L = free(false); return `<div class="rw-pick">${L.length ? L.map(p => { const v = rwEff(idOf(p)); return `<button data-put="${esc(p.key)}" data-slot="${i}">${esc(cleanName(p))}${p.home ? ` (${esc(shortBr(p.home))})` : ''}${v.type ? `<small>${esc(v.type)}</small>` : ''}</button>`; }).join('') : '<span class="mute">Everyone is already placed.</span>'}</div>`; };
+  const cards = RW_SLOTS.map((s, i) => { const L = working.filter(p => slot(p) === i), open = RW.add === 's' + i;
+    return `<div class="card rw-c" data-card="${i}"><div class="row"><b class="rw-time">${t12(s[0])} – ${t12(s[1])}</b><span class="rw-tag ${RW_CLS[s[2]]}">${s[2]}</span></div>
+      ${L.map(p => line(p)).join('')}<button class="rw-add" data-add="s${i}">${open ? 'Done' : '+ Add employee'}</button>${open ? pick(i) : ''}</div>`; }).join('');
+  const oth = working.filter(p => slot(p) < 0), oOpen = RW.add === 'o', who = g.people.find(p => p.key === RW.who), oL = [...(who && here(who) ? [who] : []), ...free(true), ...free(false)];
+  const other = `<div class="card rw-c" data-card="o"><div class="row"><b class="rw-time">Part-time and other times</b></div>${oth.map(p => line(p, true)).join('')}
+      <button class="rw-add" data-add="o">${oOpen ? 'Close' : '+ Add employee'}</button>${oOpen ? `<div class="bfix"><label>Who?</label><select id="rw-who"><option value="">Choose…</option>${oL.map(p => `<option value="${esc(p.key)}"${p.key === RW.who ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+        ${who ? shiftFields(here(who) ? rwEff(idOf(who)) : {}, {part:who.part}) + '<button class="btn" id="rw-ok" style="margin-top:10px">Save</button><div class="msg" id="rw-msg"></div>' : ''}</div>` : ''}</div>`;
+  const rest = g.people.filter(p => !here(p) && (!p.home || (g.cells[idOf(p)] || {}).at)), miss = rwMissing(date);
+  const no = p => { const id = idOf(p), v = rwEff(id), l = rwLock(id), bad = !v.type && !p.part && !p.extra;
+    const state = l === 'leave' ? `<span class="mute">🔒 ${esc(LV_SHORT[v.type] || v.type)}, approved</span>` : l === 'away' ? `<span class="mute">At ${esc(shortBr(v.at))}${v.start ? ', ' + esc(timeText(v)) : ''}</span>` : l ? `<span class="mute">${esc(LV_SHORT[v.type] || v.type || '—')}</span>`
+      : `<span class="rw-b"><button data-off="${esc(p.key)}" class="${v.type === 'OFF' ? 'on' : ''}">OFF</button><select data-lv="${esc(p.key)}" class="${LV_SHORT[v.type] ? 'on' : ''}" aria-label="Leave or MC for ${esc(p.name)}"><option value="">Leave…</option>${Object.entries(LV_SHORT).map(([k, t]) => `<option value="${esc(k)}"${k === v.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></span>`;
+    return `<div class="rw-p${bad ? ' bad' : ''}"><span class="nm">${esc(cleanName(p))}${rwTag(p)}${bad ? '<div class="flag">Choose a shift, or OFF</div>' : !v.type && p.part ? '<div class="mute" style="font-size:12px">Left empty = OFF</div>' : ''}${rwAsk(g.cells[id])}</span>${state}</div>`; };
+  const c = rwCover(date), low = [c.early < g.min.early ? `Day shift: ${c.early} of ${g.min.early}` : '', c.late < g.min.late ? `Night shift: ${c.late} of ${g.min.late}` : ''].filter(Boolean);
+  return `<div class="rw-days">${g.dates.map(d => { const m = d >= g.from && rwMissing(d).length; return `<button data-d="${d}" class="${d === date ? 'on' : ''}"${d < g.from ? ' disabled' : ''}><small>${DAY[new Date(d + 'T00:00:00').getDay()].slice(0, 3)}</small>${Number(d.slice(8))}<i class="${d < g.from ? '' : m ? 'r' : 'g'}"></i></button>`; }).join('')}</div>
+    <div class="warn${low.length ? '' : ' hide'}" id="rw-low" style="margin:0 0 12px"><b>Not enough people.</b> ${low.join('. ')}.</div>
+    ${cards}${other}<div class="card rw-c" data-card="n"><div class="row"><b class="rw-time">Not working</b>${miss.length > 1 ? '<button class="btn light mini" id="rw-alloff" style="margin:0">All others OFF</button>' : ''}</div>${rest.map(no).join('') || '<p class="mute" style="margin:6px 0 0">Nobody</p>'}</div>
+    <div class="rw-copy"><label for="rw-to">Copy this day to</label><select id="rw-to"><option value="">Choose a day…</option>${g.dates.filter(d => d >= g.from && d !== date).map(d => `<option value="${d}">${esc(niceDate(d))}</option>`).join('')}</select></div>`;
+}
+const hr = t => { const [h, m] = t.split(':').map(Number); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : ''); };
+const SLOT_L = ['11:30', '1:30', 'OT', '5pm', '6pm'], LV_L = {OFF:'OFF', 'LEAVE >2':'LV >2', 'LEAVE <2':'LV <2', MC:'MC', 'MC NO SLIP':'MC ns', 'HOSPITAL MC':'H MC', UNPAID:'UP'};
+function rwWeek(){
+  const g = RW.g, B = RW.brush;
+  const lab = (p, id) => { const v = rwEff(id), l = rwLock(id), i = slotOf(v); if (l === 'away') return ['away', shortBr(v.at)]; if (!v.type) return p.part || p.extra || p.home ? ['', '·'] : ['miss', '?'];
+    if (!isW(v)) return [v.type === 'OFF' ? 'off' : 'lv', LV_L[v.type] || v.type]; if (!v.start) return ['day', v.type]; if (i >= 0) return [RW_CLS[RW_SLOTS[i][2]], SLOT_L[i]]; return [spanOf(v)[1] > g.min.after ? 'night' : 'day', `${hr(v.start)}–${hr(v.end)}`]; };
+  const br = [...SLOT_L.map((t, i) => [String(i), t]), ['off', 'OFF'], ['other', 'Other time'], ['lv', 'Leave / MC']];
+  const cov = (k, t, min) => `<span class="nm mute">${t}</span>${g.dates.map(d => { if (d < g.from) return '<span class="cv"></span>'; const c = rwCover(d)[k]; return `<span class="cv ${c < min ? 'low' : ''}" data-cv="${k}|${d}">${c}</span>`; }).join('')}`;
+  return `<div class="card"><p class="mute" style="margin:0 0 10px"><b style="color:var(--text)">1.</b> Choose a shift. <b style="color:var(--text)">2.</b> Tap the boxes. Tap again to undo.</p>
+      <div class="rw-br">${br.map(([k, t]) => `<button data-b="${k}" class="${k === B ? 'on' : ''}">${t}</button>`).join('')}</div>
+      ${B === 'other' ? `<div class="bfix" id="rw-of">${shiftFields(RW.other, {part:true})}</div>` : B === 'lv' ? `<select id="rw-lv" class="rw-lvs">${Object.entries(LV_SHORT).map(([k, t]) => `<option value="${esc(k)}"${k === RW.leave ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
+      <div class="rw-g"><span></span>${g.dates.map(d => `<span class="h">${DAY[new Date(d + 'T00:00:00').getDay()].slice(0, 3)}<b>${Number(d.slice(8))}</b></span>`).join('')}
+      ${g.people.map(p => `<span class="nm">${esc(cleanName(p))}${p.part ? '<small>PT</small>' : p.pb ? '<small>PB</small>' : ''}${p.home ? `<small>${esc(shortBr(p.home))}</small>` : ''}</span>${g.dates.map(d => { const id = `${p.key}|${d}`, [c, t] = lab(p, id), l = rwLock(id); return `<button data-c="${esc(id)}" class="${c}${l ? ' lock' : ''}${(g.cells[id] || {}).ask ? ' ask' : ''}"${l || d < g.from ? ' disabled' : ''} aria-label="${esc(p.name)} ${esc(shortDate(d))}: ${esc(t === '?' ? 'not filled in' : t)}">${esc(t)}</button>`; }).join('')}`).join('')}
+      ${cov('early', 'Day', g.min.early)}${cov('late', 'Night', g.min.late)}</div>
+      <p class="mute" style="font-size:12px;margin:10px 0 0">Last two lines: people on the day shift (at least ${g.min.early}) and the night shift (at least ${g.min.late}). An orange line on a box means the person asked for leave that day.</p></div>`;
+}
+function renderWeek(el){
+  const g = RW.g, y = window.scrollY, miss = g.dates.filter(d => d >= g.from).reduce((n, d) => n + rwMissing(d).length, 0), chg = Object.keys(RW.draft).length;
+  el.innerHTML = `<div class="card rw-h"><div class="row"><h2 style="margin:0">Roster</h2><button class="btn light mini" id="rw-close" style="margin:0">Close</button></div>
+      ${g.branches.length > 1 ? `<div class="branchbar" style="margin:10px 0 0">${g.branches.map(b => `<button data-rb="${esc(b)}" class="${b === g.branch ? 'on' : ''}">${esc(titleCase(b))}</button>`).join('')}</div>` : `<div class="mute">${esc(titleCase(g.branch))}</div>`}
+      <div class="rw-nav"><button id="rw-prev" aria-label="Previous week"${g.monday <= g.first ? ' disabled' : ''}>‹</button><b>${esc(shortDate(g.monday))} – ${esc(shortDate(g.dates[6]))}</b><button id="rw-next" aria-label="Next week"${g.monday >= g.last ? ' disabled' : ''}>›</button></div>
+      <div class="rw-seg"><button data-v="day" class="${RW.view === 'day' ? 'on' : ''}">Day</button><button data-v="week" class="${RW.view === 'week' ? 'on' : ''}">Week</button></div>
+      <button class="btn light" id="rw-last" style="margin-top:10px">Copy last week</button><div class="mute" id="rw-note" style="font-size:13px">${esc(RW.note || 'Copies the working times and OFF. Leave and MC are not copied.')}</div>
+      ${g.noTab.length ? `<div class="warn bad">The Google Sheet has no place yet for ${g.noTab.map(d => esc(shortDate(d))).join(', ')}. Please make the month tab first.</div>` : ''}
+      ${g.noBlock.length ? `<div class="mute" style="font-size:13px;margin-top:8px">Not in the Sheet, so not scheduled: ${esc(g.noBlock.join(', '))}</div>` : ''}</div>
+    ${RW.view === 'week' ? rwWeek() : rwDay()}
+    <div class="card"><button class="btn" id="rw-check" style="margin:0">Check and publish</button><p class="mute" style="font-size:13px;margin:8px 0 0">${miss ? `<b class="pen" id="rw-miss">${miss} not filled in.</b> ` : ''}Staff see nothing until you publish. <span id="rw-st">${esc(RW.st)}</span></p></div>`;
+  window.scrollTo(0, y);
+  const draw = () => renderWeek(el), P = k => g.people.find(p => p.key === k), id = k => `${k}|${RW.date}`, on = (q, f) => el.querySelectorAll(q).forEach(b => b.onclick = () => f(b));
+  $('#rw-close').onclick = () => rwLeave(() => { RW = null; RO = null; roOpen = ''; renderRoster(); });
+  on('[data-rb]', b => rwLeave(() => rwLoad(b.dataset.rb, g.monday)));
+  $('#rw-prev').onclick = () => rwLeave(() => rwLoad(g.branch, addDay(g.monday, -7))); $('#rw-next').onclick = () => rwLeave(() => rwLoad(g.branch, addDay(g.monday, 7)));
+  on('[data-v]', b => { RW.view = b.dataset.v; store.set('rwview', RW.view); draw(); });
+  $('#rw-last').onclick = () => { let n = 0; Object.entries(g.prev).forEach(([k, v]) => { if (k.slice(k.lastIndexOf('|') + 1) < g.from || rwLock(k) || rwEff(k).type) return; rwSet(k, v); n++; });
+    RW.note = n ? `Copied ${n} boxes from last week. Please check them.` : 'Nothing to copy: all boxes are filled, or last week is empty.'; draw(); };
+  $('#rw-check').onclick = rwCheck;
+  if (RW.view === 'week'){
+    on('[data-b]', b => { RW.brush = b.dataset.b; draw(); });
+    if ($('#rw-lv')) $('#rw-lv').onchange = e => { RW.leave = e.target.value; };
+    const f = $('#rw-of'); let get = null; if (f) get = bindFields(f, true);
+    on('[data-c]', b => {
+      const k = b.dataset.c, p = P(k.slice(0, k.lastIndexOf('|'))), B = RW.brush; let v;
+      if (B === 'off' || B === 'lv'){ if (p.home && !rwEff(k).type) return; v = {type: B === 'off' ? 'OFF' : RW.leave}; }
+      else if (B === 'other'){ const x = get(); if (!x.start || !x.end) return alert('Please enter the start and end time first.'); RW.other = {start:x.start, end:x.end}; v = rwShift(p, x.start, x.end); }
+      else v = rwShift(p, RW_SLOTS[B][0], RW_SLOTS[B][1]);
+      const now = RW.draft[k]; if (get){ const x = get(); if (x.start && x.end) RW.other = {start:x.start, end:x.end}; }
+      rwSet(k, now && now.type === v.type && now.start === v.start && now.end === v.end ? null : v); draw();
+    });
+    return;
+  }
+  on('[data-d]', b => { RW.date = b.dataset.d; RW.add = ''; RW.who = ''; draw(); });
+  on('[data-add]', b => { RW.add = RW.add === b.dataset.add ? '' : b.dataset.add; RW.who = ''; draw(); });
+  on('[data-put]', b => { const s = RW_SLOTS[b.dataset.slot]; rwSet(id(b.dataset.put), rwShift(P(b.dataset.put), s[0], s[1])); draw(); });
+  // 拿掉：已经 Publish 的班 → 变 OFF；还没 Publish 的 → 变回空的
+  on('[data-rm]', b => { const k = id(b.dataset.rm); rwSet(k, isW(g.cells[k]) ? {type:'OFF'} : null); draw(); });
+  on('[data-off]', b => { const k = id(b.dataset.off); rwSet(k, (RW.draft[k] || {}).type === 'OFF' ? null : {type:'OFF'}); draw(); });
+  el.querySelectorAll('[data-lv]').forEach(s => s.onchange = () => { rwSet(id(s.dataset.lv), s.value ? {type:s.value} : null); draw(); });
+  on('[data-oe]', b => { RW.add = 'o'; RW.who = b.dataset.oe; draw(); });
+  if ($('#rw-alloff')) $('#rw-alloff').onclick = () => { rwMissing(RW.date).forEach(p => rwSet(id(p.key), {type:'OFF'})); draw(); };
+  if ($('#rw-who')) $('#rw-who').onchange = e => { RW.who = e.target.value; draw(); };
+  if ($('#rw-ok')){ const get = bindFields($('#rw-ok').closest('.bfix'), true); $('#rw-ok').onclick = () => { const v = get(); if (!v.start || !v.end) return msg($('#rw-msg'), 'Please enter the start and end time.'); const [a, b] = spanOf(v); if (b - a < 60 || b - a > 840) return msg($('#rw-msg'), 'Please check the time (1 to 14 hours).'); rwSet(id(RW.who), rwShift(P(RW.who), v.start, v.end)); RW.add = ''; RW.who = ''; draw(); }; }
+  // 复制这一天：只填还空着的
+  $('#rw-to').onchange = e => { const to = e.target.value; if (!to) return; let n = 0;
+    g.people.forEach(p => { const v = rwEff(id(p.key)), k = `${p.key}|${to}`; if (rwLock(id(p.key)) === 'away' || !(isW(v) && v.start || v.type === 'OFF') || rwEff(k).type || rwLock(k)) return; rwSet(k, {type:v.type, ...(v.start ? {start:v.start, end:v.end} : {})}); n++; });
+    RW.date = to; RW.add = ''; draw(); RW.note = n ? `Copied ${n} people to ${shortDate(to)}.` : `${shortDate(to)} is already filled in.`; $('#rw-note').textContent = RW.note; window.scrollTo(0, 0); };
+}
+async function rwCheck(){
+  const b = $('#rw-check'); if (b) b.disabled = true;
+  if (RW.dirty || RW.job){ await rwSave(); if (!RW) return; if (RW.dirty){ if (b) b.disabled = false; return; } }
+  RO = {week:true, names:{}, fix:{}, oks:RW.oks, reason:RW.reason, res:null}; await roRead(); if (RO && !RO.res){ RO = null; if (b) b.disabled = false; }
+}
 // 贴列表：RO = 正在做的（文字、确认过的、改过的记在手机，不小心关掉也还在）
-let RO = null, roOpen = false, roDone = '';
+let RO = null, roOpen = '', roDone = '';      // roOpen：'' / 'paste' / 'week'
+const roHost = () => $('#v-boss').classList.contains('hide') ? {el:$('#s-roster'), sched:$('#sched'), boss:false} : {el:$('#b-roster'), sched:$('#bsched'), boss:true};
+const roReq = () => RO.week ? {week:{branch:RW.g.branch, monday:RW.g.monday, cells:RW.draft}, oks:RO.oks} : {text:RO.text, branch:branchNow(cache.get('dashboard') || cache.get('schedule')), names:RO.names, fix:RO.fix, oks:RO.oks};
 const roDraft = () => { try { return JSON.parse(store.get('roster') || '{}') || {}; } catch (e){ return {}; } };
-const roSave = () => store.set('roster', JSON.stringify({text:RO.text, names:RO.names, fix:RO.fix, oks:RO.oks, reason:RO.reason}));
+const roSave = () => RO.week ? Object.assign(RW, {oks:RO.oks, reason:RO.reason}) : store.set('roster', JSON.stringify({text:RO.text, names:RO.names, fix:RO.fix, oks:RO.oks, reason:RO.reason}));
 const NEED = {missing:'Not in your list. Choose the shift.', time:'This time is wrong or not clear. Choose the shift.', leave:'Leave: asked 2 weeks before, or less?', twice:'Written twice that day. Choose the shift.',
-  nocell:'No place in the Sheet for this day.', notyours:'Not in your branch. Ask the boss to add your branch in Staff.', taken:'Already works at another branch that day. Ask that boss.'};
+  empty:'Not filled in. Choose the shift.', nocell:'No place in the Sheet for this day.', notyours:'Not in your branch. Ask the boss to add your branch in Staff.', taken:'Already works at another branch that day. Ask that boss.'};
 function renderRoster(){
-  const el = $('#b-roster'), sc = cache.get('schedule'), d = cache.get('dashboard');
-  if (!((sc && sc.role === 'boss') || (d && d.role === 'boss'))){ el.innerHTML = ''; return; }
-  $('#bsched').classList.toggle('hide', roOpen); $('#b-branch').style.display = roOpen ? 'none' : '';
+  const {el, sched, boss} = roHost(), sc = cache.get('schedule'), d = cache.get('dashboard');
+  if (!(boss ? (sc && sc.role === 'boss') || (d && d.role === 'boss') : (me && me.roster) || (sc && sc.canRoster))){ el.innerHTML = ''; roOpen = ''; sched.classList.remove('hide'); return; }
+  sched.classList.toggle('hide', !!roOpen); if (boss) $('#b-branch').style.display = roOpen ? 'none' : '';
+  if (roOpen === 'week' && !RO){ if (RW) renderWeek(el); return; }
   const bad = (sc && sc.failed) || [];
   if (!roOpen){
-    el.innerHTML = (roDone ? `<div class="warn" id="ro-done" style="margin-bottom:12px;color:#6FE0A3;background:#2FBF7118;border-color:#2FBF7155">${esc(roDone)}</div>` : '') + (bad.length ? `<div class="warn bad" style="margin-bottom:12px"><b>${bad.length} not written in the Sheet:</b> ${bad.slice(0, 6).map(x => `${esc(x.name)} ${esc(shortDate(x.date))}${x.plan ? ' (original roster tab)' : ''}`).join(', ')}. Please write ${bad.length === 1 ? 'it' : 'them'} by hand.</div>` : '') + '<button class="btn" id="ro-open" style="margin:0 0 14px">Paste weekly roster</button>';
-    $('#ro-open').onclick = () => { roOpen = true; roDone = ''; if (!RO) RO = Object.assign({text:'', names:{}, fix:{}, oks:[], reason:''}, roDraft(), {res:null}); renderRoster(); };
+    el.innerHTML = (roDone ? `<div class="warn" id="ro-done" style="margin-bottom:12px;color:#6FE0A3;background:#2FBF7118;border-color:#2FBF7155">${esc(roDone)}</div>` : '') + (bad.length ? `<div class="warn bad" style="margin-bottom:12px"><b>${bad.length} not written in the Sheet:</b> ${bad.slice(0, 6).map(x => `${esc(x.name)} ${esc(shortDate(x.date))}${x.plan ? ' (original roster tab)' : ''}`).join(', ')}. Please write ${bad.length === 1 ? 'it' : 'them'} by hand.</div>` : '') + '<div class="ro-two"><button class="btn" id="ro-week">Make the roster</button><button class="btn light" id="ro-open">Paste weekly roster</button></div>';
+    $('#ro-week').onclick = () => { roOpen = 'week'; roDone = ''; RO = RW = null; renderRoster(); rwLoad(boss ? branchNow(d || sc) : '', ''); };
+    $('#ro-open').onclick = () => { roOpen = 'paste'; roDone = ''; if (!RO) RO = Object.assign({text:'', names:{}, fix:{}, oks:[], reason:''}, roDraft(), {res:null}); renderRoster(); };
     return;
   }
   const R = RO.res && RO.res.roster;
@@ -1652,7 +1833,7 @@ function renderRoster(){
       <button class="btn" id="ro-read">Read the list</button><button class="btn light" id="ro-close">Close</button><div class="msg" id="ro-msg"></div></div>`;
     $('#ro-text').value = RO.text;
     $('#ro-read').onclick = () => { const t = $('#ro-text').value; if (t !== RO.text) Object.assign(RO, {text:t, names:{}, fix:{}, oks:[], reason:''}); roRead(); };
-    $('#ro-close').onclick = () => { RO.text = $('#ro-text').value; roSave(); roOpen = false; renderRoster(); };
+    $('#ro-close').onclick = () => { RO.text = $('#ro-text').value; roSave(); roOpen = ''; renderRoster(); };
     return;
   }
   const ok = new Set(RO.oks), left = w => w.filter(x => !ok.has(x.k)), short = d => shortDate(d);
@@ -1668,20 +1849,20 @@ function renderRoster(){
       : item(ok.has(n.k) ? 'done' : '', `<b>“${esc(n.wrote)}” = ${esc(n.name)}?</b>`, ok.has(n.k) ? '' : 'Next time I will remember.', ok.has(n.k) ? '' : `<div class="bt">${okBtn([n.k])}<button class="btn light" data-chn="${esc(n.alias)}">Someone else</button></div>`)),
     ...rowsY.map(x => { const w = left(x.warn), done = !x.need && !w.length;
       return `<div data-row="${esc(x.id)}">` + item(x.need ? 'bad' : done ? 'done' : '', `<div class="row"><b>${esc(x.name)}</b><span class="mute">${esc(short(x.date))}</span></div><div>${x.need ? '' : `<b>${esc(val(x))}</b>`}${x.line ? ` <span class="mute">“${esc(x.line)}”</span>` : ''}</div>`,
-        esc(x.need ? NEED[x.need] || '' : x.warn.map(y => y.text).join(' ')), `<div class="bt">${!x.need && w.length ? okBtn(w.map(y => y.k)) : ''}${['notyours', 'taken', 'nocell'].includes(x.need) ? '<button class="btn light" data-skip="1">Skip this one</button>' : x.locked ? '' : `<button class="btn light" data-fix="1">${x.need ? 'Choose' : 'Change'}</button>`}</div>`) + '</div>'; })];
+        esc(x.need ? NEED[RO.week && x.need === 'missing' ? 'empty' : x.need] || '' : x.warn.map(y => y.text).join(' ')), `<div class="bt">${!x.need && w.length ? okBtn(w.map(y => y.k)) : ''}${['notyours', 'taken', 'nocell'].includes(x.need) ? '<button class="btn light" data-skip="1">Skip this one</button>' : x.locked ? '' : `<button class="btn light" data-fix="1">${x.need ? 'Choose' : 'Change'}</button>`}</div>`) + '</div>'; })];
   const dayRows = d => { const L = R.rows.filter(x => x.date === d.date), auto = L.filter(x => x.auto && !x.warn.length);
     return `<div class="rwk"><div class="rday">${esc(niceDate(d.date))}</div>${L.filter(x => !auto.includes(x)).map(x => `<div class="rl tap ${x.need ? 'r' : left(x.warn).length ? 'y' : ''}" data-jump="${esc(x.id)}"><span>${esc(x.name)}</span><span class="v">${esc(val(x))}${x.kind === 'change' ? `<span class="old">${esc(x.was)}</span>` : x.quiet ? '<span class="mute" style="font-size:12px;font-weight:400"> (kept)</span>' : ''}</span></div>`).join('')}
-      ${auto.length ? `<div class="mute" style="font-size:13px;margin-top:4px">OFF (part-time, not in your list): ${auto.map(x => esc(x.name)).join(', ')}</div>` : ''}</div>`; };
-  el.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${esc(titleCase(R.branch))}</h2><button class="btn light mini" id="ro-back" style="margin:0">Edit the list</button></div>
+      ${auto.length ? `<div class="mute" style="font-size:13px;margin-top:4px">OFF (part-time${RO.week ? '' : ', not in your list'}): ${auto.map(x => esc(x.name)).join(', ')}</div>` : ''}</div>`; };
+  el.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${esc(titleCase(R.branch))}</h2><button class="btn light mini" id="ro-back" style="margin:0">${RO.week ? '‹ Back' : 'Edit the list'}</button></div>
       <div class="mute" style="margin-top:4px">${R.monday ? `${esc(short(R.monday))} - ${esc(short(R.sunday))}` : ''}</div>
       ${R.errors.map(e => `<div class="warn bad">${esc(e)}</div>`).join('')}
       ${R.noBlock.length ? `<div class="mute" style="font-size:13px;margin-top:8px">Not in the Sheet, so not scheduled: ${esc(R.noBlock.join(', '))}</div>` : ''}
       ${R.errors.length ? '' : `<div class="mchips"><span class="mchip ${need ? 'n' : 'y'}">${need ? need + ' to fill' : 'All filled'}</span><span class="mchip ${warn ? 'n' : 'y'}" id="ro-left">${warn ? warn + ' to check' : 'All checked'}</span>${chg ? `<span class="mchip">${chg} changed</span>` : ''}</div>`}</div>
     ${checks.length ? `<div class="card"><h2>Check these</h2>${checks.join('')}</div>` : ''}
-    ${R.rows.length ? `<div class="card"><h2>The week</h2><p class="mute" style="margin-top:0">Tap a line to change it.</p>${R.days.filter(d => !d.past).map(dayRows).join('')}</div>` : ''}
+    ${roCover()}${R.rows.length ? `<div class="card"><h2>The week</h2><p class="mute" style="margin-top:0">Tap a line to change it.</p>${R.days.filter(d => !d.past).map(dayRows).join('')}</div>${roPeople(R)}` : ''}
     ${R.errors.length ? '' : `<div class="card">${chg ? `<label for="ro-why">Reason for the ${chg} changed shift${chg > 1 ? 's' : ''}</label><input id="ro-why" maxlength="200" placeholder="Staff will see this">` : ''}
-      <button class="btn" id="ro-pub"${need || warn || !wr ? ' disabled' : ''}>${wr ? 'Publish' : 'Nothing to publish'}</button><p class="mute" style="font-size:13px;margin-bottom:0">${need || warn ? 'Fill the red and check the yellow first.' : wr ? 'Staff get a notification. The Sheet is updated within 5 to 10 minutes.' : 'The schedule is already the same as this list.'}</p><div class="msg" id="ro-msg"></div></div>`}`;
-  $('#ro-back').onclick = () => { RO.res = null; renderRoster(); window.scrollTo(0, 0); };
+      <button class="btn" id="ro-pub"${need || warn || !wr ? ' disabled' : ''}>${wr ? 'Publish' : 'Nothing to publish'}</button><p class="mute" style="font-size:13px;margin-bottom:0">${need || warn ? 'Fill the red and check the yellow first.' : wr ? 'Staff get a notification. The Sheet is updated within 5 to 10 minutes.' : `The schedule is already the same${RO.week ? '' : ' as this list'}.`}</p><div class="msg" id="ro-msg"></div></div>`}`;
+  $('#ro-back').onclick = () => { if (RO.week) RO = null; else RO.res = null; renderRoster(); window.scrollTo(0, 0); };
   el.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { RO.oks.push(...JSON.parse(b.dataset.ok)); roSave(); renderRoster(); });
   el.querySelectorAll('[data-nm]').forEach(b => b.onchange = () => { if (!b.value) return; RO.names[b.dataset.nm] = b.value; roRead(); });
   el.querySelectorAll('[data-chn]').forEach(b => b.onclick = () => { b.closest('.bt').outerHTML = staffSel({alias:b.dataset.chn}); const x = el.querySelector(`[data-nm="${b.dataset.chn}"]`); if (x) x.onchange = () => { if (!x.value) return; RO.names[x.dataset.nm] = x.value; roRead(); }; });
@@ -1690,9 +1871,9 @@ function renderRoster(){
     if (!x || x.locked || ['notyours', 'taken', 'nocell'].includes(x.need)) return;
     after.insertAdjacentHTML('afterend', `<div class="bfix"><b>${esc(x.name)}, ${esc(short(x.date))}</b>${shiftFields({type:x.type || (x.need === 'leave' ? 'LEAVE >2' : ''), start:x.start, end:x.end}, {part:x.part, types:true})}<button class="btn sf-ok" style="margin-top:10px">Use this</button><div class="msg"></div></div>`);
     const f = after.nextElementSibling, get = bindFields(f, x.part);
-    f.querySelector('.sf-ok').onclick = () => { const v = get(); if (['WORK', 'OT'].includes(v.type) && !(v.start && v.end)) return msg(f.querySelector('.msg'), 'Please enter the start and end time.'); RO.fix[id] = {type:v.type, start:v.start, end:v.end}; roRead(); };
+    f.querySelector('.sf-ok').onclick = () => { const v = get(); if (['WORK', 'OT'].includes(v.type) && !(v.start && v.end)) return msg(f.querySelector('.msg'), 'Please enter the start and end time.'); if (RO.week) rwSet(id, ['WORK', 'OT'].includes(v.type) ? rwShift(x, v.start, v.end) : {type:v.type}); else RO.fix[id] = {type:v.type, start:v.start, end:v.end}; roRead(); };
   };
-  el.querySelectorAll('[data-row]').forEach(b => { const f = b.querySelector('[data-fix]'), k = b.querySelector('[data-skip]'); if (f) f.onclick = () => edit(b.dataset.row, b); if (k) k.onclick = () => { RO.fix[b.dataset.row] = {type:'SKIP'}; roRead(); }; });
+  el.querySelectorAll('[data-row]').forEach(b => { const f = b.querySelector('[data-fix]'), k = b.querySelector('[data-skip]'); if (f) f.onclick = () => edit(b.dataset.row, b); if (k) k.onclick = () => { if (RO.week) rwSet(b.dataset.row, null); else RO.fix[b.dataset.row] = {type:'SKIP'}; roRead(); }; });
   el.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => edit(b.dataset.jump, b));
   const why = $('#ro-why'); if (why){ why.value = RO.reason || ''; why.oninput = () => { RO.reason = why.value; roSave(); }; }
   const pub = $('#ro-pub'); if (pub) pub.onclick = async () => {
@@ -1700,21 +1881,35 @@ function renderRoster(){
     if (!confirm(`Publish ${titleCase(R.branch)}, ${short(R.monday)} - ${short(R.sunday)}?\n\nStaff will get a notification.`)) return;
     pub.disabled = true;
     try {
-      const q = await call('rosterPublish', {text:RO.text, branch:branchNow(d || sc), names:RO.names, fix:RO.fix, oks:RO.oks, reason:RO.reason, sig:RO.res.sig}); if (loginAgain(q)) return;
+      if (RO.week && (RW.dirty || RW.job) && !await rwSave()){ pub.disabled = false; return; }      // 草稿先存完，不然 Publish 之后又跑回来
+      const q = await call('rosterPublish', {...roReq(), reason:RO.reason, sig:RO.res.sig}); if (loginAgain(q)) return;
       if (!q.ok){ if (q.again){ RO.res = q; renderRoster(); alert(q.error); } else { pub.disabled = false; msg(mm, q.error); } return; }
-      RO = null; store.set('roster', ''); roOpen = false; $('#bsched').dataset.sel = R.days.find(x => !x.past).date; store.set('branch', R.branch); roDone = `Published. ${q.people} staff told.`;
-      renderBranchBar(d || sc); renderRoster(); loadSchedule($('#bsched')); window.scrollTo(0, 0);
+      if (!RO.week) store.set('roster', ''); RO = RW = null; roOpen = ''; sched.dataset.sel = R.days.find(x => !x.past).date; if (boss) store.set('branch', R.branch); roDone = `Published. ${q.people} staff told.`;
+      if (boss) renderBranchBar(d || sc); renderRoster(); loadSchedule(sched, boss ? undefined : me && me.name); window.scrollTo(0, 0);
     } catch (e){ pub.disabled = false; netError(mm)(e); }
   };
 }
+// 每天够不够人（早班 1、晚班 2）：只提醒，不挡
+function roCover(){
+  const L = RO.res.cover || [], m = RO.res.min; if (!L.length) return '';
+  return `<div class="card" id="ro-cover"><h2>Not enough people</h2>${L.map(x => `<div class="warn" style="margin-top:8px"><b>${esc(niceDate(x.date))}</b>: ${[x.early < m.early ? `day shift ${x.early} of ${m.early}` : '', x.late < m.late ? `night shift ${x.late} of ${m.late}` : ''].filter(Boolean).join(', ')}</div>`).join('')}<p class="mute" style="font-size:13px;margin-bottom:0">Only a reminder. You can still publish.</p></div>`;
+}
+// 每个人这个星期做几天、几个 OFF（兼职 = 几小时）
+function roPeople(R){
+  const by = new Map(), full = R.days.filter(d => !d.past).length === 7;
+  R.rows.forEach(x => { if (!by.has(x.key)) by.set(x.key, {name:x.name, part:x.part, work:0, off:0, lv:0, min:0}); const p = by.get(x.key), v = String(x.value || '');
+    if (/^(WORK|OT)\b/.test(v)){ p.work++; const t = v.match(/(\d+)(?::(\d+))?(am|pm)-(\d+)(?::(\d+))?(am|pm)/); if (t){ const at = (h, m, a) => (h % 12 + (a === 'pm' ? 12 : 0)) * 60 + Number(m || 0); let k = at(t[4], t[5], t[6]) - at(t[1], t[2], t[3]); if (k <= 0) k += 1440; p.min += k; } }
+    else if (/^OFF\b/.test(v)) p.off++; else if (v) p.lv++; });
+  return `<div class="card" id="ro-people"><h2>Each person</h2>${[...by.values()].map(p => `<div class="rl"><span>${esc(p.name)}</span><span class="v">${p.part ? `${p.work} shift${p.work === 1 ? '' : 's'}, ${Math.round(p.min / 6) / 10} hours` : `${p.work} work, ${p.off} OFF${p.lv ? `, ${p.lv} leave` : ''}`}${full && p.work === 7 ? '<span class="flag" style="display:block">No OFF day</span>' : ''}</span></div>`).join('')}</div>`;
+}
 async function roRead(){
-  const d = cache.get('dashboard') || cache.get('schedule'), mm = $('#ro-msg'), y = window.scrollY, first = !RO.res; roSave();
-  $('#b-roster').querySelectorAll('button').forEach(b => b.disabled = true);
+  const {el} = roHost(), mm = $('#ro-msg'), y = window.scrollY, first = !RO.res; roSave();
+  el.querySelectorAll('button').forEach(b => b.disabled = true);
   try {
-    const q = await call('rosterRead', {text:RO.text, branch:branchNow(d), names:RO.names, fix:RO.fix, oks:RO.oks}); if (loginAgain(q)) return;
-    if (!q.ok){ $('#b-roster').querySelectorAll('button').forEach(b => b.disabled = false); return mm ? msg(mm, q.error) : alert(q.error); }
+    const q = await call('rosterRead', roReq()); if (loginAgain(q)) return;
+    if (!q.ok){ el.querySelectorAll('button').forEach(b => b.disabled = false); return mm ? msg(mm, q.error) : alert(q.error); }
     RO.res = q; renderRoster(); window.scrollTo(0, first ? 0 : y);
-  } catch (e){ $('#b-roster').querySelectorAll('button').forEach(b => b.disabled = false); if (mm) netError(mm)(e); else alert('No connection.'); }
+  } catch (e){ el.querySelectorAll('button').forEach(b => b.disabled = false); if (mm) netError(mm)(e); else alert('No connection.'); }
 }
 
 /* ---------- 店内杂货 claim + petty cash（老板 2026-12-24）---------- */
