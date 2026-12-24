@@ -1300,7 +1300,22 @@ const Calc = (() => {
   function leaveEligible(emp, date){ return employmentOf(emp) === 'full' && isDate(emp.confirmed) && emp.confirmed <= date; }
   const MC_MAX = 7;
   // date 那天：今年累计的 AL、PH、MC、住院 MC 有几天，能不能用
+  // Notice period（emp.notice = {from, last, ap, mc, hmc}，老板 2026-12-24）：从 from 那天起不再累计，1 月 1 日也不刷新 → 停在 from 前一天的天数。
+  // 2027-01-01 或之前就开始的：2026 年的假期不在系统里 → 用填好的剩余天数 ap / mc / hmc
+  const noticeOn = (emp, date) => !!(emp && emp.notice && isDate(emp.notice.from) && date >= emp.notice.from);
+  const noticeManual = from => from <= LEAVE_FROM + '-01';
+  const dayBefore = d => { const [y, m, x] = d.split('-').map(Number), t = new Date(y, m - 1, x - 1); return isoDay(t.getFullYear(), t.getMonth() + 1, t.getDate()); };
+  // ym 那个月的余额要从哪个月开始算用了几天：平常 = 那年 1 月；notice 的人跨年不刷新 → 开始 notice 那年的 1 月
+  function leaveSince(emp, ym){
+    const y = noticeOn(emp, ym + '-01') ? dayBefore(emp.notice.from).slice(0, 4) : ym.slice(0, 4);
+    return y + '-01' > LEAVE_FROM ? y + '-01' : LEAVE_FROM;
+  }
   function leaveEntitled(emp, date){
+    if (noticeOn(emp, date)){
+      const t = emp.notice, eligible = leaveEligible(emp, date), num = x => Math.max(0, Number(x) || 0);
+      if (noticeManual(t.from)) return {al: num(t.ap), ph: 0, mc: num(t.mc), hmc: num(t.hmc), eligible, alCap: num(t.ap), frozen: true};
+      return {...leaveEntitled({...emp, notice: null}, dayBefore(t.from)), eligible, frozen: true};
+    }
     const n = leaveCredits(emp.joined, date), eligible = leaveEligible(emp, date);
     const alCap = Math.min(16, 12 + yearsServed(emp.joined, date));
     return {al: Math.min(n, alCap), ph: Math.min(n, 11), mc: Math.min(n, MC_MAX), hmc: Math.min(n, MC_MAX), eligible, alCap};
@@ -1352,11 +1367,11 @@ const Calc = (() => {
     return {byMonth, used};
   }
 
-  const VERSION = '2027.01-5';   // 计算方式版本：（2027.01-5：津贴刚好到门槛也拿、每间分行自己的门槛、住院 MC、MC 每月累计）保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记；2027.01-4：补打卡第 4 次起每次罚 RM50）
+  const VERSION = '2027.01-6';   // 计算方式版本：（2027.01-6：notice period 假期暂停；2027.01-5：津贴刚好到门槛也拿、每间分行自己的门槛、住院 MC、MC 每月累计）保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记；2027.01-4：补打卡第 4 次起每次罚 RM50）
   const FIX_FREE = 3, FIX_FINE = 50;   // 补打卡：每月 3 次免费，第 4 次起每次罚 RM50（老板 2026-12-20；被拒绝、老板直接补也算次数）
   return {VERSION, epf, socso, eis, commissionRate, allowance, payslip, assets, stockLossSplit, month, employmentOf, isDigitalMarketing, rentFor, accounts,
     parseTable, parseCell, parseRoster, matchRoster, lateHalfHours, attendanceOf, htmlTableToTsv,
-    FIX_FREE, FIX_FINE, LEAVE_FROM, ENCASH_MAX, MC_MAX, leaveCredits, yearsServed, leaveEligible, leaveEntitled, encashAllowed, leaveMonth, leaveRun};
+    FIX_FREE, FIX_FINE, LEAVE_FROM, ENCASH_MAX, MC_MAX, leaveCredits, yearsServed, leaveEligible, leaveEntitled, leaveSince, noticeOn, noticeManual, encashAllowed, leaveMonth, leaveRun};
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
 </script>
@@ -1629,6 +1644,7 @@ async function enter(fromLogin){
   cloudUserId = cloud.session.user.id;
   if (fromLogin) api('/rest/v1/rpc/hq_login_log', {method:'POST', body:{}});
   await pickData();
+  await pullNotices();      // 谁在 notice period（打卡 App 填的）
   if (cloud.role !== 'owner') applyViewOnly();
   $('#login').hidden = true;
   start();
@@ -1815,12 +1831,11 @@ function encashErrors(){
 /* 假期 AL/PH/MC（2027 年 1 月起）：入职 / 转正日期用员工资料最新的 */
 const lastDayOf = m => { const [y, mo] = m.split('-').map(Number); return `${m}-${String(new Date(y, mo, 0).getDate()).padStart(2, '0')}`; };
 const todayIso = () => { const t = new Date(); return `${ym(t)}-${String(t.getDate()).padStart(2, '0')}`; };
-function leaveEmp(emp){ const live = db.employees.find(e => e.id === emp.id); return live ? {...emp, joined: live.joined, confirmed: live.confirmed} : emp; }
+function leaveEmp(emp){ const live = db.employees.find(e => e.id === emp.id); return live ? {...emp, joined: live.joined, confirmed: live.confirmed, notice: live.notice} : emp; }
 // 同一年、m 之前的月份（用已保存的考勤）；missing = 还没保存 / 没导入考勤的月份
 function leaveBefore(emp, m){
-  const le = leaveEmp(emp); const [Y, M] = m.split('-').map(Number); const ms = [], missing = [];
-  for (let k = 1; k < M; k++){
-    const p = `${Y}-${String(k).padStart(2, '0')}`;
+  const le = leaveEmp(emp), ms = [], missing = [];
+  for (let p = Calc.leaveSince(le, m); p < m; p = shiftMonth(p, 1)){      // notice 的人跨年不刷新 → 从开始 notice 那年算
     if (p < Calc.LEAVE_FROM || !le.joined || le.joined > lastDayOf(p)) continue;
     const mo = db.months[p]; const row = mo && mo.attendance && mo.attendance.rows && mo.attendance.rows[emp.id];
     if (!row) missing.push(p);
@@ -1899,6 +1914,7 @@ $('#att-import').onclick = async () => {
   const fx = await fixCounts(current.month, branch);
   if (fx){ att.fixes = {}; staff.forEach(emp => { const n = att.rows[emp.id] && fx[punchKey(emp.name)]; if (n) att.fixes[emp.id] = n; }); }
   else if (fx === null) att.warnings.push('连不上云端，补打卡次数没带入。请在第 3 步手动填「补打卡罚款」，或连上网络后再导入一次。');
+  if (current.month >= Calc.LEAVE_FROM && await pullNotices() === null) att.warnings.push('连不上云端，读不到谁在 notice period。正在 notice 的人假期可能算多了，请连上网络后再导入一次。');
   current.attendance = att; applyAttendance(att);
   renderMonthAll();
   const nr = missingReasons();
@@ -1914,6 +1930,21 @@ async function fixCounts(month, branch){
   const r = await api('/rest/v1/rpc/payroll_fix_counts', {method:'POST', body:{p_month:month, p_branch:branch || ''}});
   if (!r.ok || !Array.isArray(r.json)) return null;
   const m = {}; r.json.forEach(x => { m[x.name_key] = Number(x.n) || 0; }); return m;
+}
+// Notice period（打卡 App 的 Staff 填的，只在那里填）→ 员工资料的 notice。连不上 → null；没有变 → 0；有变 = 几个人
+async function pullNotices(){
+  if (!cloudOn || !cloud.session || isViewer()) return 0;
+  const r = await api('/rest/v1/rpc/payroll_notices', {method:'POST', body:{p_branch:db.settings.company.branch || ''}}).catch(() => ({}));
+  if (!r.ok || !Array.isArray(r.json)) return null;
+  const by = {}; r.json.forEach(x => { by[x.name_key] = x.notice || null; });
+  const sig = n => n ? [n.from, n.last, n.ap, n.mc, n.hmc].map(x => x || '').join('|') : '', done = [];
+  db.employees.forEach(e => {
+    const k = punchKey(e.name); if (!(k in by) || sig(by[k]) === sig(e.notice)) return;    // 名字对不上的不动
+    if (by[k]) e.notice = by[k]; else delete e.notice;
+    done.push(`${e.name}：${by[k] ? `notice period ${by[k].from} 到 ${by[k].last}` : '取消 notice period'}（打卡 App）`);
+  });
+  if (done.length) persist(done.join('；').slice(0, 200));
+  return done.length;
 }
 function attError(msg){ $('#att-out').innerHTML = `<div class="notice bad" style="margin-top:12px"><span>${esc(msg)}</span></div>`; toast(msg.split('。')[0]); }
 // 从 Google Sheet 贴上来：有时剪贴簿只有表格（HTML），就转成文字
@@ -1947,6 +1978,7 @@ function renderAttendance(){
       const le = leaveEmp(emp), s = att.rows[emp.id].sum;
       if (emp.payType === 'hourly' || Calc.employmentOf(emp) !== 'full') return;
       if (!le.confirmed && s.leaveEvents && s.leaveEvents.length) top.push(`${esc(emp.name)} 没有填转正日期，当作还在 PB：这个月的 LEAVE / MC 都变无薪假。如果已经转正，请到「员工」填转正日期，再重新导入考勤。`);
+      if (le.notice) top.push(`${esc(emp.name)} 在 notice period（${esc(le.notice.from)} 到 ${esc(le.notice.last)}）：AL/PH、MC、住院 MC 不再累计，1 月 1 日也不刷新。`);
       if (le.confirmed && !le.joined) top.push(`${esc(emp.name)} 没有入职日期，算不出 AL/PH。请到「员工」填入职日期，再重新导入考勤。`);
     });
   }
@@ -2898,9 +2930,11 @@ function ovLeavePanel(){
   const savedMs = months.filter(p => db.months[p]);
   const rows = staff.map(e => {
     const ms = []; let unpaid = 0;
-    months.forEach(p => {
+    for (let p = Calc.leaveSince(e, upto); p <= upto; p = shiftMonth(p, 1)){
       const mo = db.months[p]; const row = mo && mo.attendance && mo.attendance.rows && mo.attendance.rows[e.id];
       if (row) ms.push({ym: p, events: row.sum.leaveEvents || [], encashDays: mo.entries && mo.entries[e.id] ? mo.entries[e.id].encashDays : 0});
+    }
+    months.forEach(p => {
       const pr = savedPayroll(p); const r = pr && pr.rows.find(x => x.emp.id === e.id); if (r) unpaid += Number(r.p.unpaidDays) || 0;
     });
     const used = Calc.leaveRun(e, ms).used, ent = Calc.leaveEntitled(e, asOf);
@@ -2910,8 +2944,8 @@ function ovLeavePanel(){
     if (!ent.eligible) return `<tr><td>${name}</td><td><span class="hint">PB（还没转正）</span></td>
       <td>已累计 ${ent.al + ent.ph} 天<br><span class="hint">转正后才能用</span></td><td>已累计 ${ent.mc} 天</td><td>已累计 ${ent.hmc} 天</td><td class="r">${unp}</td></tr>`;
     const ap = ent.al + ent.ph;
-    return `<tr><td>${name}</td><td>已转正 ${esc(e.confirmed)}</td>
-      <td><b>剩 ${ap - used.ap} 天</b><br><span class="hint">AL ${ent.al} + PH ${ent.ph} = ${ap}，用了 ${used.ap}</span></td>
+    return `<tr><td>${name}</td><td>已转正 ${esc(e.confirmed)}${ent.frozen ? `<br><span class="no">Notice period，假期暂停${e.notice.last ? `（最后一天 ${esc(e.notice.last)}）` : ''}</span>` : ''}</td>
+      <td><b>剩 ${ap - used.ap} 天</b><br><span class="hint">${ent.frozen ? `停在 ${ap} 天` : `AL ${ent.al} + PH ${ent.ph} = ${ap}`}，用了 ${used.ap}</span></td>
       <td><b>剩 ${ent.mc - used.mc} 天</b><br><span class="hint">${ent.mc} 天，用了 ${used.mc}</span></td>
       <td><b>剩 ${ent.hmc - used.hmc} 天</b><br><span class="hint">${ent.hmc} 天，用了 ${used.hmc}</span></td><td class="r">${unp}</td></tr>`;
   }).join('');
@@ -2959,7 +2993,7 @@ function renderStaff(){
   const can = e => { const el = e.eligible || {commission:true, allowance:true, attendance:true};
     const a = [el.commission && '抽成', el.allowance && '津贴', el.attendance && '全勤'].filter(Boolean); return a.length ? '可拿' + a.join('、') : '只拿薪资'; };
   box.innerHTML = list.map(e => `<div class="staff-row${e.active === false ? ' left' : ''}">
-      <div><b>${esc(e.name)}</b><div class="sub">${Calc.employmentOf(e) === 'full' ? (e.confirmed ? '全职' : '全职（PB）') : '兼职'}，${esc(e.position || '—')}${e.ic ? '，IC ' + esc(e.ic) : '，<span style="color:var(--amber)">未填 IC</span>'}</div></div>
+      <div><b>${esc(e.name)}</b><div class="sub">${Calc.employmentOf(e) === 'full' ? (e.confirmed ? '全职' : '全职（PB）') : '兼职'}，${esc(e.position || '—')}${e.notice ? `，<span style="color:var(--amber)">Notice period 到 ${esc(e.notice.last || '—')}</span>` : ''}${e.ic ? '，IC ' + esc(e.ic) : '，<span style="color:var(--amber)">未填 IC</span>'}</div></div>
       <div><span class="col-label">薪资</span><span class="pay">${e.payType === 'hourly' ? rm(e.hourlyRate) + ' / 小时' : rm(e.basic)}</span><div class="sub">${can(e)}${Number(e.otRate) > 0 ? '，加班 ' + rm(e.otRate) + ' / 次' : ''}</div></div>
       <div><span class="col-label">银行</span>${esc(e.bank || '—')}<div class="sub">${esc(e.acc || '')}</div></div>
       <div><span class="col-label">EPF + SOCSO + EIS</span><button class="switch${e.statutory !== false ? ' on' : ''}" data-stat="${e.id}" aria-pressed="${e.statutory !== false}">${e.statutory !== false ? '✓ 有扣' : '不扣'}</button></div>
