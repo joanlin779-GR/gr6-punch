@@ -18,6 +18,8 @@
   :root { --orange:#FF8A00; --orange2:#FFB13B; --black:#0B0B0D; --card:#17171B; --card2:#202026; --line:#2D2D34;
           --text:#F5F1EA; --mute:#9A968F; --green:#2FBF71; --red:#FF5A4F; --cyan:#35C4D8; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  /* iPhone 主画面 App：页面短的时候，画面会少算顶部时间那一条，下面的按钮就浮上来 → 让页面永远比画面高一点（老板 2026-12-24） */
+  @media (display-mode:standalone){ html { min-height:calc(100% + env(safe-area-inset-top) + 1px); } }
   body { margin:0; font-family:-apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color:var(--text); background:var(--black); font-size:16px; }
   header { position:sticky; top:0; z-index:5; background:linear-gradient(180deg,#000 0%,#111114 100%); padding:calc(12px + env(safe-area-inset-top)) 16px 12px;
            display:flex; align-items:center; justify-content:space-between; border-bottom:3px solid var(--orange); }
@@ -168,7 +170,7 @@
   .foot { text-align:center; color:#8F8B95; font-size:12px; letter-spacing:1px; margin:22px 0 10px; }
   /* 员工：下面的按钮列 PUNCH / SCHEDULE / ME */
   .tabs.bottom { position:fixed; left:0; right:0; bottom:0; z-index:6; margin:0; border-radius:0; border:0; border-top:1px solid var(--line);
-                 background:#111114ee; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); padding:6px 10px calc(6px + env(safe-area-inset-bottom)); }
+                 background:#111114ee; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); padding:6px 10px max(6px, calc(env(safe-area-inset-bottom) - 6px)); }
   .tabs.bottom button { font-size:12px; letter-spacing:1.5px; padding:8px 4px 6px; display:flex; flex-direction:column; align-items:center; gap:2px; }
   .tabs.bottom button .ic { font-size:19px; letter-spacing:0; }
   .tabs.bottom button.on { background:none; color:var(--orange); }
@@ -338,6 +340,14 @@
   .dayb { margin-top:14px; padding:14px; border-radius:14px; background:var(--card2); border:1px solid var(--line); font-size:15px; line-height:1.5; scroll-margin:100px; } .dayb.bad { border-color:#FF5A4F88; } .dayb .res { text-align:left; margin-top:4px; }
   .todo { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; padding:12px; border-radius:14px; background:#FF5A4F1F; border:1px solid #FF5A4F55; } .todo > b { width:100%; color:#FF8E86; } .todo button { min-height:44px; border-radius:12px; border:1px solid #FF5A4F88; background:var(--card); color:var(--text); font:800 15px/1.2 inherit; font-family:inherit; padding:6px 12px; text-align:left; } .todo small { display:block; font-size:12px; font-weight:600; color:var(--mute); }
   #b-roster .btn, #s-roster .btn { min-height:44px; }
+  /* My week（老板 2026-12-24 选的 A）：一天一行，左边颜色跟 My punch card 一样 */
+  .seg2 { display:flex; gap:4px; border:1px solid var(--line); border-radius:14px; padding:4px; margin-bottom:12px; background:var(--card); } .seg2 button { flex:1; min-height:44px; border:0; border-radius:11px; background:none; color:var(--mute); font-family:inherit; font-size:15px; font-weight:800; } .seg2 button.on { background:var(--orange); color:#111; }
+  .wkn { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; } .wkn button { width:44px; height:44px; flex:none; border-radius:12px; background:var(--card2); border:1px solid var(--line); color:var(--text); font-size:22px; } .wkn button:disabled { opacity:.3; } .wkn div { text-align:center; font-weight:800; font-size:17px; } .wkn small { display:block; color:var(--mute); font-weight:600; font-size:13px; margin-top:2px; }
+  .wkr { display:flex; align-items:center; gap:10px; min-height:60px; border-top:1px solid var(--line); padding:8px; } .wkr .d { width:38px; flex:none; text-align:center; font-weight:800; font-size:19px; line-height:1.1; } .wkr .d small { display:block; font-size:12px; color:var(--mute); letter-spacing:.5px; }
+  .wkr .bar { width:4px; align-self:stretch; min-height:38px; flex:none; border-radius:4px; background:#6b6872; } .wkr .t { flex:1; min-width:0; font-weight:800; font-size:16px; line-height:1.3; } .wkr .t b { white-space:nowrap; } .wkr .pbtn { padding:8px 10px; font-size:13px; } @media (max-width:380px){ .wkr .t { font-size:15px; } } @media (max-width:340px){ .wkr .t b { white-space:normal; } } .wkr .t small { display:block; font-size:13px; font-weight:600; color:var(--mute); } .wkr .t small.no { color:#FF8E86; } .wkr .t small.y { color:var(--orange2); }
+  .bar.q-WORK { background:#2FBF71 !important; } .bar.q-OT { background:#35C4D8 !important; } .bar.q-LEAVE { background:#FF8A00 !important; } .bar.q-bad { background:#FF5A4F !important; }
+  .wkr.dimt .t { color:var(--mute); } .wkr.past .d, .wkr.past .t { opacity:.7; } .wkr.now { background:#FF8A0018; border:1px solid var(--orange); border-radius:14px; } .wkr.now + .wkr { border-top-color:transparent; } #sched .bfix { margin:4px 0 12px; }
+  .linkb { display:block; width:100%; min-height:44px; margin-top:8px; background:none; border:0; color:var(--orange2); font-family:inherit; font-size:15px; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
   .hide { display:none !important; }
 </style>
 </head>
@@ -391,6 +401,7 @@
         <button class="btn big out hide" id="b-out">CLOCK OUT</button>
         <div id="s-state"></div>
         <div class="msg" id="punch-msg"></div>
+        <button class="linkb" id="b-forgot">Forgot to punch?</button>
         <div id="s-next"></div>
       </div>
     </div>
@@ -570,7 +581,7 @@ function renderMe(r){
   // 昨天忘记打下班卡 → 带去 ME 补
   if (r.forgotOut){
     $('#s-mc').insertAdjacentHTML('beforeend', `<div class="warn bad" id="s-forgot">You did not clock out on <b>${esc(niceDate(r.forgotOut))}</b>. Ask for a punch fix today.<br><button class="btn mini" style="margin-top:8px">Fix my punch</button></div>`);
-    $('#s-forgot button').onclick = () => $('#staff-nav [data-tab="me"]').click();
+    $('#s-forgot button').onclick = () => goFix(1, 'OUT');
   }
   renderPush(r);
 }
@@ -706,6 +717,7 @@ async function doPunch(kind){
   btn.disabled = false; btn.textContent = kind === 'IN' ? inText() : 'CLOCK OUT';
 }
 $('#b-in').onclick = () => doPunch('IN');
+$('#b-forgot').onclick = () => goFix(0, 'IN');
 $('#b-out').onclick = () => doPunch('OUT');
 
 // 一天的排班 → 分组：全职按班次（DAY / NIGHT / OT，同一个时间一组）、兼职一组、没上班的（OFF / LEAVE / MC…）放最下面一行
@@ -730,7 +742,7 @@ function grpHTML(kind, label, time, rows, extraCls){
 function dayCardHTML(d, r, items, myName, hasPrev, hasNext){
   const mine = n => myName && n === myName ? ' me' : '', g = dayGroups(items), here = branchNow(r) || r.myBranch;
   // 老板：可以改的人有 Edit；员工：自己的班可以申请改时间
-  const btn = x => x.ed ? `<button class="pbtn" data-ed="${esc(x.name)}">Edit</button>` : x.lock ? '<span class="away">approved leave</span>' : myName && x.name === myName && r.canAsk && r.canAsk[d.date] ? '<button class="pbtn" data-ask="1">Change time</button>' : '';
+  const btn = x => x.ed ? `<button class="pbtn" data-ed="${esc(x.name)}">Edit</button>` : x.lock ? '<span class="away">approved leave</span>' : myName && x.name === myName && r.canAsk && r.canAsk[d.date] ? `<button class="pbtn" data-ask="${d.date}">Change time</button>` : '';
   const row = (x, right, tag) => { const b = btn(x); return `<div class="row${mine(x.name)}"><span class="who">${esc(x.name)}${tag ? ` <span class="away">${esc(tag)}</span>` : ''}</span>${b && right ? `<span style="display:flex;gap:8px;align-items:center">${right}${b}</span>` : right || b}</div>`; };
   // 去别的分行上班的那天（格子写 (GP)）：GP 的排班写 from KT，自己看写 @ GP
   const tagOf = x => x.branch && here && x.branch !== here ? '@ ' + shortBr(x.branch) : x.from ? 'from ' + shortBr(x.from) : '';
@@ -747,20 +759,48 @@ function dayCardHTML(d, r, items, myName, hasPrev, hasNext){
       <span class="nav"><button data-step="-1" aria-label="Previous day"${hasPrev ? '' : ' disabled'}>‹</button><button data-step="1" aria-label="Next day"${hasNext ? '' : ' disabled'}>›</button></span></div>${body}${none}</div>`;
 }
 const wdOf = d => d.wd || DAY[new Date(d.date + 'T00:00:00').getDay()].slice(0, 3).toUpperCase();
+// 员工：My week（自己的 4 个星期，一打开就是这个）/ Everyone（原本的一天一张卡）
+const SEG2 = v => `<div class="seg2"><button data-view="mine" class="${v === 'mine' ? 'on' : ''}">My week</button><button data-view="all" class="${v === 'all' ? 'on' : ''}">Everyone</button></div>`;
+function weekRow(x, r){
+  const p = splitShift(x.plan), w = p.works, st = shiftOrder(x.plan), small = (t, c) => t ? `<small${c ? ` class="${c}"` : ''}>${esc(t)}</small>` : '', num = k => { const m = String(x.result || '').match(new RegExp(k + ' (\\d+)')); return m ? Number(m[1]) : 0; };
+  const ot = String(x.result || '').match(/^OT ([\d.]+) hours?/), hrs = String(x.result || '').match(/^WORK ([\d.]+) hours?/);
+  const main = !x.plan && !x.result ? 'Not set yet' : w ? p.time || (p.type === 'OT' ? 'OT' : 'Work') : x.k === 'LEAVE' ? 'Leave' : x.k === 'UNPAID' ? 'Unpaid leave' : p.type || x.result;
+  const sub = [!w ? (x.k === 'LEAVE' && x.lv ? small(x.lv === '>2' ? 'Asked 2 weeks before' : 'Less than 2 weeks notice') : '')
+      : x.missing ? (x.fix ? '' : small('No punch record', 'no')) : x.on ? small('Clocked in ' + x.on)
+      : small(ot ? `OT ${ot[1]} hours` : hrs ? `Worked ${hrs[1]} hours` : p.type === 'OT' ? 'OT shift' : (me && me.part) || st >= 5000 ? '' : st < 900 ? 'Day shift' : 'Night shift'),
+    w && num('LATE') ? small(`${num('LATE')} min late`, 'no') : '', w && num('EARLY') ? small(`Left ${num('EARLY')} min early`, 'no') : '', x.at ? small('@ ' + titleCase(x.at), 'y') : '',
+    x.fix ? small('Punch fix: waiting for boss', 'y') : '', x.ask ? small('Time change: waiting for boss', 'y') : '', x.leave ? small('Leave request: waiting for boss', 'y') : ''].join('');
+  const q = x.k === 'LEAVE' ? 'q-LEAVE' : x.bad ? 'q-bad' : ['WORK', 'OT'].includes(x.k) ? 'q-' + x.k : '';
+  return `<div class="wkr${x.date === r.today ? ' now' : x.date < r.today ? ' past' : ''}${w || x.k === 'LEAVE' ? '' : ' dimt'}" data-day="${x.date}"><div class="d"><small>${esc(wdOf(x))}</small>${Number(x.date.slice(8))}</div><span class="bar ${q}"></span><div class="t"><b>${esc(main.replace(/ – /g, '–'))}</b>${sub}</div>${x.date === r.today ? '<span class="tag-today">TODAY</span>' : r.canAsk && r.canAsk[x.date] ? `<button class="pbtn" data-ask="${x.date}" aria-label="Change time">Change</button>` : ''}</div>`;
+}
+function renderMyWeek(el, r, myName){
+  const W = r.week, now = Math.floor(W.findIndex(x => x.date === r.today) / 7), n = W.length / 7;
+  let i = Number(el.dataset.wk ?? now); if (!(i >= 0 && i < n)) i = Math.max(0, now);
+  const L = W.slice(i * 7, i * 7 + 7), a = L[0].date, b = L[6].date, cnt = f => L.filter(f).length, work = cnt(x => splitShift(x.plan).works), off = cnt(x => x.k === 'OFF'), away = cnt(x => ['LEAVE', 'MC', 'UNPAID'].includes(x.k));
+  const sum = [work && `${work} work`, off && `${off} OFF`, away && `${away} leave`].filter(Boolean).join(', ') || 'Not set yet';
+  el.innerHTML = SEG2('mine') + `<div class="card" id="my-week"><div class="wkn"><button data-wk="${i - 1}" aria-label="Previous week"${i ? '' : ' disabled'}>‹</button><div>${a.slice(5, 7) === b.slice(5, 7) ? Number(a.slice(8)) : esc(shortDate(a))} – ${esc(shortDate(b))}<small>${i === now ? 'This week' : i === now + 1 ? 'Next week' : i === now - 1 ? 'Last week' : 'In 2 weeks'}<br>${esc(sum)}</small></div><button data-wk="${i + 1}" aria-label="Next week"${i < n - 1 ? '' : ' disabled'}>›</button></div>
+    ${L.map(x => weekRow(x, r)).join('')}
+    <div class="lg"><span><i style="background:#2FBF71"></i>Work</span><span><i style="background:#35C4D8"></i>OT</span><span><i style="background:#FF8A00"></i>Leave</span><span><i style="background:#FF5A4F"></i>Late, early, MC, no punch</span><span><i style="background:#6b6872"></i>OFF</span></div></div>` + asksHTML(r);
+  el.querySelectorAll('[data-wk]').forEach(x => x.onclick = () => { el.dataset.wk = x.dataset.wk; renderMyWeek(el, r, myName); });
+  bindView(el, r, myName); bindShift(el, r, {date:''}, myName);
+}
+function bindView(el, r, myName){ el.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { el.dataset.view = b.dataset.view; delete el.dataset.wk; renderSchedule(el, r, myName); }); }
 // 排班：上面日期横条（左右滑），下面是选的那一天；一打开 = 今天。卡片左右滑 / 按 ‹ › 换一天
 function renderSchedule(el, r, myName){
+  const wk = !!(myName && r.week);
+  if (wk && el.dataset.view !== 'all') return renderMyWeek(el, r, myName);
   const br = branchNow(r), days = r.days;
   let i = days.findIndex(d => d.date === el.dataset.sel);
   if (i < 0) i = Math.max(0, days.findIndex(d => d.date === r.today));
   const d = days[i]; if (!d){ el.innerHTML = '<p class="mute">No schedule yet</p>'; return; }
   el.dataset.sel = d.date;
   const items = d.items.filter(x => !br || !x.branch || x.branch === br);
-  el.innerHTML = `<div class="sched-title">Schedule${br && r.branches && r.branches.length > 1 ? ' · ' + esc(titleCase(br)) : ''}</div>
+  el.innerHTML = (wk ? SEG2('all') : '') + `<div class="sched-title">Schedule${br && r.branches && r.branches.length > 1 ? ' · ' + esc(titleCase(br)) : ''}</div>
     <div class="strip">${days.map((x, k) => { const n = Number(x.date.slice(8)), m = Number(x.date.slice(5, 7));
       return `<button data-date="${x.date}" class="${x.date === d.date ? 'on' : ''}${x.date === r.today ? ' today' : x.date < r.today ? ' past' : ''}${k && wdOf(x) === 'SUN' ? ' week' : ''}">
         <span class="w">${esc(wdOf(x))}</span><span class="n">${n}</span><span class="m">${x.date === r.today ? 'TODAY' : k === 0 || n === 1 ? MON[m - 1].toUpperCase() : ''}</span></button>`; }).join('')}</div>`
     + dayCardHTML(d, r, items, myName, i > 0, i < days.length - 1) + (myName ? asksHTML(r) : '');
-  bindShift(el, r, d, myName);
+  bindShift(el, r, d, myName); if (wk) bindView(el, r, myName);
   const go = date => { el.dataset.sel = date; renderSchedule(el, r, myName); };
   el.querySelectorAll('.strip button').forEach(b => b.onclick = () => go(b.dataset.date));
   el.querySelectorAll('.nav button').forEach(b => b.onclick = () => { const j = i + Number(b.dataset.step); if (days[j]) go(days[j].date); });
@@ -818,13 +858,15 @@ document.querySelectorAll('#v-staff .tabs button').forEach(b => b.onclick = () =
   $('#t-claim').classList.toggle('hide', b.dataset.tab !== 'claim');
   if (b.dataset.tab === 'claim') loadClaim($('#claim'));
   if (b.dataset.tab === 'leave') loadLeave();
-  if (b.dataset.tab === 'sched'){ delete $('#sched').dataset.sel; if (!roOpen){ roDone = ''; renderRoster(); } loadSchedule($('#sched'), me && me.name); }
+  if (b.dataset.tab === 'sched'){ ['sel', 'view', 'wk'].forEach(k => delete $('#sched').dataset[k]); if (!roOpen){ roDone = ''; renderRoster(); } loadSchedule($('#sched'), me && me.name); }
   if (b.dataset.tab === 'me') loadMine();
   window.scrollTo(0, 0);
 });
 
 /* ---------- ME：自己的假期、迟到、OT、打卡记录、补打卡、公司文件（老板 2026-12-20 / 12-21）---------- */
-let mineMonth = '', fixOpen = false;
+let mineMonth = '', fixOpen = false, fixPre = null, fixGo = false;
+// 打卡画面「Forgot to punch?」→ ME 的补打卡表格直接打开（day 0 = 今天、1 = 昨天）
+function goFix(day, kind){ fixOpen = fixGo = true; fixPre = {day, kind}; mineMonth = ''; $('#staff-nav [data-tab="me"]').click(); }
 const TYPE_ME = {notice:'Full-time (notice period)', full:'Full-time', part:'Part-time', pb:'Probation (PB)'};
 const MON_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const monthName = ym => MON_LONG[Number(ym.slice(5)) - 1] + ' ' + ym.slice(0, 4);
@@ -835,8 +877,10 @@ function loadMine(){
   call('myPage', mineMonth ? {month:mineMonth} : {}).then(r => {
     if (loginAgain(r)) return;
     if (!r.ok){ if (!old) $('#mine').innerHTML = `<p class="flag">${esc(r.error)}</p>`; return; }
-    cache.set(key, r); renderMine(r);
-  }).catch(() => { if (!old) $('#mine').innerHTML = '<p class="flag">No connection.</p>'; });
+    cache.set(key, r);
+    if (![...document.querySelectorAll('#fx-t, #fx-r')].some(x => x.value)) renderMine(r);      // 已经在填补打卡 → 不要洗掉
+    fixGo = false;
+  }).catch(() => { fixGo = false; if (!old) $('#mine').innerHTML = '<p class="flag">No connection.</p>'; });
 }
 const noticeNote = b => b && b.notice ? `<p class="mute" style="margin:10px 0 0">Notice period${b.notice.last ? `, last day ${esc(longDate(b.notice.last))}` : ''}. Leave does not increase and does not refresh on 1 January.</p>` : '';
 const tile = (n, l, sub, cls) => `<div class="tile ${cls || ''}"><div class="n">${n}</div><div class="l">${esc(l)}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
@@ -874,8 +918,8 @@ function renderMine(r){
       <div class="mute">${x.auto ? `${esc(x.reason)}. The extra time is not counted. If your boss asked you to stay, tell your boss.` : `${esc(x.reason)} · ${x.boss ? 'by your boss' : 'asked'} ${esc(when(x.asked))}`}${x.fine ? ` · <b class="pen">RM${x.fine} penalty</b>` : ''}</div></div>`).join('') : '<p class="mute">No requests.</p>';
   const pen = fx.penalty || 50, usedFor = d => d.slice(0, 7) === r.today.slice(0, 7) ? fx.used : (fx.usedYday ?? fx.used);
   const form = fixOpen ? `<div class="form" id="fix-form">
-      <label>Which day?</label><div class="opts">${fx.dates.map((d, i) => `<label><input type="radio" name="fx-d" value="${d}"${i ? '' : ' checked'}><span>${i ? 'Yesterday' : 'Today'} · ${esc(shortDate(d))}</span></label>`).join('')}</div>
-      <label>What did you forget?</label><div class="opts"><label><input type="radio" name="fx-k" value="IN" checked><span>Clock in</span></label><label><input type="radio" name="fx-k" value="OUT"><span>Clock out</span></label></div>
+      <label>Which day?</label><div class="opts">${fx.dates.map((d, i) => `<label><input type="radio" name="fx-d" value="${d}"${i === (fixPre ? fixPre.day : 0) ? ' checked' : ''}><span>${i ? 'Yesterday' : 'Today'} · ${esc(shortDate(d))}</span></label>`).join('')}</div>
+      <label>What did you forget?</label><div class="opts"><label><input type="radio" name="fx-k" value="IN"${fixPre && fixPre.kind === 'OUT' ? '' : ' checked'}><span>Clock in</span></label><label><input type="radio" name="fx-k" value="OUT"${fixPre && fixPre.kind === 'OUT' ? ' checked' : ''}><span>Clock out</span></label></div>
       <label for="fx-t">The real time</label><input type="time" id="fx-t">
       <div class="hint">Clock out after midnight? Choose the day the shift started.</div>
       <label for="fx-r">Reason</label><input type="text" id="fx-r" maxlength="200" placeholder="e.g. Phone had no battery">
@@ -897,7 +941,8 @@ function renderMine(r){
     + `<p class="foot2">These numbers are a guide from the roster sheet. Your boss confirms the final numbers at the end of each month.</p>`;
   el.querySelectorAll('.seg button').forEach(b => b.onclick = () => { mineMonth = b.dataset.m === months[0] ? '' : b.dataset.m; loadMine(); });
   drawCal(r, cal);
-  const op = $('#fx-open'); if (op) op.onclick = () => { fixOpen = true; renderMine(r); $('#fix-form').scrollIntoView({block:'center'}); };
+  if (fixGo && $('#fix-form')) $('#fix-form').scrollIntoView({block:'center'});
+  const op = $('#fx-open'); if (op) op.onclick = () => { fixOpen = true; fixPre = null; renderMine(r); $('#fix-form').scrollIntoView({block:'center'}); };
   const cc = $('#fx-cancel'); if (cc) cc.onclick = () => { fixOpen = false; renderMine(r); };
   const sd = $('#fx-send'); if (sd) sd.onclick = async () => {
     const mm = $('#fx-msg'), date = (el.querySelector('input[name=fx-d]:checked') || {}).value, kind = (el.querySelector('input[name=fx-k]:checked') || {}).value;
@@ -941,6 +986,7 @@ function drawCal(r, cal){
   const day = !x ? '' : `<div id="mc-day"><b>${esc(niceDate(x.date))}</b><div class="sh" style="margin-top:6px">${shiftHTML(x.plan)}</div>
     ${x.in || x.out ? `<div class="mute" style="margin-top:4px">In ${esc(x.in || '—')} · Out ${esc(x.out || '—')}</div>` : ''}
     ${x.fixPending && x.fixPending.length ? '<div class="sync">Punch fix pending</div>' : ''}
+    ${x.on ? '<div class="mute" style="margin-top:4px">Working now</div>' : ''}
     ${x.missing && !(x.fixPending || []).length ? '<div class="res bad">No record</div>' : x.result ? `<div class="res${x.bad ? ' bad' : ''}">${esc(x.result)}</div>` : x.soon && x.k === 'LEAVE' ? `<div class="res${x.bad ? ' bad' : ''}">${esc(x.text || '')}</div>` : ''}</div>`;
   box.innerHTML = `${calGrid(r.month, r.today, by, calSel)}${day || '<p class="mute">No records.</p>'}
     ${CAL_LG}</div>`;
@@ -1257,7 +1303,7 @@ function renderMonthOne(el, r, x, o){
       ...(none ? {tag:'?'} : d.status === 'old' ? {tag:'–'} : d.status === 'noOut' ? {tag:'NO OUT'} : d.status === 'notIn' ? {tag:'MISSED'} : d.status === 'in' ? {tag:'IN'} : {}), soon: d.status === 'notYet'}; });
   (r.ahead || []).filter(d => d.name === x.name).forEach(d => by[d.date] = d);
   const todo = Object.values(by).filter(d => moMark(d) === 'fix').sort((a, b) => a.date < b.date ? -1 : 1), WHY = d => d.fixPending ? 'Punch fix to approve' : d.status === 'notIn' ? 'No punch' : 'No clock-out';
-  const leave = lv.kind === 'part' ? '' : lv.kind === 'later' ? `<p class="mute" style="margin:0">Leave balance starts on <b>${esc(longDate(lv.from))}</b>.</p>` : lv.kind === 'unknown' ? '<p class="mute" style="margin:0">Leave balance not known: fill in the joined date in the payroll system.</p>'
+  const leave = lv.kind === 'part' ? '' : lv.kind === 'later' ? `<p class="mute" style="margin:0">Leave balance starts on <b>${esc(longDate(lv.from))}</b>.</p>` : lv.kind === 'unknown' ? '<p class="mute" style="margin:0">Leave balance not known. Add the joined date in More → Staff.</p>'
     : `<div class="tiles sm">${tile(lv.alph, 'AL / PH', '')}${tile(lv.mc, 'MC', '')}${tile(lv.hmc ?? 0, 'Hospital MC', '')}</div>${lv.kind === 'pb' ? '<p class="mute" style="margin:8px 0 0">On probation: can use after confirmation.</p>' : ''}`;
   const f = x.full, d = by[moSel];
   const detail = !d ? '<p class="mute" style="margin:14px 0 0">Tap a day to see it or change it.</p>' : `<div id="mo-d" class="dayb${d.bad ? ' bad' : ''}" data-d="${d.date}"><b>${esc(niceDate(d.date))}</b>
@@ -1420,7 +1466,7 @@ function renderStaffList(){
     .filter(g => g[1].length);
   const left = m.staff.filter(x => !x.active && (x.branch === 'ALL' || inBr(x)));
   const row = x => `<div class="person row"${x.canEdit ? ` data-edit="${x.id}"` : ''}><span>${esc(x.name)}${typ(x) === 'pb' && !hasPB(x.name) ? '<span class="pb">PB</span>' : ''}${typ(x) === 'notice' ? '<span class="pb">NOTICE</span>' : ''}<br>
-    ${typ(x) === 'notice' && x.active ? noticeLine(x) : ''}
+    ${typ(x) === 'notice' && x.active ? noticeLine(x) : ''}${x.active && x.role === 'staff' && x.canEdit && !x.inPay && !x.joined && ['full', 'pb'].includes(typ(x)) ? '<span class="flag">Joined date missing. Tap Edit.</span><br>' : ''}
     <span class="mute">${x.role !== 'staff' ? esc(ROLE_L[x.role]) + ' · ' + (x.branch === 'ALL' ? 'All branches' : esc(titleCase(x.branch))) + ' · ' : ''}${alsoHere(x) ? 'Main: ' + esc(shortBr(x.branch)) + ' · ' : (x.also || []).length ? 'Also: ' + x.also.map(b => esc(shortBr(b))).join(', ') + ' · ' : ''}${x.locked ? 'Locked (wrong PIN)' : x.linked ? 'Phone linked' : 'Not set up yet'}${x.push === 'off' && x.linked && x.active ? ` · <span style="color:#FF8A80">Notifications off${x.pushSkip ? ' (allowed)' : ''}</span>` : ''}${x.syncing ? ' · <span class="sync">saving to Sheet…</span>' : ''}</span></span>
     ${x.canEdit ? '<button class="btn light mini">Edit</button>' : '<span class="mute vo">View only</span>'}</div>`;
   el.innerHTML = `<div class="card"><h2>Staff</h2><button class="btn" id="b-add" style="margin:0 0 4px">+ Add staff</button>`
@@ -1448,8 +1494,13 @@ function renderStaffForm(m, x){
     <div id="f-notice" class="${x.type === 'notice' ? '' : 'hide'}"><div class="two"><div><label>Notice starts</label><input type="date" id="f-nfrom" value="${esc((x.notice || {}).from || '')}"></div>
       <div><label>Last day</label><input type="date" id="f-nlast" value="${esc((x.notice || {}).last || '')}"></div></div>
       <div id="f-nleft"><div class="three">${[['ap', 'AL / PH left'], ['mc', 'MC left'], ['hmc', 'Hosp. MC left']].map(([k, l]) => `<div><label>${l}</label><input type="number" inputmode="numeric" min="0" max="40" step="1" id="f-n${k}" value="${Number((x.notice || {})[k]) || 0}"></div>`).join('')}</div>
-      <div class="hint">Days left after all December 2026 leave.</div></div>
+      <div class="hint">Only because this notice starts before the system counts leave (January 2027). Enter the days left after all December 2026 leave.</div></div>
+      <div class="hint" id="f-nauto">Days left are counted by the system. Nothing to fill in.</div>
       <div class="hint">From the start date, AL / PH, MC and hospital MC stop increasing and do not refresh on 1 January.</div></div>
+    <div id="f-dates" class="hide"><div class="two"><div><label>Joined</label><input type="date" id="f-joined" value="${esc(x.joined || '')}"></div>
+      <div id="f-confbox"><label>Confirmed</label><input type="date" id="f-conf" value="${esc(x.confirmed || '')}"></div></div>
+      <div class="hint">Needed to count AL / PH and MC from January 2027. For PB, add the confirmed date when you change the type to Full-time.</div></div>
+    ${x.inPay && x.canEdit && x.role === 'staff' && !['part', 'wfh'].includes(x.type) ? `<div class="hint" id="f-paydates">Joined: <b>${esc(longDate(x.joined) || 'not filled in')}</b> · Confirmed: <b>${esc(longDate(x.confirmed) || 'not yet')}</b>. Change these in the payroll system.</div>` : ''}
     <label>Branch${m.branches.length > 1 ? ' (main)' : ''}</label><select id="f-branch"${m.canAll ? '' : ' disabled'}>${opt(brs, x.branch)}</select>
     ${m.branches.length > 1 ? `<div id="f-also-box"><label>Also works at</label><div id="f-also">${m.branches.map(b => `<label class="chk"><input type="checkbox" value="${esc(b)}"${(x.also || []).includes(b) ? ' checked' : ''}> ${esc(titleCase(b))}</label>`).join('')}</div>
     <div class="hint">Salary and roster stay in the main branch. On days at another branch, write it in the cell, e.g. WORK 8pm-1am (GP).</div></div>` : ''}
@@ -1475,13 +1526,16 @@ function renderStaffForm(m, x){
     box.style.display = main === 'ALL' ? 'none' : '';
     box.querySelectorAll('input').forEach(c => { const me = c.value === main; c.disabled = me; if (me) c.checked = false; c.parentNode.style.display = me ? 'none' : ''; }); };
   $('#f-branch').onchange = alsoSync; alsoSync();
-  const ntSync = () => { $('#f-notice').classList.toggle('hide', $('#f-type').value !== 'notice'); $('#f-nleft').classList.toggle('hide', !$('#f-nfrom').value || $('#f-nfrom').value > LEAVE_FROM_DAY); };
-  $('#f-type').onchange = ntSync; $('#f-nfrom').onchange = $('#f-nfrom').oninput = ntSync; ntSync();
+  // 日期：薪资系统里有的人（KT）不用填；兼职、在家工作没有假期
+  const hasDates = () => !x.inPay && ($('#f-role') ? $('#f-role').value === 'staff' : x.role === 'staff') && (['full', 'pb'].includes($('#f-type').value) || ($('#f-type').value === 'notice' && $('#f-nfrom').value > LEAVE_FROM_DAY));
+  const ntSync = () => { $('#f-dates').classList.toggle('hide', !hasDates()); $('#f-confbox').classList.toggle('hide', $('#f-type').value === 'pb'); $('#f-notice').classList.toggle('hide', $('#f-type').value !== 'notice'); $('#f-nleft').classList.toggle('hide', !$('#f-nfrom').value || $('#f-nfrom').value > LEAVE_FROM_DAY); $('#f-nauto').classList.toggle('hide', !($('#f-nfrom').value > LEAVE_FROM_DAY)); };
+  $('#f-type').onchange = ntSync; $('#f-nfrom').onchange = $('#f-nfrom').oninput = ntSync; if ($('#f-role')) $('#f-role').onchange = ntSync; ntSync();
   $('#f-save').onclick = async () => {
     const b = $('#f-save'), mm = $('#f-msg');
     const also = [...el.querySelectorAll('#f-also input:checked')].map(c => c.value).filter(b => b !== $('#f-branch').value);
     const staff = {id: x.id || undefined, name:$('#f-name').value, phone:$('#f-phone').value, type:$('#f-type').value, branch:$('#f-branch').value, also,
       role: $('#f-role') ? $('#f-role').value : x.role, active: $('#f-active').value === 'yes', note:$('#f-note').value,
+      ...(hasDates() ? {joined:$('#f-joined').value, confirmed:$('#f-type').value === 'pb' ? '' : $('#f-conf').value} : {}),
       ...($('#f-type').value === 'notice' ? {notice:{from:$('#f-nfrom').value, last:$('#f-nlast').value, ap:$('#f-nap').value, mc:$('#f-nmc').value, hmc:$('#f-nhmc').value}} : {})};
     if (!isNew && x.active && !staff.active && !confirm(`${x.name} left the company? They cannot log in any more.`)) return;
     b.disabled = true; msg(mm, '');
@@ -1642,7 +1696,7 @@ function renderLeaveBoss(r){
   const done = list.filter(x => !pend.includes(x) && !chk.includes(x) && !up.includes(x));
   const balText = b => (b && b.notice ? `<b class="pen">Notice period</b>${b.notice.last ? ` (last day ${esc(shortDate(b.notice.last))})` : ''} · ` : '') + balOf(b);
   const balOf = b => !b ? '' : b.kind === 'part' ? 'Part-time' : b.kind === 'pb' ? ''
-    : b.kind === 'later' ? 'Leave balance starts 1 Jan 2027' : b.kind !== 'ok' ? 'Balance unknown (check payroll staff data)'
+    : b.kind === 'later' ? 'Leave balance starts 1 Jan 2027' : b.kind !== 'ok' ? 'Leave balance not known (add the joined date in Staff)'
     : `Left now: AL/PH <b>${b.alph}</b> · MC <b>${b.mc}</b> · Hospital MC <b>${b.hmc ?? 0}</b>${b.committed && (b.committed.ap + b.committed.mc + b.committed.hmc) ? ` <span class="mute">(other requests: AL/PH ${b.committed.ap}, MC ${b.committed.mc}, HMC ${b.committed.hmc})</span>` : ''}`;
   const item = x => {
     const ds = x.days.map(d => d.d), mc = x.kind === 'MC' || x.kind === 'HMC';
@@ -1717,7 +1771,7 @@ function bindFields(f, part){
 }
 function bindShift(el, r, d, myName){
   const again = () => { const f = el.querySelector('.bfix'); if (f) f.remove(); loadSchedule(el, myName); };
-  const open = (b, html) => { const old = el.querySelector('.bfix'), row = b.closest('.row'), same = old && old.previousElementSibling === row; if (old) old.remove(); if (same) return null; row.insertAdjacentHTML('afterend', `<div class="bfix">${html}<div class="msg"></div></div>`); return row.nextElementSibling; };
+  const open = (b, html) => { const old = el.querySelector('.bfix'), row = b.closest('.row, .wkr'), same = old && old.previousElementSibling === row; if (old) old.remove(); if (same) return null; row.insertAdjacentHTML('afterend', `<div class="bfix">${html}<div class="msg"></div></div>`); return row.nextElementSibling; };
   const send = async (f, action, x) => {
     const mm = f.querySelector('.msg'), all = f.querySelectorAll('button'); all.forEach(y => y.disabled = true);
     try { const q = await call(action, x); if (loginAgain(q)) return; if (!q.ok){ all.forEach(y => y.disabled = false); return msg(mm, q.error); } again(); }
@@ -1731,10 +1785,10 @@ function bindShift(el, r, d, myName){
     f.querySelector('.sf-ok').onclick = () => send(f, 'rosterEdit', {name:x.name, date:d.date, ...get(), reason: was ? f.querySelector('.sf-why').value : ''});
   });
   el.querySelectorAll('[data-ask]').forEach(b => b.onclick = () => {
-    const f = open(b, `<b>Ask to change your time</b><div class="mute">Your boss must approve. Until then, your shift stays the same.</div>${shiftFields(r.canAsk[d.date], {part:me && me.part})}
+    const f = open(b, `<b>Ask to change your time</b><div class="mute">Your boss must approve. Until then, your shift stays the same.</div>${shiftFields(r.canAsk[b.dataset.ask], {part:me && me.part})}
       <label style="margin-top:8px">Reason</label><input class="sf-why" maxlength="200" placeholder="Why do you need to change?"><button class="btn sf-ok" style="margin-top:10px">Send to boss</button>`);
     if (!f) return; const get = bindFields(f, true);
-    f.querySelector('.sf-ok').onclick = () => { const v = get(); send(f, 'shiftAsk', {date:d.date, start:v.start, end:v.end, reason:f.querySelector('.sf-why').value}); };
+    f.querySelector('.sf-ok').onclick = () => { const v = get(); send(f, 'shiftAsk', {date:b.dataset.ask, start:v.start, end:v.end, reason:f.querySelector('.sf-why').value}); };
   });
   el.querySelectorAll('[data-uncall]').forEach(b => b.onclick = async () => { b.disabled = true; try { const q = await call('shiftCancel', {id:Number(b.dataset.uncall)}); if (loginAgain(q)) return; if (!q.ok) alert(q.error); again(); } catch (e){ b.disabled = false; alert('No connection.'); } });
 }
@@ -1980,7 +2034,7 @@ function renderRoster(){
       if (RO.week && (RW.dirty || RW.job) && !await rwSave()){ pub.disabled = false; return; }      // 草稿先存完，不然 Publish 之后又跑回来
       const q = await call('rosterPublish', {...roReq(), reason:RO.reason, sig:RO.res.sig}); if (loginAgain(q)) return;
       if (!q.ok){ if (q.again){ RO.res = q; renderRoster(); alert(q.error); } else { pub.disabled = false; msg(mm, q.error); } return; }
-      if (!RO.week) store.set('roster', ''); RO = RW = null; roOpen = ''; sched.dataset.sel = R.days.find(x => !x.past).date; if (boss) store.set('branch', R.branch); roDone = `Published. ${q.people} staff told.`;
+      if (!RO.week) store.set('roster', ''); RO = RW = null; roOpen = ''; sched.dataset.sel = R.days.find(x => !x.past).date; sched.dataset.view = 'all'; if (boss) store.set('branch', R.branch); roDone = `Published. ${q.people} staff told.`;
       if (boss) renderBranchBar(d || sc); renderRoster(); loadSchedule(sched, boss ? undefined : me && me.name); window.scrollTo(0, 0);
     } catch (e){ pub.disabled = false; netError(mm)(e); }
   };
