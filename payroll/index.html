@@ -136,7 +136,10 @@
   #att-out th,#att-out td{text-align:left;padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}
   #att-out th{font-weight:600;color:var(--muted);font-size:12.5px}
   #att-out .yes{color:var(--go)} #att-out .no, #ov-body .no{color:#7A2412}
-  #att-out .warnline{color:#6B4A00}
+  /* 表格不能超出画面：长的字换行，但「13日」这种不拆开 */
+  #att-out{overflow-x:auto} #att-out th,#att-out td{white-space:normal;word-break:keep-all;overflow-wrap:break-word}
+  #att-out .num{white-space:nowrap}
+  #att-out .warnline{color:#6B4A00;min-width:150px}
   #att-out h3{font-size:14px;margin:18px 0 6px}
   #att-out input.reason{padding:5px 8px;border:1px solid #CBD2D8;border-radius:var(--r-s);width:100%;font:inherit}
   #att-out input.reason.need{border-color:#B4381F;background:#FFF5F2}
@@ -1712,7 +1715,10 @@ function renderSide(){
 let current = null, cleanState = '', view = 'simple';
 const openRows = new Set();
 
-function defaultMonth(){ return shiftMonth(ym(new Date()), -1); }
+// 薪资系统从 2026 年 12 月开始用（老板）：再早的月份 Sheet 是旧写法，读不准 → 一打开不跳去更早的月份，云端读取也会先问
+const FIRST_MONTH = '2026-12';
+function defaultMonth(){ const m = shiftMonth(ym(new Date()), -1); return m < FIRST_MONTH ? FIRST_MONTH : m; }
+const cloudBtnText = () => `从云端读取 ${monthLabel(current.month)} 的考勤`;
 function staffForMonth(){ return current.snapshot ? current.snapshot : db.employees.filter(e => e.active !== false); }
 function settingsForMonth(){ return current.settingsSnapshot ? normalize({settings: current.settingsSnapshot}).settings : liveSettings(); }
 function entryFor(id){
@@ -1907,6 +1913,10 @@ let attBusy = false;
 $('#att-cloud').onclick = async () => {
   if (attBusy || payrollLocked(current.month) || isViewer()) return;
   if (!cloudOn || !cloud.session) return attError('还没登入云端，读不到。请先登入，或用下面贴上的方法。');
+  if (current.month < FIRST_MONTH){
+    if (!confirm(`你现在开着的是 ${monthLabel(current.month)}。薪资系统从 ${monthLabel(FIRST_MONTH)} 开始用，更早的 Sheet 是旧写法，读不准。\n\n要换到 ${monthLabel(FIRST_MONTH)} 再读吗？`)) return;
+    openMonth(FIRST_MONTH); if (current.month !== FIRST_MONTH || payrollLocked(FIRST_MONTH)) return;
+  }
   const month = current.month, branch = settingsForMonth().company.branch, btn = $('#att-cloud');
   attBusy = true; btn.disabled = true; btn.textContent = '读取中…';
   try {
@@ -1922,7 +1932,7 @@ $('#att-cloud').onclick = async () => {
     if ((j.failed || []).length) w.push(`这些格子写不进 Google Sheet，请核对：${j.failed.map(x => `${x.n} ${x.d}日`).join('、')}`);
     const why = {}; (j.why || []).forEach(x => { (why[x.k] = why[x.k] || {})[x.d] = x.r; });
     await loadAttendance('cloud', R, P, {why, warnings:w, sync});
-  } finally { attBusy = false; btn.textContent = '从云端读取考勤'; btn.disabled = !current || payrollLocked(current.month); }
+  } finally { attBusy = false; btn.textContent = current ? cloudBtnText() : '从云端读取考勤'; btn.disabled = !current || payrollLocked(current.month); }
 };
 // 两种方法的结果比较（老板 2026-12-24：12 月两种都做，对照有没有不一样）
 const ATT_SRC = {cloud:'云端', paste:'贴上'};
@@ -2017,7 +2027,7 @@ function attError(msg){ $('#att-out').innerHTML = `<div class="notice bad" style
 }));
 function renderAttendance(){
   const box = $('#att-out'); const att = current.attendance;
-  $('#att-cloudbox').hidden = !cloudOn; if (!cloudOn) $('#att-paste').open = true;      // 没有云端 → 只有贴上的方法
+  $('#att-cloudbox').hidden = !cloudOn; if (!attBusy) $('#att-cloud').textContent = cloudBtnText(); if (!cloudOn) $('#att-paste').open = true;      // 没有云端 → 只有贴上的方法
   $('#att-when').textContent = att ? `上次导入：${when(att.at)}${att.src ? `，${att.src === 'cloud' ? '从云端读取' : '用贴上的方法'}` : ''}（导入后可以在第 3 步修改）` : '';
   if (!att){ box.innerHTML = ''; return; }
   const ds = a => a.map(d => d + '日').join('、');
@@ -2083,15 +2093,19 @@ function renderAttendance(){
       if (s.missing.length) warn.push(`${ds(s.missing)} 没写`);
       s.unknown.forEach(u => warn.push(`${u.d}日写法看不懂：「${esc(u.raw)}」`));
       if (s.lateMissing.length) warn.push(`${ds(s.lateMissing)} 写了 LATE 但没写几分钟`);
-      s.notes.forEach(t => warn.push(esc(t)));
+      // 同样的提醒合成一行（例：试用期间兼职每天都是「按排班时间算」）
+      const plan = [], other = [], RE = /^(\d+日) 没有打卡结果，按排班时间算 ([\d.]+) 小时$/;
+      s.notes.forEach(t => { const m = String(t).match(RE); if (m) plan.push(`${m[1]}（${m[2]} 小时）`); else other.push(esc(t)); });
+      if (plan.length) warn.push(`没有打卡结果，按排班时间算工时：${plan.join('、')}`);
+      warn.push(...other);
       if (s.hourly && s.unpaid.length) warn.push('兼职的 UNPAID 不另外扣钱（本来就只算工时）');
       const nf = (att.fixes || {})[emp.id];
       if (nf) warn.push(nf > Calc.FIX_FREE ? `<b class="no">补打卡 ${nf} 次，罚 ${nf - Calc.FIX_FREE} 次（${rm((nf - Calc.FIX_FREE) * Calc.FIX_FINE)}）</b>` : `补打卡 ${nf} 次（${Calc.FIX_FREE} 次内不罚）`);
-      return `<tr data-att="${emp.id}"><td><b>${esc(emp.name)}</b></td><td>${s.workDays} 天</td><td>${s.hourly ? '—' : [s.otCount || !s.otHours ? s.otCount + ' 次' : '', s.otHours ? s.otHours + ' 小时' : ''].filter(Boolean).join('、')}</td>
+      return `<tr data-att="${emp.id}"><td><b>${esc(emp.name)}</b></td><td class="num">${s.workDays} 天</td><td class="num">${s.hourly ? '—' : [s.otCount || !s.otHours ? s.otCount + ' 次' : '', s.otHours ? s.otHours + ' 小时' : ''].filter(Boolean).join('、')}</td>
         <td>${[s.late.length ? `${s.late.length} 次，扣 ${s.lateHours} 小时<br><span class="hint">${s.late.map(x => `${x.d}日 ${x.min} 分钟`).join('、')}</span>` : '',
           (s.early || []).length ? `早退 ${s.early.length} 次，扣 ${s.earlyHours} 小时<br><span class="hint">${s.early.map(x => `${x.d}日 ${x.min} 分钟`).join('、')}</span>` : '',
           (s.lateFlag || []).length ? `<span class="hint">只标记、不扣：${s.lateFlag.map(x => `${x.d}日${x.early ? '早退' : '迟到'} ${x.min} 分钟`).join('、')}</span>` : ''].filter(Boolean).join('<br>') || '—'}</td>
-        <td>${leave.join('<br>') || '—'}</td>${withLeave ? `<td>${lvCell || '—'}</td>` : ''}<td>${s.hourly ? s.hours + ' 小时' : '—'}</td>
+        <td>${leave.join('<br>') || '—'}</td>${withLeave ? `<td>${lvCell || '—'}</td>` : ''}<td class="num">${s.hourly ? s.hours + ' 小时' : '—'}</td>
         <td>${!s.eligible ? '<span class="hint">不适用</span>' : (s.fullAttendance && !(lv && lv.noFull.length)) ? '<b class="yes">有</b>'
           : `<b class="no">没有</b><br><span class="hint">${esc([...s.noFullReasons, ...(lv && lv.noFull.length ? ['请假变无薪假 ' + ds(lv.noFull)] : [])].join('；'))}</span>`}</td>
         <td class="warnline">${warn.join('<br>') || ''}</td></tr>`;
