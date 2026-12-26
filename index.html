@@ -330,7 +330,7 @@
   /* 老板 Today 最上面三个数字、Month 的格子（老板 2026-12-24） */
   .k3 { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-bottom:14px; } .k3 button { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 4px; text-align:center; font:700 13px/1.25 inherit; font-family:inherit; color:var(--mute); } .k3 b { display:block; font-size:26px; line-height:1.2; color:var(--text); }
   .k3 .g b { color:#6FE0A3; } .k3 .r b { color:#FF8E86; } .k3 .o b { color:var(--orange2); } .k3 .r { border-color:#FF5A4F88; } .k3 .o { border-color:var(--orange); }
-  #b-todaycard, #b-clcard, #b-lvcard, #b-shcard, #b-fixcard { scroll-margin-top:90px; }
+  #b-todaycard, #b-clcard, #b-lvcard, #b-rocard, #b-shcard, #b-fixcard { scroll-margin-top:90px; }
   .btn.wide { display:block; width:100%; } .dz summary { display:inline-block; width:auto; list-style:none; cursor:pointer; margin-top:6px; } .dz summary::-webkit-details-marker { display:none; }
   .ch { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; } .ch span { border-radius:9px; padding:5px 10px; font-size:14px; font-weight:700; background:#ffffff10; color:var(--text); } .ch .r { background:#FF5A4F24; color:#FFA39C; } .ch .y { background:#FF8A0024; color:var(--orange2); } .ch .c { background:#35C4D824; color:#8FE9F5; } .ch .fix { background:#D92D20; color:#fff; }
   .mo-t .go { color:var(--mute); font-size:22px; margin-left:8px; vertical-align:-3px; } .mo-t .row > span { white-space:nowrap; }
@@ -421,10 +421,12 @@
       <div class="warn bad hide" id="b-sync" style="margin:0 0 14px"></div>
       <div class="warn hide" id="b-trial" style="margin:0 0 14px"></div>
       <div class="warn bad hide" id="b-notice" style="margin:0 0 14px"></div>
+      <div class="warn bad hide" id="b-lost" style="margin:0 0 14px"></div>
       <div class="k3" id="b-sum"></div>
       <div class="card" id="b-todaycard"><div class="row"><h2 id="b-title" style="margin:0">Today</h2><button class="btn light mini" id="b-refresh" style="margin:0">Refresh</button></div><div id="b-rows"></div></div>
       <div class="card hide" id="b-clcard"><div class="row"><h2 style="margin:0">Claims</h2><button class="btn mini" id="b-clgo" style="margin:0">Open</button></div><div class="mute" id="b-cltxt" style="margin-top:6px"></div></div>
       <div class="card hide" id="b-lvcard"><div class="row"><h2 style="margin:0">Leave requests</h2><button class="btn mini" id="b-lvgo" style="margin:0">Open</button></div><div class="mute" id="b-lvtxt" style="margin-top:6px"></div></div>
+      <div class="card hide" id="b-rocard"><h2>Roster to approve</h2><div id="b-rosters"></div></div>
       <div class="card hide" id="b-shcard"><h2>Shift change requests</h2><div id="b-shifts"></div></div>
       <div class="card hide" id="b-fixcard"><h2>Punch fix requests</h2><div id="b-fixes"></div></div>
       <div class="card"><h2>Last 7 days</h2><div id="b-recent"></div></div>
@@ -703,13 +705,18 @@ async function doPunch(kind){
   extra.gps = g;
   btn.textContent = 'Saving…';
   try {
-    const r = await call('punch', extra);
+    let r = await call('punch', extra);
     if (loginAgain(r)) return;
+    // 排在另一间店 → 先提醒，确定才打（老板 2026-12-27）
+    if (r.wrongShop){
+      if (confirm(`Wrong branch?\n\nYour shift today is at ${r.wrongShop.at}, but you are at ${r.wrongShop.here}.\n\nClock in here anyway? Your boss will see "Wrong branch".`)) r = await call('punch', {...extra, wrongOk:true});
+      else r = {ok:false, error:`Not clocked in. Please go to ${r.wrongShop.at}.`};
+      if (loginAgain(r)) return;
+    }
     if (!r.ok) msg(m, r.error);
     else if (kind === 'IN'){ m.className = ''; m.innerHTML = okBox(`Clocked in at ${r.time}`, badLine(r.late && `${r.late} min late`)); same = true; }
     else if (r.waitFix) msg(m, `Clocked out at ${r.time}. Your result will be ready after your boss approves your clock-in fix.`, true);
-    else if (r.over){ m.className = 'warn'; m.textContent = `You clocked out ${r.over.text} late. The extra time is not counted.`
-      + (r.over.used ? ` This is punch fix ${r.over.used > r.over.max ? `#${r.over.used} this month (RM${r.over.penalty} penalty)` : `${r.over.used}/${r.over.max} this month`}.` : '') + ' If your boss asked you to stay, tell your boss.'; }
+    else if (r.over){ m.className = 'warn'; m.textContent = `You clocked out ${r.over.text} late. The extra time is not paid. If your boss asked you to stay, tell your boss.`; }
     else { m.className = ''; m.innerHTML = okBox(`Clocked out at ${r.time}`, cellSay(r.cell)); same = true; }
   } catch (e){ msg(m, 'No connection. Your punch may already be saved: look at the button again before you press it.'); }
   // 卡存了、只是拿不到最新画面 → 不能说没存到
@@ -915,7 +922,7 @@ function renderMine(r){
   // 补打卡
   const fx = r.fixes, today = fx.dates[0];
   const fixList = fx.list.length ? fx.list.map(x => `<div class="fx"><div class="row"><b>${esc(shortDate(x.date))} · ${x.kind === 'IN' ? 'Clock in' : 'Clock out'} ${esc(x.time)}</b><span class="fst ${x.auto ? 'pending' : x.status}">${x.auto ? 'late' : esc(x.status)}</span></div>
-      <div class="mute">${x.auto ? `${esc(x.reason)}. The extra time is not counted. If your boss asked you to stay, tell your boss.` : `${esc(x.reason)} · ${x.boss ? 'by your boss' : 'asked'} ${esc(when(x.asked))}`}${x.fine ? ` · <b class="pen">RM${x.fine} penalty</b>` : ''}</div></div>`).join('') : '<p class="mute">No requests.</p>';
+      <div class="mute">${x.auto ? `${esc(x.reason)}. The extra time is not counted. If your boss asked you to stay, tell your boss.` : `${esc(x.reason)} · ${x.boss ? 'by your boss' : 'asked'} ${esc(when(x.asked))}`}${x.free ? ' · <b style="color:#6FE0A3">App problem, not counted</b>' : ''}${x.fine ? ` · <b class="pen">RM${x.fine} penalty</b>` : ''}</div></div>`).join('') : '<p class="mute">No requests.</p>';
   const pen = fx.penalty || 50, usedFor = d => d.slice(0, 7) === r.today.slice(0, 7) ? fx.used : (fx.usedYday ?? fx.used);
   const form = fixOpen ? `<div class="form" id="fix-form">
       <label>Which day?</label><div class="opts">${fx.dates.map((d, i) => `<label><input type="radio" name="fx-d" value="${d}"${i === (fixPre ? fixPre.day : 0) ? ' checked' : ''}><span>${i ? 'Yesterday' : 'Today'} · ${esc(shortDate(d))}</span></label>`).join('')}</div>
@@ -934,7 +941,7 @@ function renderMine(r){
     + `<div class="card"><h2>Fix my punch</h2><div class="row"><span class="mute">Forgot to clock in or out? You can fix today or yesterday. Your boss must approve.</span><span class="left3">${fx.left}<small class="mute" style="font-size:13px">/${fx.max}</small></span></div>
        <p class="mute" style="margin:6px 0 0">${fx.trial ? `Trial period until ${esc(longDate(fx.trial))}: fixes are not counted now. After that:` : ''} ${fx.left
          ? `${fx.left} of ${fx.max} free fixes left this month. After that, each fix costs <b>RM${pen}</b> from your salary.`
-         : `You used all ${fx.max} free fixes this month. Each more fix costs <b>RM${pen}</b> from your salary.`} Rejected requests and fixes by your boss also count.</p>
+         : `You used all ${fx.max} free fixes this month. Each more fix costs <b>RM${pen}</b> from your salary.`} Fixes by your boss also count. Rejected requests and App problems do not count.</p>
        ${fx.fined ? `<p class="pen" style="margin:6px 0 0">Penalty this month: RM${fx.fined * pen} (${fx.fined} ${fx.fined > 1 ? 'fixes' : 'fix'} over ${fx.max})</p>` : ''}${form}
        <h2 style="margin-top:18px">My requests</h2>${fixList}</div>`
     + `<div class="card"><h2>Company documents</h2>${(r.docs || []).length ? r.docs.map(d => `<a class="btn light doc" style="text-align:center;text-decoration:none" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)} (PDF)</a><p class="mute" style="margin:2px 0 10px">Updated ${esc(longDate(d.at))}</p>`).join('') : '<p class="mute" style="margin:0">Coming soon.</p>'}</div>`
@@ -968,9 +975,10 @@ function renderMine(r){
 let calSel = '';
 const CAL_LG = '<div class="lg"><span><i class="q-WORK"></i>On time</span><span><i class="q-OT"></i>OT</span><span><i class="q-LEAVE"></i>Leave (L &gt;2 = asked 2 weeks before)</span><span><i class="q-bad"></i>Late, early, MC, missed punch</span><span><i class="q-OFF"></i>OFF</span>';
 // 员工 ME 和老板 Month 用同一个月历；mark = 老板要处理的日子（右上角 !）
+const UNP = '<div class="res bad">Unpaid: no MC or AL / PH left</div>';
 function calGrid(month, today, by, sel, mark){
   const [y, m] = month.split('-').map(Number), n = new Date(Date.UTC(y, m, 0)).getUTCDate(), pad0 = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
-  const tag = x => x.tag !== undefined ? x.tag : x.missing ? 'MISSED' : x.k === 'LEAVE' ? 'L ' + (x.lv || '') : x.soon ? x.k : /LATE/.test(x.result) ? 'LATE' : /EARLY/.test(x.result) ? 'EARLY' : x.k === 'UNPAID' ? 'UNPAID' : x.k === 'WORK' ? '' : x.k;
+  const tag = x => x.tag !== undefined ? x.tag : x.unp ? 'UNPAID' : x.missing ? 'MISSED' : x.k === 'LEAVE' ? 'L ' + (x.lv || '') : x.soon ? x.k : /LATE/.test(x.result) ? 'LATE' : /EARLY/.test(x.result) ? 'EARLY' : x.k === 'UNPAID' ? 'UNPAID' : x.k === 'WORK' ? '' : x.k;
   let h = ['S','M','T','W','T','F','S'].map(d => `<div class="h">${d}</div>`).join('') + '<div></div>'.repeat(pad0);
   for (let d = 1; d <= n; d++){
     const date = `${month}-${String(d).padStart(2, '0')}`, x = by[date], w = x && mark ? mark(x) : '';
@@ -987,7 +995,7 @@ function drawCal(r, cal){
     ${x.in || x.out ? `<div class="mute" style="margin-top:4px">In ${esc(x.in || '—')} · Out ${esc(x.out || '—')}</div>` : ''}
     ${x.fixPending && x.fixPending.length ? '<div class="sync">Punch fix pending</div>' : ''}
     ${x.on ? '<div class="mute" style="margin-top:4px">Working now</div>' : ''}
-    ${x.missing && !(x.fixPending || []).length ? '<div class="res bad">No record</div>' : x.result ? `<div class="res${x.bad ? ' bad' : ''}">${esc(x.result)}</div>` : x.soon && x.k === 'LEAVE' ? `<div class="res${x.bad ? ' bad' : ''}">${esc(x.text || '')}</div>` : ''}</div>`;
+    ${x.unp ? UNP : ''}${x.missing && !(x.fixPending || []).length ? '<div class="res bad">No record</div>' : x.result ? `<div class="res${x.bad ? ' bad' : ''}">${esc(x.result)}</div>` : x.soon && x.k === 'LEAVE' ? `<div class="res${x.bad ? ' bad' : ''}">${esc(x.text || '')}</div>` : ''}</div>`;
   box.innerHTML = `${calGrid(r.month, r.today, by, calSel)}${day || '<p class="mute">No records.</p>'}
     ${CAL_LG}</div>`;
   box.querySelectorAll('[data-cd]').forEach(b => b.onclick = () => { calSel = b.dataset.cd; drawCal(r, cal); });
@@ -1032,6 +1040,7 @@ function leaveWarnings(kind, days, asked, b, notice, boss){
   const W = [];
   if (!days.length) return W;
   if (kind === 'AL'){ const late = days.filter(d => dayDiff(asked, d) < notice); if (late.length) W.push(['', `Less than 2 weeks' notice (${daysText(late)}): leave counts as "LEAVE <2" — no full attendance bonus that month.`]); }
+  if (!boss && ['AL', 'UNPAID'].includes(kind) && days.includes(asked)) W.push(['bad', 'This is for today: wait for your boss to approve, or call your boss. If it is not approved and you do not come, it counts as absent.']);
   if (kind === 'UNPAID') W.push(['', 'Unpaid leave: 1 day of basic salary is deducted for each day.']);
   if (!b || kind === 'UNPAID') return W;
   if (b.kind === 'pb'){ W.push(['bad', boss ? `On probation (PB): ${days.length > 1 ? 'these days' : 'this day'} will be unpaid.` : 'You are on probation (PB): this leave will be unpaid until you are confirmed.']); return W; }
@@ -1133,9 +1142,9 @@ function renderLeave(r){
 // 种类换了：提示、日历、照片、原因
 function lvForm(r){
   const mc = lvKind === 'MC' || lvKind === 'HMC';
-  $('#lv-hint').textContent = mc ? 'Not feeling well? Apply first. After your boss approves, add the photo of your MC by 11:59pm the next day. No photo = AL / PH is used. Apply by 11:59pm the day after your first MC day.'
-    : lvKind === 'AL' ? `From tomorrow, up to 3 months ahead. Apply at least ${r.notice || 14} days before to keep your full attendance bonus.`
-    : 'From tomorrow, up to 3 months ahead.';
+  $('#lv-hint').textContent = mc ? 'Not feeling well? Tell your boss at least 2 hours before your shift. Apply first. After your boss approves, add the photo of your MC by 11:59pm the next day. No photo = AL / PH is used. Apply by 11:59pm the day after your first MC day.'
+    : lvKind === 'AL' ? `From today (before your shift starts), up to 3 months ahead. Apply at least ${r.notice || 14} days before to keep your full attendance bonus.`
+    : 'Only when your AL / PH is used up. From today (before your shift starts), up to 3 months ahead.';
   $('#lv-file-box').classList.toggle('hide', !mc);
   $('#lv-rl').textContent = mc ? 'Note (optional)' : 'Reason';
   $('#lv-r').placeholder = mc ? 'e.g. Fever' : 'e.g. Family wedding';
@@ -1193,6 +1202,10 @@ function actBtns(x, r){
   // 超过下班时间 30 分钟以上：没有老板批准不算加班（老板 2026-12-22）
   if (x.otMax) B.push(`<button class="btn light mini" data-ot="${esc(x.name)}|${x.date}|${x.otMax}|${x.otOk || 0}">${x.otOk ? 'Change OT' : 'Approve OT'}</button>`);
   if (x.ed || x.canVoid) B.push(`<button class="btn light mini" data-pe="${esc(JSON.stringify({name:x.name, date:x.date, ed:x.ed || null, del:!!x.canVoid, in:x.in, out:x.out}))}">Edit</button>`);
+  // 同一个月第 2 次迟到 / 早退 → 可以扣 1 天 AL/PH；排了班没来 → 旷工 / 请假（老板 2026-12-27）
+  if (x.pen) B.push(`<button class="btn light mini" data-pen="${esc(x.name)}|${x.date}|${x.pen}">${x.pen === 'on' ? 'Give back 1 AL / PH' : 'Take 1 AL / PH'}</button>`);
+  if (x.noShow && !x.fixPending) B.push(`<button class="btn light mini" data-ns="${esc(JSON.stringify({name:x.name, date:x.date, v:x.noShow}))}">Did not come</button>`);
+  if (x.cs) B.push(`<button class="btn light mini" data-cs="${esc(JSON.stringify({name:x.name, date:x.date, plan:x.plan, v:x.cs}))}">Change shift</button>`);
   return B.length ? `<div class="acts">${B.join('')}</div>` : '';
 }
 function bindActs(root, r, after){
@@ -1213,12 +1226,12 @@ function bindActs(root, r, after){
   const result = q => q.cell ? 'Saved. Result: ' + cellEn(q.cell) : 'Saved.';
   root.querySelectorAll('[data-ot]').forEach(b => b.onclick = () => {
     const [name, date, maxS, okS] = b.dataset.ot.split('|'), max = Number(maxS), cur = Number(okS), opt = h => `<option value="${h}"${h === (cur || max) ? ' selected' : ''}>${h} hour${h === 1 ? '' : 's'}</option>`;
-    const f = open(b, 'ot', `<div class="mute" style="margin-bottom:8px">Only approve if you asked ${esc(name)} to stay. It will be paid, and the forgotten punch is removed.</div>
+    const f = open(b, 'ot', `<div class="mute" style="margin-bottom:8px">Only approve if you asked ${esc(name)} to stay. It will be paid as overtime.</div>
       <label>Overtime</label><select class="ot-h">${Array.from({length:max * 2}, (_, i) => opt((i + 1) / 2)).join('')}</select>
       <button class="btn ot-ok" style="margin-top:10px">Approve</button>${cur ? '<button class="btn light mini ot-no" style="margin-top:10px">Cancel this OT</button>' : ''}`); if (!f) return;
     const send = hours => sender(f)('otApprove', {name, date, hours}, result);
     f.querySelector('.ot-ok').onclick = () => send(Number(f.querySelector('.ot-h').value));
-    if (cur) f.querySelector('.ot-no').onclick = () => { if (confirm(`Cancel ${name}'s overtime on ${shortDate(date)}? It counts as a forgotten punch again.`)) send(0); };
+    if (cur) f.querySelector('.ot-no').onclick = () => { if (confirm(`Cancel ${name}'s overtime on ${shortDate(date)}? The extra time will not be paid.`)) send(0); };
   });
   // 老板直接补（看闭路电视）：没打卡 → 上班 + 下班；没打下班卡 → 下班
   root.querySelectorAll('[data-bfix]').forEach(b => b.onclick = () => {
@@ -1226,15 +1239,44 @@ function bindActs(root, r, after){
     const f = open(b, 'fix', `<div class="mute" style="margin-bottom:8px">Check the CCTV, then enter the real time.</div><div class="two">
       ${status === 'notIn' ? '<div><label>Clock in</label><input type="time" class="bf-in"></div>' : '<div></div>'}<div><label>Clock out</label><input type="time" class="bf-out"></div></div>
       <div class="mute" style="margin-top:8px">${trial ? 'Trial period: this is not counted.' : `This counts as ${esc(name)}'s punch fix (${used} used this month; from #${max + 1} each one is RM${pen}).`}</div>
+      ${trial ? '' : '<label class="chk"><input type="checkbox" class="bf-app"> App problem, do not count</label>'}
       <button class="btn" style="margin-top:10px">Save</button>`); if (!f) return;
     const mm = f.querySelector('.msg');
     f.querySelector('.btn').onclick = () => {
       const tin = f.querySelector('.bf-in') ? f.querySelector('.bf-in').value : '', tout = f.querySelector('.bf-out').value;
       if (status === 'notIn' && !tin) return msg(mm, 'Please enter the clock-in time.');
       if (!tin && !tout) return msg(mm, 'Please enter the time.');
-      const n = (tin ? 1 : 0) + (tout ? 1 : 0), fines = trial ? 0 : Math.max(0, used + n - Math.max(max, used));
+      const n = (tin ? 1 : 0) + (tout ? 1 : 0), app = !!f.querySelector('.bf-app:checked'), fines = trial || app ? 0 : Math.max(0, used + n - Math.max(max, used));
       if (fines && !confirm(`This will be ${name}'s fix #${used + n} this month.\nRM${fines * pen} will be taken from ${name}'s salary.\n\nSave?`)) return;
-      sender(f)('fixBoss', {name, date, in: tin || undefined, out: tout || undefined}, q => result(q) + (q.fines ? ` · ${name}: ${q.used} fixes this month, RM${q.fines * (q.penalty || pen)} penalty.` : ''));
+      sender(f)('fixBoss', {name, date, in: tin || undefined, out: tout || undefined, appProblem: app || undefined}, q => result(q) + (q.fines ? ` · ${name}: ${q.used} fixes this month, RM${q.fines * (q.penalty || pen)} penalty.` : ''));
+    };
+  });
+  root.querySelectorAll('[data-pen]').forEach(b => b.onclick = async () => {
+    const [name, date, st] = b.dataset.pen.split('|'), on = st !== 'on';
+    if (!confirm(on ? `Take 1 day of AL / PH from ${name}?\n\nLate or left early 2 times or more this month (${shortDate(date)}). If ${name} has no AL / PH left (or is on probation), 1 day of pay is deducted instead. Only once a month.` : `Give back the 1 day of AL / PH to ${name}?`)) return;
+    b.disabled = true;
+    try { const q = await call('takeLeave', {name, date, on}); if (loginAgain(q)) return; if (!q.ok){ b.disabled = false; return alert(q.error); } if (q.unpaid) alert(`Saved. ${name} has no AL / PH left, so 1 day of pay is deducted.`); after(); } catch (e){ b.disabled = false; alert('No connection.'); }
+  });
+  root.querySelectorAll('[data-ns]').forEach(b => b.onclick = () => {
+    const x = JSON.parse(b.dataset.ns), f = open(b, 'ns', `<div class="mute" style="margin-bottom:8px">No punch, and ${esc(x.name)} did not work. Forgot to clock in? Use Fix (CCTV) instead.</div><label>What happened?</label>
+      <select class="ns-t"><option value="ABSENT">Absent (no approved leave)</option><option value="LEAVE <2">Leave (you agreed)</option><option value="MC">MC</option><option value="MC NO SLIP">Sick, no slip</option><option value="HOSPITAL MC">Hospital MC</option><option value="OFF">OFF (roster changed)</option></select>
+      <div class="mute ns-w" style="margin-top:8px"></div><label style="margin-top:10px">Reason (staff will see this)</label><input type="text" class="ns-why" maxlength="200" placeholder="e.g. Did not come, no call"><button class="btn ns-ok" style="margin-top:10px">Save</button>`); if (!f) return;
+    const ty = f.querySelector('.ns-t'), say = () => { f.querySelector('.ns-w').textContent = x.v.part ? '' : ty.value === 'ABSENT' ? 'Uses 1 day of AL / PH (none left = unpaid) and no full attendance bonus.' : ty.value === 'OFF' ? '' : ty.value.includes('MC') && ty.value !== 'MC NO SLIP' ? 'Uses MC first, then AL / PH.' : 'Uses 1 day of AL / PH (none left = unpaid).'; }; ty.onchange = say; say();
+    f.querySelector('.ns-ok').onclick = () => { const reason = f.querySelector('.ns-why').value.trim(); if (reason.length < 3) return msg(f.querySelector('.msg'), 'Please write the reason.');
+      const past = x.date.slice(0, 7) < r.today.slice(0, 7) ? ' If the salary of that month is already saved, import the attendance again.' : '';
+      sender(f)('rosterEdit', {name:x.name, date:x.date, type:ty.value, reason}, q => (q.unpaid ? 'Saved. No leave left, so this day is unpaid.' : 'Saved.') + past); };
+  });
+  // 打过卡也能改班：提早来顶班、上到一半生病回家（老板 2026-12-26）
+  root.querySelectorAll('[data-cs]').forEach(b => b.onclick = () => {
+    const x = JSON.parse(b.dataset.cs), f = open(b, 'shift', `<div class="mute" style="margin-bottom:8px">Came early to cover, or went home sick? The punches stay and the day is worked out again.</div>${shiftFields(x.v, {part:x.v.part, types:true})}
+      <div class="warn cs-w hide" style="margin-top:10px">The punches of this day will not count.</div><label style="margin-top:10px">Reason (staff will see this)</label><input type="text" class="cs-why" maxlength="200" placeholder="e.g. Came early to cover, went home sick">
+      <button class="btn cs-ok" style="margin-top:10px">Save</button>`); if (!f) return;
+    const get = bindFields(f, x.v.part), mm = f.querySelector('.msg'), ty = f.querySelector('.sf-type'), leave = () => !['WORK', 'OT'].includes(ty.value), old = ty.onchange;
+    ty.onchange = () => { old(); f.querySelector('.cs-w').classList.toggle('hide', !leave()); };
+    f.querySelector('.cs-ok').onclick = () => {
+      const reason = f.querySelector('.cs-why').value.trim(), v = get(); if (reason.length < 3) return msg(mm, 'Please write the reason.');
+      const past = x.date.slice(0, 7) < r.today.slice(0, 7) ? ' If the salary of that month is already saved, import the attendance again.' : '';
+      sender(f)('dayShift', {name:x.name, date:x.date, type:v.type, start:v.start, end:v.end, reason}, q => (q.unpaid ? 'Saved. No leave left, so this day is unpaid.' : result(q)) + past);
     };
   });
   // 改正时间 / 删掉按错的卡
@@ -1267,12 +1309,12 @@ function renderMonth(){
   const r = moData, el = $('#b-month'), br = r.branches.length > 1 ? branchNow(r) : '', list = r.list.filter(x => !br || x.branch === br || x.also.includes(br)), thisM = r.today.slice(0, 7), red = t => `<span class="pen">${t}</span>`;
   const nav = `<div class="calnav" style="margin-top:0"><button data-mo="-1"${r.month <= '2026-12' ? ' disabled' : ''}>‹</button><span>${esc(monthName(r.month))}${r.sofar ? ' (so far)' : ''}</span><button data-mo="1"${r.month >= thisM ? ' disabled' : ''}>›</button></div>`;
   const notes = `${r.liveFrom ? `<div class="warn" style="margin:0 0 14px">Trial period until ${esc(longDate(r.liveFrom))}: punch fixes are not counted and there are no penalties.</div>` : ''}
-    ${r.closed && list.some(x => x.branch === r.closed) ? '<div class="warn" style="margin:0 0 14px">The accounts of this month are closed, so punches cannot be changed. Reopen the month in the payroll system first.</div>' : ''}`;
+    ${(r.closedIn || []).some(b => list.some(x => x.branch === b)) ? '<div class="warn" style="margin:0 0 14px">The accounts of this month are closed, so punches cannot be changed. Reopen the month in the payroll system first.</div>' : ''}`;
   const daysOf = n => r.days.filter(d => d.name === n), who = x => `${esc(x.name)}${x.type === 'part' ? ' <span class="mute">part-time</span>' : x.type === 'pb' ? ' <span class="mute">PB</span>' : ''}${x.active ? '' : ' <span class="mute">(left)</span>'}${br && x.branch !== br ? ` <span class="mute">Main: ${esc(shortBr(x.branch))}</span>` : ''}`;
   const fullChip = x => x.full && !x.full.empty ? `<span class="mchip ${x.full.ok ? 'y' : ''}">Full ${x.full.ok ? '✓' : '✗'}</span>` : '';
   const times = n => `${n} time${n === 1 ? '' : 's'}`;
   const chips = (x, all) => [all && daysOf(x.name).filter(d => moMark(d) === 'fix').length ? ['fix', `! ${plural(daysOf(x.name).filter(d => moMark(d) === 'fix').length, 'day')} to fix`] : 0, x.type === 'part' && all ? ['', `${x.hours} hours`] : 0, ['', plural(x.workDays, 'day') + ' worked'], ['', `${x.off} OFF`],
-    all && x.lateTimes ? ['r', `Late ${times(x.lateTimes)}, ${x.lateMin} min`] : 0, all && x.earlyTimes ? ['r', `Left early ${times(x.earlyTimes)}`] : 0, all && x.otHours ? ['c', `OT ${x.otHours} h`] : 0,
+    all && x.lateTimes ? ['r', `Late ${times(x.lateTimes)}, ${x.lateMin} min`] : 0, all && x.earlyTimes ? ['r', `Left early ${times(x.earlyTimes)}, ${x.earlyMin} min`] : 0, x.offences > 1 ? ['r', `Late + early: ${x.offences} times`] : 0, x.absent ? ['r', `Absent ${x.absent}`] : 0, x.restWork ? ['c', `7 days worked: +${x.restWork}`] : 0, all && x.otHours ? ['c', `OT ${x.otHours} h`] : 0,
     x.mc ? ['r', `MC ${x.mc}`] : 0, x.hmc ? ['r', `Hospital MC ${x.hmc}`] : 0, x.mcNoSlip ? ['r', `MC no slip ${x.mcNoSlip}`] : 0, x.leaveEarly ? ['y', `Leave ${x.leaveEarly}`] : 0, x.leaveLate ? ['r', `Late-notice leave ${x.leaveLate}`] : 0, x.unpaid ? ['r', `Unpaid ${x.unpaid}`] : 0,
     x.noPunch ? ['r', `No punch ${x.noPunch}`] : 0, x.missing ? ['r', `${plural(x.missing, 'day')} not in the roster`] : 0, x.fixes ? ['', plural(x.fixes, 'punch fix')] : 0, x.fine ? ['r', `RM${x.fine} penalty`] : 0]
     .filter(Boolean).map(([c, t]) => `<span class="${c}">${esc(t)}</span>`).join('');
@@ -1286,16 +1328,16 @@ function renderMonth(){
   go();
   el.querySelectorAll('.mo-t').forEach(b => b.onclick = () => { moY = scrollY; moOpen = b.closest('.mo').dataset.n; moSel = ''; renderMonth(); scrollTo(0, 0); });
   const file = k => `GR6 ${r.month}${br ? ' ' + titleCase(br) : ''} ${k}.csv`, ty = {full:'Full-time', part:'Part-time', pb:'PB', notice:'Notice period'}, wd = d => DAY[new Date(d + 'T00:00:00').getDay()].slice(0, 3);
-  $('#mo-sum').onclick = () => saveCSV(file('summary'), [['Branch', 'Name', 'Type', 'Position', 'Days worked', 'OFF', 'Late (times)', 'Late (minutes)', 'Late (hours to deduct)', 'Left early (times)', 'Left early (hours to deduct)', 'OT hours', 'Part-time hours', 'MC', 'MC no slip', 'Hospital MC', 'Leave >2', 'Leave <2', 'Extra AL/PH deducted', 'Unpaid days', 'No punch', 'Not in roster', 'Full attendance', 'Why not', 'Punch fixes', 'Penalty (RM)', 'AL/PH left', 'MC left', 'Hospital MC left'],
-    ...list.map(x => { const lv = ['ok', 'pb'].includes(x.leave.kind) ? [x.leave.alph, x.leave.mc, x.leave.hmc] : ['', '', '']; return [x.branch, x.name, ty[x.type] || x.type, x.position, x.workDays, x.off, x.lateTimes, x.lateMin, x.lateHours, x.earlyTimes, x.earlyHours, x.otHours, x.type === 'part' ? x.hours : '', x.mc, x.mcNoSlip, x.hmc, x.leaveEarly, x.leaveLate, x.deductAL, x.unpaid, x.noPunch, x.missing,
+  $('#mo-sum').onclick = () => saveCSV(file('summary'), [['Branch', 'Name', 'Type', 'Position', 'Days worked', 'OFF', 'Late (times)', 'Late (minutes)', 'Left early (times)', 'Left early (minutes)', 'Absent', '7 days worked in a week', 'OT hours', 'Part-time hours', 'MC', 'MC no slip', 'Hospital MC', 'Leave >2', 'Leave <2', 'Extra AL/PH deducted', 'Unpaid days', 'No punch', 'Not in roster', 'Full attendance', 'Why not', 'Punch fixes', 'Penalty (RM)', 'AL/PH left', 'MC left', 'Hospital MC left'],
+    ...list.map(x => { const lv = ['ok', 'pb'].includes(x.leave.kind) ? [x.leave.alph, x.leave.mc, x.leave.hmc] : ['', '', '']; return [x.branch, x.name, ty[x.type] || x.type, x.position, x.workDays, x.off, x.lateTimes, x.lateMin, x.earlyTimes, x.earlyMin, x.absent, x.restWork, x.otHours, x.type === 'part' ? x.hours : '', x.mc, x.mcNoSlip, x.hmc, x.leaveEarly, x.leaveLate, x.deductAL, x.unpaid, x.noPunch, x.missing,
       !x.full || x.full.empty ? '' : x.full.ok ? 'Yes' : 'No', x.full ? x.full.why.join('; ') : '', x.fixes, x.fine, ...lv]; })]);
   $('#mo-day').onclick = () => { const home = {}; list.forEach(x => home[x.name] = x.branch); saveCSV(file('every day'), [['Date', 'Day', 'Name', 'Branch', 'Worked at', 'Shift', 'Clock in', 'Clock out', 'Result', 'Notes'],
-    ...r.days.filter(x => home[x.name]).map(x => [x.date, wd(x.date), x.name, home[x.name], ['off', 'old'].includes(x.status) ? '' : x.branch, x.plan, x.in, x.out, dayResult(x), [...x.flags, x.byHand ? 'Changed by hand in the Google Sheet' : '', ...(x.log || [])].filter(Boolean).join('; ')])]); };
+    ...r.days.filter(x => home[x.name]).map(x => [x.date, wd(x.date), x.name, home[x.name], ['off', 'old'].includes(x.status) ? '' : x.branch, x.plan, x.in, x.out, dayResult(x), [...x.flags, x.unp ? 'Unpaid: no MC or AL / PH left' : '', x.byHand ? 'Changed by hand in the Google Sheet' : '', ...(x.log || [])].filter(Boolean).join('; ')])]); };
 }
 // 老板 Month → 一个人（老板 2026-12-24）：剩下的假、这个月、跟员工一样的月历；点日子 → 看细节 / 修改
 let moY = 0;
 // 红 ! fix = 要处理：没打卡 / 没下班卡 / 等批准的补打卡；橙 ! look = 看一下：可能是假 GPS、OFF 却来上班、晚打下班卡没算 OT…
-const moMark = x => x.soon ? '' : x.fixPending || (['notIn', 'noOut'].includes(x.status) && x.canFix) ? 'fix' : (x.otMax && !x.otOk && x.canFix) || issues(x).some(f => !/^(Late|Left early|OT shift|Did not|Punch fix|Overtime|Clocked out|Worked)/.test(f)) ? 'look' : '';
+const moMark = x => x.soon ? '' : x.fixPending || (['notIn', 'noOut'].includes(x.status) && x.canFix) ? 'fix' : (x.otMax && !x.otOk && x.canFix) || issues(x).some(f => !/^(Late|Left early|OT shift|Did not|Punch fix|Overtime|Clocked out|Worked|Wrong branch)/.test(f)) ? 'look' : '';
 function renderMonthOne(el, r, x, o){
   const boss = r.role === 'boss', lv = x.leave, by = {};
   o.days.forEach(d => { const none = d.status === 'off' && !d.cell, miss = ['notIn', 'noOut'].includes(d.status);
@@ -1310,15 +1352,15 @@ function renderMonthOne(el, r, x, o){
       ${d.plan ? `<div class="sh" style="margin-top:6px">${shiftHTML(d.plan)}${d.home ? ` <span class="away">@ ${esc(titleCase(d.branch))}</span>` : ''}</div>` : ''}
       ${d.in || d.out ? `<div class="mute" style="margin-top:4px">In <b>${esc(d.in || '—')}</b> · Out <b>${esc(d.out || '—')}</b></div>` : ''}
       ${d.soon ? (d.text && !d.plan ? `<div class="res">${esc(d.text)}</div>` : '') : dayResult(d) && d.status !== 'in' && !(['notIn', 'noOut'].includes(d.status) && issues(d).length) ? `<div class="res${d.bad ? ' bad' : ''}">${esc(dayResult(d))}</div>` : ''}
-      ${d.byHand ? '<div class="mute">Changed by hand in the Google Sheet</div>' : ''}${d.soon && !d.flags ? '' : issues(d).map(t => `<div class="flag">● ${esc(when(t))}</div>`).join('')}${(d.log || []).map(t => `<div class="mute">${esc(when(t))}</div>`).join('')}
+      ${d.unp ? UNP : ''}${d.byHand ? '<div class="mute">Changed by hand in the Google Sheet</div>' : ''}${d.soon && !d.flags ? '' : issues(d).map(t => `<div class="flag">● ${esc(when(t))}</div>`).join('')}${(d.log || []).map(t => `<div class="mute">${esc(when(t))}</div>`).join('')}
       ${d.soon && !d.flags ? '' : actBtns(d, r)}
       ${boss && d.fixPending ? '<button class="btn mini" data-goto="today" style="margin-top:10px">Approve in Today</button>' : ''}
-      ${boss && (d.soon || d.status === 'notIn' || d.tag === '?') && d.date >= addDay(r.today, -7) ? `<button class="btn light mini" data-goto="sched" style="margin-top:10px">${d.soon ? 'Change shift in Schedule' : 'Did not work? Change shift'}</button>` : ''}
-      ${boss && ['notIn', 'noOut'].includes(d.status) && !d.canFix && !r.closed ? '<div class="mute" style="margin-top:6px">Too long ago to change here. Change it in the Google Sheet.</div>' : ''}</div>`;
+      ${boss && (d.soon || (d.status === 'notIn' && !d.noShow) || d.tag === '?') && d.date >= addDay(r.today, -7) ? `<button class="btn light mini" data-goto="sched" style="margin-top:10px">${d.soon ? 'Change shift in Schedule' : 'Did not work? Change shift'}</button>` : ''}
+      ${boss && ['notIn', 'noOut'].includes(d.status) && !d.canFix && !(r.closedIn || []).length ? '<div class="mute" style="margin-top:6px">Too long ago to change here. Change it in the Google Sheet.</div>' : ''}</div>`;
   el.innerHTML = `<button class="btn light mini" id="mo-back" style="margin-bottom:12px">‹ All staff</button>
     <div class="card mo1" data-n="${esc(x.name)}"><div class="row"><b class="mname">${o.who}</b>${o.fullChip}</div><div style="margin-top:12px">${o.nav}</div></div>${o.notes}
     ${leave ? `<div class="card"><h2>Leave left</h2>${leave}${noticeNote(lv)}</div>` : ''}
-    <div class="card"><h2>${esc(monthName(r.month))}</h2><div class="tiles sm ${f ? 't4' : ''}">${tile(x.lateTimes, 'Late', x.lateMin ? `${x.lateMin} min` : '', x.lateTimes ? 'bad' : '')}${tile(x.earlyTimes, 'Left early', '', x.earlyTimes ? 'bad' : '')}${x.type === 'part' ? tile(x.hours, 'Hours worked', '') : tile(x.otHours, 'OT hours', '')}${f ? tile(f.empty ? '—' : f.ok ? '✓' : '✗', 'Full attend.', '', f.empty ? '' : f.ok ? 'good' : 'bad') : ''}</div>
+    <div class="card"><h2>${esc(monthName(r.month))}</h2><div class="tiles sm ${f ? 't4' : ''}">${tile(x.lateTimes, 'Late', x.lateMin ? `${x.lateMin} min` : '', x.lateTimes ? 'bad' : '')}${tile(x.earlyTimes, 'Left early', x.earlyMin ? `${x.earlyMin} min` : '', x.earlyTimes ? 'bad' : '')}${x.type === 'part' ? tile(x.hours, 'Hours worked', '') : tile(x.otHours, 'OT hours', '')}${f ? tile(f.empty ? '—' : f.ok ? '✓' : '✗', 'Full attend.', '', f.empty ? '' : f.ok ? 'good' : 'bad') : ''}</div>
       <div class="ch">${o.chips}</div>${f && f.why.length ? `<ul class="why">${f.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}</div>
     <div class="card"><h2>Punch card</h2>${todo.length ? `<div class="todo"><b>! ${plural(todo.length, 'day')} to fix</b>${todo.map(t => `<button data-cd="${t.date}">${esc(shortDate(t.date))}<small>${WHY(t)}</small></button>`).join('')}</div>` : ''}
       ${calGrid(r.month, r.today, by, moSel, moMark)}${detail}${CAL_LG}<span><i class="ex fix">!</i>To fix</span><span><i class="ex look">!</i>Worth a look</span></div></div>`;
@@ -1361,6 +1403,15 @@ function renderBoss(r){
   const nts = r.notices || [];
   $('#b-notice').classList.toggle('hide', !nts.length);
   $('#b-notice').textContent = nts.map(n => n.last ? `${n.name}: last day was ${shortDate(n.last)}. Open More → Staff and set them to Left.` : `${n.name}: notice period, but the dates are missing. Open More → Staff and fill them in.`).join(' ');
+  // 分行写错的员工（例 NEW）：每个分行页都看不到他 → 提醒去 Staff 改（老板 2026-12-27）
+  const lost = r.lostStaff || []; $('#b-lost').classList.toggle('hide', !lost.length);
+  $('#b-lost').innerHTML = lost.length ? `${lost.map(x => `<b>${esc(x.name)}</b> (${esc(x.branch || 'empty')})`).join(', ')}: this branch does not exist, so ${lost.length > 1 ? 'they are' : 'this person is'} not in any roster. <button class="btn light mini" id="b-lostgo" style="margin-top:8px">Open Staff</button>` : '';
+  if (lost.length) $('#b-lostgo').onclick = () => $('#v-boss [data-tab="staff"]').click();
+  // supervisor 送来的排班（老板 2026-12-27）
+  const rq = r.role === 'boss' ? r.rosters || [] : [];
+  $('#b-rocard').classList.toggle('hide', !rq.length);
+  $('#b-rosters').innerHTML = rq.map((x, i) => `<div class="freq"><div class="row"><b>${esc(titleCase(x.branch))}</b><span class="st in">Week of ${esc(shortDate(x.monday))}</span></div><div class="mute">by ${esc(x.by)}, ${esc(when(x.at))}. Staff cannot see it yet.</div><button class="btn" data-ro="${i}" style="margin-top:10px">Look and approve</button></div>`).join('');
+  $('#b-rosters').querySelectorAll('[data-ro]').forEach(b => b.onclick = () => { const x = rq[b.dataset.ro]; store.set('branch', x.branch); $('#boss-nav [data-tab="sched"]').click(); roOpen = 'week'; roDone = ''; RO = RW = null; renderRoster(); rwLoad(x.branch, x.monday); });
   $('#b-trial').classList.toggle('hide', !r.liveFrom);
   $('#b-trial').textContent = r.liveFrom ? `Trial period until ${longDate(r.liveFrom)}: punches are saved, but punch fixes are not counted and there are no penalties.` : '';
   $('#b-sync').classList.toggle('hide', !r.syncLate);
@@ -1368,17 +1419,17 @@ function renderBoss(r){
   // 补打卡申请（自己分行的老板才能批准）：自己要批准的不管选哪间分行都列出来（老板 2026-12-22）；其他分行的选到才看
   const fixDuty = x => r.role !== 'boss' || x.canDecide, fq = (r.fixes || []).filter(x => fixDuty(x) || inBr(x)), fn = fq.filter(fixDuty).length;
   const sq = (r.shiftReqs || []).filter(x => fixDuty(x) || inBr(x)), sn = sq.filter(fixDuty).length;
-  $('#tab-today').innerHTML = 'TODAY' + (fn + sn ? `<span class="badge">${fn + sn}</span>` : '');
+  $('#tab-today').innerHTML = 'TODAY' + (fn + sn + rq.length ? `<span class="badge">${fn + sn + rq.length}</span>` : '');
   renderShiftReqs(r, sq);
   $('#b-fixcard').classList.toggle('hide', !fq.length);
   $('#b-fixes').innerHTML = fq.map(x => `<div class="freq"><div class="row"><b>${esc(x.name)}${(r.branches || []).length > 1 && x.branch ? ` <span class="mute">${esc(titleCase(x.branch))}</span>` : ''}</b><span class="st in">${x.kind === 'IN' ? 'Clock in' : 'Clock out'} ${esc(x.time)}</span></div>
       <div class="mute">Shift ${esc(niceDate(x.date))} · asked ${esc(when(x.asked))} · ${x.used > (r.fixMax || 3) ? `fix #${x.used} this month · <b class="pen">RM${r.fixPenalty || 50} penalty</b>` : `${x.used}/${r.fixMax || 3} this month`}</div><div style="margin-top:4px">“${esc(x.reason)}”</div>
-      ${x.canDecide ? `<div class="btns"><button class="btn" data-fx="${x.id}" data-ok="1">Approve</button><button class="btn no" data-fx="${x.id}" data-ok="">Reject</button></div>` : '<div class="mute vo" style="margin-top:6px">View only</div>'}</div>`).join('');
+      ${x.canDecide ? `<div class="btns"><button class="btn" data-fx="${x.id}" data-ok="1">Approve</button><button class="btn no" data-fx="${x.id}" data-ok="">Reject</button></div>${r.liveFrom && x.date < r.liveFrom ? '' : `<label class="chk"><input type="checkbox" data-app="${x.id}"> App problem, do not count (tick before Approve)</label>`}` : '<div class="mute vo" style="margin-top:6px">View only</div>'}</div>`).join('');
   $('#b-fixes').querySelectorAll('[data-fx]').forEach(b => b.onclick = async () => {
     const x = fq.find(y => y.id === Number(b.dataset.fx)), yes = !!b.dataset.ok;
     if (!confirm(`${yes ? 'Approve' : 'Reject'} ${x.name}'s ${x.kind === 'IN' ? 'clock in' : 'clock out'} ${x.time} on ${shortDate(x.date)}?${yes ? '\n\nCheck the CCTV first. The result uses this time.' : ''}`)) return;
     b.disabled = true;
-    try { const q = await call('fixDecide', {id:x.id, approve:yes}); if (loginAgain(q)) return; if (!q.ok) alert(q.error); loadBoss(); } catch (e){ alert('No connection.'); b.disabled = false; }
+    try { const q = await call('fixDecide', {id:x.id, approve:yes, appProblem: (yes && !!$(`#b-fixes [data-app="${x.id}"]:checked`)) || undefined}); if (loginAgain(q)) return; if (!q.ok) alert(q.error); loadBoss(); } catch (e){ alert('No connection.'); b.disabled = false; }
   });
   const fromTag = x => x.home ? ` <span class="mute">from ${esc(shortBr(x.home))}</span>` : '';
   $('#b-rows').innerHTML = rows.length ? rows.map(x => `
@@ -1399,10 +1450,10 @@ function renderBoss(r){
   }).join('') : '<p class="mute">No problems in the last 7 days.</p>';
   bindActs($('#t-today'), r, loadBoss);
   // 最上面三个数字；按了跳到那一段
-  const nOf = k => rows.filter(x => x.status === k).length, wait3 = lq + cq + fn + sn;
+  const nOf = k => rows.filter(x => x.status === k).length, wait3 = lq + cq + fn + sn + rq.length;
   $('#b-sum').innerHTML = [['in', nOf('in'), 'Working', 'g'], ['notIn', nOf('notIn'), 'Not clocked in', 'r'], ['wait', wait3, r.role === 'boss' ? 'To approve' : 'Waiting', 'o']]
     .map(([k, n, t, c]) => `<button data-sum="${k}" class="${n ? c : ''}"><b>${n}</b>${t}</button>`).join('');
-  $('#b-sum').querySelectorAll('button').forEach(b => b.onclick = () => { const t = b.dataset.sum === 'wait' ? ['#b-clcard', '#b-lvcard', '#b-shcard', '#b-fixcard'].map(x => $(x)).find(x => !x.classList.contains('hide')) : $('#b-todaycard'); if (t) t.scrollIntoView({block:'start', behavior:'smooth'}); });
+  $('#b-sum').querySelectorAll('button').forEach(b => b.onclick = () => { const t = b.dataset.sum === 'wait' ? ['#b-clcard', '#b-lvcard', '#b-rocard', '#b-shcard', '#b-fixcard'].map(x => $(x)).find(x => !x.classList.contains('hide')) : $('#b-todaycard'); if (t) t.scrollIntoView({block:'start', behavior:'smooth'}); });
   $('#tab-staff').classList.toggle('hide', r.role !== 'boss');
   $('#tab-set').classList.toggle('hide', !(r.role === 'boss' && r.myBranch === 'ALL'));
   if (!editing) renderStaffList();
@@ -1469,7 +1520,9 @@ function renderStaffList(){
     ${typ(x) === 'notice' && x.active ? noticeLine(x) : ''}${x.active && x.role === 'staff' && x.canEdit && !x.inPay && !x.joined && ['full', 'pb'].includes(typ(x)) ? '<span class="flag">Joined date missing. Tap Edit.</span><br>' : ''}
     <span class="mute">${x.role !== 'staff' ? esc(ROLE_L[x.role]) + ' · ' + (x.branch === 'ALL' ? 'All branches' : esc(titleCase(x.branch))) + ' · ' : ''}${alsoHere(x) ? 'Main: ' + esc(shortBr(x.branch)) + ' · ' : (x.also || []).length ? 'Also: ' + x.also.map(b => esc(shortBr(b))).join(', ') + ' · ' : ''}${x.locked ? 'Locked (wrong PIN)' : x.linked ? 'Phone linked' : 'Not set up yet'}${x.push === 'off' && x.linked && x.active ? ` · <span style="color:#FF8A80">Notifications off${x.pushSkip ? ' (allowed)' : ''}</span>` : ''}${x.syncing ? ' · <span class="sync">saving to Sheet…</span>' : ''}</span></span>
     ${x.canEdit ? '<button class="btn light mini">Edit</button>' : '<span class="mute vo">View only</span>'}</div>`;
-  el.innerHTML = `<div class="card"><h2>Staff</h2><button class="btn" id="b-add" style="margin:0 0 4px">+ Add staff</button>`
+  // 分行写错 / 空的（例 Sheet 写 NEW）：不管选哪间都列在最上面，点 Edit 选对分行就好（老板 2026-12-27）
+  const lost = m.canAll ? m.staff.filter(x => x.branch !== 'ALL' && !m.branches.includes(x.branch)) : [];
+  el.innerHTML = (lost.length ? `<div class="card" id="b-lostlist" style="border-color:#FF5A4F88"><h2 class="bad-t">Branch not found · ${lost.length}</h2><p class="mute" style="margin-top:0">Not in any roster. Tap Edit and choose the branch.</p>${lost.map(row).join('')}</div>` : '') + `<div class="card"><h2>Staff</h2><button class="btn" id="b-add" style="margin:0 0 4px">+ Add staff</button>`
     + groups.map(([t, l]) => `<div class="sgrp">${t} · ${l.length}</div>` + l.map(row).join('')).join('')
     + (left.length ? `<details class="left"><summary class="sgrp">Left · ${left.length}</summary>${left.map(row).join('')}</details>` : '') + '</div>';
   el.querySelectorAll('[data-edit]').forEach(d => d.onclick = () => { editing = m.staff.find(x => x.id === Number(d.dataset.edit)); renderStaffList(); window.scrollTo(0, 0); });
@@ -1515,7 +1568,7 @@ function renderStaffForm(m, x){
       <label class="chk"><input type="checkbox" id="f-petty"${x.petty ? ' checked' : ''}> Keeps the petty cash of this shop</label>
       <div class="hint">Only one person per shop keeps the petty cash.</div>
       <label class="chk"><input type="checkbox" id="f-roster"${x.canRoster ? ' checked' : ''}> Can make the roster (supervisor)</label>
-      <div class="hint">For ${esc(titleCase(x.branch))}, from tomorrow on. You get a notification when they publish.</div>` : ''}
+      <div class="hint">For ${esc(titleCase(x.branch))}, from tomorrow on. You approve each roster before staff can see it.</div>` : ''}
       ${pskip ? `<label class="chk"><input type="checkbox" id="f-pskip"${x.pushSkip ? ' checked' : ''}> Can clock in without notifications</label>
       <div class="hint">Only for a phone that cannot get notifications. Notifications now: ${x.push === 'on' ? 'on' : 'off'}.</div>` : ''}<div class="msg" id="f-pmsg"></div></div>` : ''}
     ${reset ? `<div class="card"><h2>Phone and PIN</h2><p class="mute" style="margin:0">New phone or forgot PIN? Reset it, then they log in again and set a new PIN.</p>
@@ -1750,7 +1803,7 @@ function asksHTML(r){
     <div class="lvdays">${esc(x.was)} → <b style="color:var(--text)">${esc(x.want)}</b></div>${x.note ? `<div class="mute">“${esc(x.note)}”</div>` : ''}
     ${x.status === 'pending' ? `<button class="btn light mini" data-uncall="${x.id}" style="margin-top:8px">Cancel request</button>` : ''}</div>`).join('')}</div>`;
 }
-const SHIFT_TYPES = [['WORK', 'Work'], ['OT', 'Work + OT (12 hours)'], ['OFF', 'OFF'], ['LEAVE >2', 'Leave (asked 2 weeks before)'], ['LEAVE <2', 'Leave (less than 2 weeks)'], ['MC', 'MC'], ['MC NO SLIP', 'MC, no slip'], ['HOSPITAL MC', 'Hospital MC'], ['UNPAID', 'Unpaid leave']];
+const SHIFT_TYPES = [['WORK', 'Work'], ['OT', 'Work + OT (more than 9 hours)'], ['OFF', 'OFF'], ['LEAVE >2', 'Leave (asked 2 weeks before)'], ['LEAVE <2', 'Leave (less than 2 weeks)'], ['MC', 'MC'], ['MC NO SLIP', 'MC, no slip'], ['HOSPITAL MC', 'Hospital MC'], ['UNPAID', 'Unpaid leave']];
 const COMMON = [['13:30', '22:30'], ['13:30', '01:30'], ['11:30', '20:30'], ['17:00', '02:00'], ['18:00', '03:00']], COMMON_PT = [['14:00', '19:00'], ['14:00', '20:00'], ['20:00', '01:00'], ['20:00', '02:00'], ['21:00', '02:00'], ['11:30', '17:30']];
 const t12 = t => { const [h, m] = t.split(':').map(Number); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? 'am' : 'pm'); };
 // 选班的格子：种类 + 时间 + 常用时间
@@ -1817,13 +1870,14 @@ const spanOf = v => { const a = minOf(v.start); let b = minOf(v.end); if (b <= a
 const slotOf = v => isW(v) && v.start ? RW_SLOTS.findIndex(s => s[0] === v.start && s[1] === v.end) : -1;
 const rwEff = id => RW.draft[id] || RW.g.cells[id] || {};
 const rwLock = id => { const c = RW.g.cells[id] || {}; return c.lock || (c.at && !RW.draft[id] ? 'away' : ''); };
-const rwShift = (p, start, end) => { const [a, b] = spanOf({start, end}); return {type: !p.part && b - a === 720 ? 'OT' : 'WORK', start, end}; };
+const rwShift = (p, start, end) => { const [a, b] = spanOf({start, end}); return {type: !p.part && b - a >= 570 ? 'OT' : 'WORK', start, end}; };
 const timeText = v => v.start ? `${t12(v.start)} – ${t12(v.end)}` : v.type === 'OT' ? 'OT' : 'Work';
 const LV_SHORT = {'LEAVE >2':'Leave (2 weeks notice)', 'LEAVE <2':'Leave (short notice)', MC:'MC', 'MC NO SLIP':'MC, no slip', 'HOSPITAL MC':'Hospital MC', UNPAID:'Unpaid leave'};
 function rwSet(id, v){
   if (rwLock(id)) return;
   const c = RW.g.cells[id] || {};
   if (!v || (v.type === c.type && (v.start || '') === (c.start || '') && (v.end || '') === (c.end || ''))) delete RW.draft[id]; else RW.draft[id] = v;
+  if (!roHost().boss) delete RW.g.draft.sent;
   RW.dirty = true; RW.note = ''; clearTimeout(RW.timer); RW.timer = setTimeout(rwSave, 500); rwState('Saving…');
 }
 const rwState = t => { RW.st = t; const x = $('#rw-st'); if (x) x.textContent = t; };
@@ -1848,7 +1902,7 @@ async function rwLoad(branch, monday){
     if (!g.ok){ roOpen = ''; RW = null; renderRoster(); return alert(g.error); }
     const open = g.dates.find(d => d >= g.from) || g.dates[6];
     RW = {g, draft:g.draft.cells, rev:g.draft.rev, view: store.get('rwview') === 'week' ? 'week' : 'day', date: old && g.dates.includes(old.date) && old.date >= g.from ? old.date : open, brush:'1',
-      other:{start:'14:00', end:'20:00'}, leave:'LEAVE >2', add:'', st: g.draft.rev ? 'Draft saved' : '', note:'', oks:[], reason:''};
+      other:{start:'14:00', end:'20:00'}, leave:'LEAVE >2', add:'', st: g.draft.rev ? 'Draft saved' : '', note:'', oks:[], reason: (g.draft.sent && g.draft.sent.reason) || ''};
     RO = null; renderRoster(); window.scrollTo(0, 0);
   } catch (e){ if (!old){ roOpen = ''; renderRoster(); } alert('No connection. Please try again.'); }
 }
@@ -1901,6 +1955,13 @@ function rwWeek(){
       ${cov('early', 'Day', g.min.early)}${cov('late', 'Night', g.min.late)}</div>
       <p class="mute" style="font-size:12px;margin:10px 0 0">Last two lines: people on the day shift (at least ${g.min.early}) and the night shift (at least ${g.min.late}). An orange line on a box means the person asked for leave that day.</p></div>`;
 }
+// supervisor 送给老板看的：老板 → 可以改、Check and publish，或退回；supervisor → 等老板（一改就要再送）
+function rwSent(){
+  const s = RW.g.draft.sent; if (!s) return '';
+  const who = (RW.g.people.find(p => p.key === s.by) || {}).name || s.by;
+  return roHost().boss ? `<div class="card" id="rw-sent" style="border-color:var(--orange)"><b>${esc(who)} made this roster</b><div class="mute">Sent ${esc(when(s.at))}${s.reason ? `. “${esc(s.reason)}”` : ''}. Staff cannot see it yet. Check it, change what you want, then press Check and publish.</div><button class="btn light mini" id="rw-back" style="margin-top:10px">Send back</button></div>`
+    : '<div class="warn" id="rw-sent" style="margin:0 0 12px"><b>Waiting for your boss.</b> If you change anything, send it again.</div>';
+}
 function renderWeek(el){
   const g = RW.g, y = window.scrollY, miss = g.dates.filter(d => d >= g.from).reduce((n, d) => n + rwMissing(d).length, 0), chg = Object.keys(RW.draft).length;
   el.innerHTML = `<div class="card rw-h"><div class="row"><h2 style="margin:0">Roster</h2><button class="btn light mini" id="rw-close" style="margin:0">Close</button></div>
@@ -1910,8 +1971,8 @@ function renderWeek(el){
       <button class="btn light" id="rw-last" style="margin-top:10px">Copy last week</button><div class="mute" id="rw-note" style="font-size:13px">${esc(RW.note || 'Copies the working times and OFF. Leave and MC are not copied.')}</div>
       ${g.noTab.length ? `<div class="warn bad">The Google Sheet has no place yet for ${g.noTab.map(d => esc(shortDate(d))).join(', ')}. Please make the month tab first.</div>` : ''}
       ${g.noBlock.length ? `<div class="mute" style="font-size:13px;margin-top:8px">Not in the Sheet, so not scheduled: ${esc(g.noBlock.join(', '))}</div>` : ''}</div>
-    ${RW.view === 'week' ? rwWeek() : rwDay()}
-    <div class="card"><button class="btn" id="rw-check" style="margin:0">Check and publish</button><p class="mute" style="font-size:13px;margin:8px 0 0">${miss ? `<b class="pen" id="rw-miss">${miss} not filled in.</b> ` : ''}Staff see nothing until you publish. <span id="rw-st">${esc(RW.st)}</span></p></div>`;
+    ${rwSent()}${RW.view === 'week' ? rwWeek() : rwDay()}
+    <div class="card"><button class="btn" id="rw-check" style="margin:0">${roHost().boss ? 'Check and publish' : 'Check and send to boss'}</button><p class="mute" style="font-size:13px;margin:8px 0 0">${miss ? `<b class="pen" id="rw-miss">${miss} not filled in.</b> ` : ''}Staff see nothing until you publish. <span id="rw-st">${esc(RW.st)}</span></p></div>`;
   window.scrollTo(0, y);
   const draw = () => renderWeek(el), P = k => g.people.find(p => p.key === k), id = k => `${k}|${RW.date}`, on = (q, f) => el.querySelectorAll(q).forEach(b => b.onclick = () => f(b));
   $('#rw-close').onclick = () => rwLeave(() => { RW = null; RO = null; roOpen = ''; renderRoster(); });
@@ -1921,6 +1982,11 @@ function renderWeek(el){
   $('#rw-last').onclick = () => { let n = 0; Object.entries(g.prev).forEach(([k, v]) => { if (k.slice(k.lastIndexOf('|') + 1) < g.from || rwLock(k) || rwEff(k).type) return; rwSet(k, v); n++; });
     RW.note = n ? `Copied ${n} boxes from last week. Please check them.` : 'Nothing to copy: all boxes are filled, or last week is empty.'; draw(); };
   $('#rw-check').onclick = rwCheck;
+  if ($('#rw-back')) $('#rw-back').onclick = async () => {
+    const note = prompt('Send this roster back?\n\nWhat should be changed:', ''); if (note === null) return;
+    $('#rw-back').disabled = true;
+    try { if ((RW.dirty || RW.job) && !await rwSave()) return draw(); const q = await call('rosterBack', {branch:g.branch, monday:g.monday, note}); if (loginAgain(q)) return; if (!q.ok){ alert(q.error); return draw(); } RW = RO = null; roOpen = ''; roDone = 'Sent back.'; renderRoster(); loadBoss(); } catch (e){ alert('No connection.'); draw(); }
+  };
   if (RW.view === 'week'){
     on('[data-b]', b => { RW.brush = b.dataset.b; draw(); });
     if ($('#rw-lv')) $('#rw-lv').onchange = e => { RW.leave = e.target.value; };
@@ -2011,7 +2077,7 @@ function renderRoster(){
     ${checks.length ? `<div class="card"><h2>Check these</h2>${checks.join('')}</div>` : ''}
     ${roCover()}${R.rows.length ? `<div class="card"><h2>The week</h2><p class="mute" style="margin-top:0">Tap a line to change it.</p>${R.days.filter(d => !d.past).map(dayRows).join('')}</div>${roPeople(R)}` : ''}
     ${R.errors.length ? '' : `<div class="card">${chg ? `<label for="ro-why">Reason for the ${chg} changed shift${chg > 1 ? 's' : ''}</label><input id="ro-why" maxlength="200" placeholder="Staff will see this">` : ''}
-      <button class="btn" id="ro-pub"${need || warn || !wr ? ' disabled' : ''}>${wr ? 'Publish' : 'Nothing to publish'}</button><p class="mute" style="font-size:13px;margin-bottom:0">${need || warn ? 'Fill the red and check the yellow first.' : wr ? 'Staff get a notification. The Sheet is updated within 5 to 10 minutes.' : `The schedule is already the same${RO.week ? '' : ' as this list'}.`}</p><div class="msg" id="ro-msg"></div></div>`}`;
+      <button class="btn" id="ro-pub"${need || warn || !wr ? ' disabled' : ''}>${!wr ? 'Nothing to publish' : boss ? 'Publish' : 'Send to boss'}</button><p class="mute" style="font-size:13px;margin-bottom:0">${need || warn ? 'Fill the red and check the yellow first.' : wr ? (boss ? 'Staff get a notification. The Sheet is updated within 5 to 10 minutes.' : 'Your boss checks it first. Staff cannot see it yet.') : `The schedule is already the same${RO.week ? '' : ' as this list'}.`}</p><div class="msg" id="ro-msg"></div></div>`}`;
   $('#ro-back').onclick = () => { if (RO.week) RO = null; else RO.res = null; renderRoster(); window.scrollTo(0, 0); };
   el.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { RO.oks.push(...JSON.parse(b.dataset.ok)); roSave(); renderRoster(); });
   el.querySelectorAll('[data-nm]').forEach(b => b.onchange = () => { if (!b.value) return; RO.names[b.dataset.nm] = b.value; roRead(); });
@@ -2028,11 +2094,12 @@ function renderRoster(){
   const why = $('#ro-why'); if (why){ why.value = RO.reason || ''; why.oninput = () => { RO.reason = why.value; roSave(); }; }
   const pub = $('#ro-pub'); if (pub) pub.onclick = async () => {
     const mm = $('#ro-msg'); if (chg && String(RO.reason || '').trim().length < 3) return msg(mm, 'Please write the reason for the changed shifts.');
-    if (!confirm(`Publish ${titleCase(R.branch)}, ${short(R.monday)} - ${short(R.sunday)}?\n\nStaff will get a notification.`)) return;
+    if (!confirm(boss ? `Publish ${titleCase(R.branch)}, ${short(R.monday)} - ${short(R.sunday)}?\n\nStaff will get a notification.` : `Send ${titleCase(R.branch)}, ${short(R.monday)} - ${short(R.sunday)}, to your boss?\n\nStaff can see it after your boss approves.`)) return;
     pub.disabled = true;
     try {
       if (RO.week && (RW.dirty || RW.job) && !await rwSave()){ pub.disabled = false; return; }      // 草稿先存完，不然 Publish 之后又跑回来
       const q = await call('rosterPublish', {...roReq(), reason:RO.reason, sig:RO.res.sig}); if (loginAgain(q)) return;
+      if (q.submitted){ if (!RO.week) store.set('roster', ''); RO = RW = null; roOpen = ''; roDone = 'Sent to your boss. Staff can see it after your boss approves.'; renderRoster(); return window.scrollTo(0, 0); }
       if (!q.ok){ if (q.again){ RO.res = q; renderRoster(); alert(q.error); } else { pub.disabled = false; msg(mm, q.error); } return; }
       if (!RO.week) store.set('roster', ''); RO = RW = null; roOpen = ''; sched.dataset.sel = R.days.find(x => !x.past).date; sched.dataset.view = 'all'; if (boss) store.set('branch', R.branch); roDone = `Published. ${q.people} staff told.`;
       if (boss) renderBranchBar(d || sc); renderRoster(); loadSchedule(sched, boss ? undefined : me && me.name); window.scrollTo(0, 0);
