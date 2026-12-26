@@ -49,7 +49,7 @@
   #lg-msg{min-height:1.5em;margin:0}
   #lg-msg.err{color:var(--stop);font-weight:600}
   /* 股东：只能看 */
-  body.viewonly #m-save, body.viewonly #a-save, body.viewonly #att-import, body.viewonly #s-add, body.viewonly #c-save,
+  body.viewonly #m-save, body.viewonly #a-save, body.viewonly #att-import, body.viewonly #att-cloudbox, body.viewonly #att-paste, body.viewonly #s-add, body.viewonly #c-save,
   body.viewonly #f-delete, body.viewonly #s-form button[type=submit], body.viewonly [data-del], body.viewonly [data-adel],
   body.viewonly #a-close, body.viewonly #a-reopen, body.viewonly [data-tab="backup"], body.viewonly .notice .btn{display:none!important}
   body.viewonly .switch, body.viewonly [data-status], body.viewonly .chip, body.viewonly [data-step]{pointer-events:none}
@@ -131,6 +131,7 @@
   .att-in{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .att-in textarea{padding:8px 10px;border:1px solid #CBD2D8;border-radius:var(--r-s);width:100%;font:inherit;font-size:13px;resize:vertical;color:var(--ink)}
   .att-btns{grid-column:1/-1;display:flex;gap:12px;align-items:center}
+  #att-paste{margin-top:12px} #att-paste summary{cursor:pointer;padding:8px 0;color:var(--muted)} #att-when{display:block;margin-top:8px}
   #att-out table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
   #att-out th,#att-out td{text-align:left;padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}
   #att-out th{font-weight:600;color:var(--muted);font-size:12.5px}
@@ -474,13 +475,16 @@
       <div class="step">
         <div class="step-no">2</div>
         <div class="step-body">
-          <div class="step-head"><h2>考勤</h2><p class="hint">从 Google Sheet 贴上来，系统自动算加班、迟到、无薪假、兼职工时和全勤</p></div>
+          <div class="step-head"><h2>考勤</h2><p class="hint">按一下就读到打卡 App 和排班的记录，系统自动算加班、迟到、无薪假、兼职工时和全勤</p></div>
           <div class="panel att">
+            <div class="att-btns" id="att-cloudbox"><button type="button" class="btn primary" id="att-cloud">从云端读取考勤</button></div>
+            <span class="hint" id="att-when"></span>
+            <details id="att-paste"><summary>用贴上的方法（备用，或拿来对照）</summary>
             <div class="att-in">
               <label class="field">这个月的考勤<textarea id="att-actual" rows="3" placeholder="在 Google Sheet 打开这个月的分页 → 按 ⌘A 全选 → ⌘C 复制 → 回来这里按 ⌘V 贴上"></textarea></label>
               <label class="field">原本排班（可以不贴）<textarea id="att-plan" rows="3" placeholder="打开「原本排班」分页，一样 ⌘A、⌘C，再贴到这里。贴了会列出改动，每一项都要写原因"></textarea></label>
-              <div class="att-btns"><button type="button" class="btn primary" id="att-import">导入考勤</button><span class="hint" id="att-when"></span></div>
-            </div>
+              <div class="att-btns"><button type="button" class="btn" id="att-import">导入贴上的考勤</button></div>
+            </div></details>
             <div id="att-out"></div>
           </div>
         </div>
@@ -1890,7 +1894,53 @@ $('#att-import').onclick = async () => {
   if (!R.filled) return attError(`读到 ${R.blocks.length} 位员工，可是 ${monthLabel(current.month)} 的日子都是空的。请检查格子有没有写字（WORK、OFF…），或者是不是开错月份。`);
   const P = planText.trim() ? Calc.parseRoster(planText, current.month, branch) : null;
   if (P && !P.blocks.length) return toast('看不懂「原本排班」贴上来的内容');
-  const staff = staffForMonth();
+  await loadAttendance('paste', R, P);
+};
+// 云端的格子 → 跟贴上来读到的一样（同一个 parseCell，之后走同一条路）
+function cloudBlocks(list, month){
+  const by = {}, dim = Number(lastDayOf(month).slice(8));
+  (list || []).forEach(x => { const b = by[x.k] = by[x.k] || {name:x.n, days:{}, dup:[]}; const c = Calc.parseCell(x.t); if (x.d >= 1 && x.d <= dim && c) b.days[x.d] = c; });
+  const blocks = Object.values(by);
+  return {blocks, dim, warnings:[], filled: blocks.reduce((a, b) => a + Object.keys(b.days).length, 0)};
+}
+let attBusy = false;
+$('#att-cloud').onclick = async () => {
+  if (attBusy || payrollLocked(current.month) || isViewer()) return;
+  if (!cloudOn || !cloud.session) return attError('还没登入云端，读不到。请先登入，或用下面贴上的方法。');
+  const month = current.month, branch = settingsForMonth().company.branch, btn = $('#att-cloud');
+  attBusy = true; btn.disabled = true; btn.textContent = '读取中…';
+  try {
+    const r = await api('/rest/v1/rpc/payroll_roster', {method:'POST', body:{p_month:month, p_branch:branch || ''}}).catch(() => ({ok:false}));
+    if (!current || current.month !== month) return;            // 读的时候换了月份
+    const j = r.json;
+    if (!r.ok || !j || !Array.isArray(j.cells)) return attError('连不上云端，没有读到考勤，之前的资料没有变。请检查网络再按一次，或用下面贴上的方法。');
+    const R = cloudBlocks(j.cells, month), P = (j.plan || []).some(x => String(x.t || '').trim()) ? cloudBlocks(j.plan, month) : null;
+    if (!R.filled) return attError(`云端没有 ${monthLabel(month)}「${branch}」的考勤。请检查是不是开错月份，或 Google Sheet 有没有这个月的分页。`);
+    const w = [], sync = Number(j.last_sync) || 0;
+    if (!P) w.push('云端还没有这个月的「原本排班」，所以没有比较改动。');
+    if (!sync || Date.now() - sync > 30 * 60000) w.push(`Google Sheet 的同步停了（最后一次 ${sync ? when(sync) : '不知道'}），Sheet 上最新的改动可能没有读到。请打开「GR6 打卡记录」→ 菜单「GR6 打卡」→「现在同步」，再读一次。`);
+    if ((j.failed || []).length) w.push(`这些格子写不进 Google Sheet，请核对：${j.failed.map(x => `${x.n} ${x.d}日`).join('、')}`);
+    const why = {}; (j.why || []).forEach(x => { (why[x.k] = why[x.k] || {})[x.d] = x.r; });
+    await loadAttendance('cloud', R, P, {why, warnings:w, sync});
+  } finally { attBusy = false; btn.textContent = '从云端读取考勤'; btn.disabled = !current || payrollLocked(current.month); }
+};
+// 两种方法的结果比较（老板 2026-12-24：12 月两种都做，对照有没有不一样）
+const ATT_SRC = {cloud:'云端', paste:'贴上'};
+function compareAttendance(a, b){
+  const row = s => ({'上班':s.workDays, 'OFF':s.off, '加班次数':s.otCount, '加班小时':s.otHours, '迟到':s.late.map(x => `${x.d}日 ${x.min}分`).join('、'), '早退':(s.early || []).map(x => `${x.d}日 ${x.min}分`).join('、'),
+    '兼职迟到 / 早退':(s.lateFlag || []).map(x => `${x.d}日 ${x.min}分`).join('、'), 'MC / 请假 / 扣AL':(s.leaveEvents || []).map(x => `${x.d}日 ${x.k}`).join('、'), '无薪假':s.unpaid.join('、'), '其他':s.other.join('、'),
+    '兼职工时':s.hourly ? s.hours : 0, '没写':s.missing.join('、'), '看不懂':s.unknown.map(x => x.d).join('、'), '全勤':s.fullAttendance ? '有' : '没有',
+    ...(a.hasPlan && b.hasPlan ? {'跟原本排班的改动':(s.diffs || []).map(x => `${x.d}日 ${x.plan}→${x.actual}`).join('、')} : {})});
+  const out = [], nameOf = id => (staffForMonth().find(e => e.id === id) || {}).name || (a.rows[id] || b.rows[id]).sheetName;
+  [...new Set([...Object.keys(a.rows), ...Object.keys(b.rows)])].forEach(id => {
+    if (!a.rows[id] || !b.rows[id]) return out.push({name:nameOf(id), what:'员工', a:a.rows[id] ? '有' : '没有', b:b.rows[id] ? '有' : '没有'});
+    const x = row(a.rows[id].sum), y = row(b.rows[id].sum);
+    Object.keys(x).forEach(k => { if (String(x[k]) !== String(y[k])) out.push({name:nameOf(id), what:k, a:String(x[k]) || '没有', b:String(y[k]) || '没有'}); });
+  });
+  return out;
+}
+async function loadAttendance(src, R, P, o = {}){
+  const month = current.month, branch = settingsForMonth().company.branch, staff = staffForMonth();
   const mt = Calc.matchRoster(R.blocks, staff), mp = P ? Calc.matchRoster(P.blocks, staff) : null;
   // Digital Marketing（WFH）固定薪资，不看排班：就算 Sheet 上有也不带入
   const fixedStaff = staff.filter(e => Calc.isDigitalMarketing(e));
@@ -1898,8 +1948,9 @@ $('#att-import').onclick = async () => {
   if (!Object.keys(mt.map).length) return attError(`Sheet 上的名字跟系统的员工都对不上。Sheet 上的名字：${R.blocks.map(b => b.name).join('、')}。系统的员工：${staff.map(e => e.name).join('、') || '（没有）'}。请把两边的名字改成一样（(PT)、(PB) 和大小写不用管）。`);
   if (current.attendance && !confirm('这个月已经导入过考勤。再导入会重新填全勤、加班、工时、迟到、无薪假（第 3 步手动改过的会被盖掉），确定吗？')) return;
   const oldReasons = (current.attendance && current.attendance.reasons) || {};
-  const att = {at: Date.now(), hasPlan: !!P, rows: {}, reasons: {}, unmatchedSheet: mt.unmatchedSheet, unmatchedStaff: mt.unmatchedStaff,
-    warnings: [...R.warnings, ...(P ? P.warnings : [])]};
+  const old = current.attendance, att = {at: Date.now(), src, hasPlan: !!P, rows: {}, reasons: {}, unmatchedSheet: mt.unmatchedSheet, unmatchedStaff: mt.unmatchedStaff,
+    warnings: [...(o.warnings || []), ...R.warnings, ...(P ? P.warnings : [])]};
+  if (o.sync) att.sync = o.sync;
   if (fixedStaff.length) att.fixed = fixedStaff.map(e => e.name);
   staff.forEach(emp => {
     const b = mt.map[emp.id]; if (!b) return;
@@ -1907,19 +1958,27 @@ $('#att-import').onclick = async () => {
     if (P && !pb) att.warnings.push(`「原本排班」里找不到 ${emp.name}，没办法比较改动。`);
     const sum = Calc.attendanceOf(emp, b.days, current.month, pb ? pb.days : null, {punchFrom: settingsForMonth().punchFrom});
     att.rows[emp.id] = {sheetName: b.name, sum};
-    const rs = {}; sum.diffs.forEach(x => { rs[x.d] = ((oldReasons[emp.id] || {})[x.d]) || x.reason || ''; });
+    const rs = {}; sum.diffs.forEach(x => { // 原因：你写过的 → 格子括号里的 → App 里写过的（请假申请、改正打卡）
+      const real = t => /^App$/i.test(String(t || '').trim()) ? '' : t;
+      rs[x.d] = real((oldReasons[emp.id] || {})[x.d]) || real(x.reason) || (((o.why || {})[punchKey(b.name)] || {})[x.d]) || x.reason || ''; });
     att.reasons[emp.id] = rs;
+    // 打卡 App 开始以后、已经过去的班，格子还是排班时间 = 没有打卡结果
+    const pf = settingsForMonth().punchFrom, none = [];
+    if (pf) for (let d = 1; d <= R.dim; d++){ const c = b.days[d], day = `${month}-${String(d).padStart(2, '0')}`; if (c && c.span != null && c.hours === null && !c.late && !c.early && ['WORK', 'OT'].includes(c.type) && day >= pf && day < todayIso()) none.push(d); }
+    if (none.length) att.warnings.push(`${emp.name} ${none.map(d => d + '日').join('、')} 有排班，但没有打卡结果。请先在打卡 App 的 Month 处理好，再重新读取。`);
   });
   // 补打卡次数（打卡 App，云端）：每月 3 次免费，第 4 次起每次罚 RM50
   const fx = await fixCounts(current.month, branch);
   if (fx){ att.fixes = {}; staff.forEach(emp => { const n = att.rows[emp.id] && fx[punchKey(emp.name)]; if (n) att.fixes[emp.id] = n; }); }
   else if (fx === null) att.warnings.push('连不上云端，补打卡次数没带入。请在第 3 步手动填「补打卡罚款」，或连上网络后再导入一次。');
   if (current.month >= Calc.LEAVE_FROM && await pullNotices() === null) att.warnings.push('连不上云端，读不到谁在 notice period。正在 notice 的人假期可能算多了，请连上网络后再导入一次。');
+  if (!current || current.month !== month) return;               // 读的时候换了月份
+  if (old && old.src && old.src !== src) att.compare = {src:old.src, at:old.at, list:compareAttendance(old, att)};
   current.attendance = att; applyAttendance(att);
   renderMonthAll();
   const nr = missingReasons();
   toast(`已带入 ${Object.keys(att.rows).length} 位员工的考勤，请检查` + (nr ? `，还有 ${nr} 个改动要写原因` : '') + '，再按「保存这个月」');
-};
+}
 // 打卡 App 的名字写法（跟 Supabase 的 name_key 一样）
 const punchKey = n => String(n || '').toUpperCase().replace(/[（(][^）)]*[）)]/g, ' ').replace(/[^A-Z0-9\u4e00-\u9fff]+/g, ' ').trim();
 // 这个月每位员工补打卡几次 → {name_key: 次数}；没用云端 / 还没开始用打卡 App → undefined；连不上 → null
@@ -1958,7 +2017,8 @@ function attError(msg){ $('#att-out').innerHTML = `<div class="notice bad" style
 }));
 function renderAttendance(){
   const box = $('#att-out'); const att = current.attendance;
-  $('#att-when').textContent = att ? `上次导入：${when(att.at)}（导入后可以在第 3 步修改）` : '';
+  $('#att-cloudbox').hidden = !cloudOn; if (!cloudOn) $('#att-paste').open = true;      // 没有云端 → 只有贴上的方法
+  $('#att-when').textContent = att ? `上次导入：${when(att.at)}${att.src ? `，${att.src === 'cloud' ? '从云端读取' : '用贴上的方法'}` : ''}（导入后可以在第 3 步修改）` : '';
   if (!att){ box.innerHTML = ''; return; }
   const ds = a => a.map(d => d + '日').join('、');
   const staff = staffForMonth().filter(e => att.rows[e.id]);
@@ -1981,6 +2041,11 @@ function renderAttendance(){
       if (le.notice) top.push(`${esc(emp.name)} 在 notice period（${esc(le.notice.from)} 到 ${esc(le.notice.last)}）：AL/PH、MC、住院 MC 不再累计，1 月 1 日也不刷新。`);
       if (le.confirmed && !le.joined) top.push(`${esc(emp.name)} 没有入职日期，算不出 AL/PH。请到「员工」填入职日期，再重新导入考勤。`);
     });
+  }
+  if (att.compare){
+    const c = att.compare, A = ATT_SRC[c.src], B = ATT_SRC[att.src];
+    h += !c.list.length ? `<div class="notice info" id="att-cmp" style="margin-top:12px"><span>对照过了：${B}的结果跟${A}的结果（${when(c.at)}）完全一样。</span></div>`
+      : `<div class="notice bad" id="att-cmp" style="margin-top:12px"><span>对照${A}和${B}的结果，有 ${c.list.length} 个不一样：<br>${c.list.map(x => `${esc(x.name)}：${esc(x.what)}，${A} ${esc(x.a)}，${B} ${esc(x.b)}`).join('<br>')}</span></div>`;
   }
   h += top.map(t => `<div class="notice warn" style="margin-top:12px"><span>${t}</span></div>`).join('');
   h += `<table><thead><tr><th>员工</th><th>上班</th><th>加班</th><th>迟到</th><th>MC / 请假 / 无薪假</th>${withLeave ? '<th>假期 AL/PH · MC · 住院 MC</th>' : ''}<th>兼职工时</th><th>全勤</th><th>要注意</th></tr></thead><tbody>` +
@@ -2056,7 +2121,7 @@ $('#m-prev').onclick = () => openMonth(shiftMonth(current.month, -1));
 $('#m-next').onclick = () => openMonth(shiftMonth(current.month, 1));
 
 function setPayrollLocked(locked){
-  $$('#tab-month .sources input, #m-people input, #m-people button:not([data-more]), #att-import, #att-actual, #att-plan, #att-out input').forEach(el => el.disabled = locked);
+  $$('#tab-month .sources input, #m-people input, #m-people button:not([data-more]), #att-import, #att-cloud, #att-actual, #att-plan, #att-out input').forEach(el => el.disabled = locked);
   $('#m-save').disabled = locked;
   $('#m-save').textContent = locked ? '已锁定' : '保存这个月';
 }
