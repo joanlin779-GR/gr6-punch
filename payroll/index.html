@@ -2620,7 +2620,13 @@ function staffWarnings(){
     if (c && c.slice(8) !== '01') out.push(`${esc(e.name)} 的转正日期是 ${esc(c)}：规矩是 1 号才转正，请到「员工」检查。`);
     if ((!c || c > a) && any) out.push(`${esc(e.name)} 这个月还在试用期（PB），可是员工资料有开抽成 / 津贴 / 全勤。请到「员工」关掉。`);
     if (c && c <= a && !all) out.push(`${esc(e.name)} 已经转正（${esc(c)}），可是抽成 / 津贴 / 全勤没有全部打开。请到「员工」检查。`);
+    if (c && c <= a && e.statutory === false) out.push(`${esc(e.name)} 已经转正（${esc(c)}），可是 EPF / SOCSO / EIS 设成不扣。请到「员工」检查。`);
     if (e.last && e.last >= a && e.last <= b && !(e.notice || {}).from) out.push(`${esc(e.name)} 这个月离开，可是没有 Notice period：假期没有照「做满几个月 × 2」算。请在打卡 App 的 Staff 填 Notice period，再重新读取考勤。`);
+  });
+  // 最后一天：员工资料写的跟打卡 App 的不一样（不看 staffForMonth：日期写早了，那个人会不在名单里）
+  db.employees.forEach(e => {
+    const x = e.last, y = (e.notice || {}).last; if (e.active === false || !x || !y || x === y || (x > y ? x : y) < a) return;
+    out.push(`${esc(e.name)} 的最后一天两边不一样：员工资料是 ${esc(x)}，打卡 App 是 ${esc(y)}。现在照员工资料的算，请到「员工」或打卡 App 改成一样。`);
   });
   return out;
 }
