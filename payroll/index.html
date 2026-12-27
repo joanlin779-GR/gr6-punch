@@ -65,6 +65,7 @@
   body.viewonly #a-close, body.viewonly #a-reopen, body.viewonly [data-tab="backup"], body.viewonly .notice .btn{display:none!important}
   body.viewonly .switch, body.viewonly [data-status], body.viewonly .chip, body.viewonly [data-step]{pointer-events:none}
   body.viewonly #m-status{visibility:hidden}
+  body.mgr #a-reopen, body.mgr [data-tab="backup"], body.mgr #r-addbox{display:none!important}   /* 分行老板：Close / Reopen、备份、加分行只有老板 */
   main{min-width:0;padding:28px 36px 120px;max-width:1180px}
   .page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
   h1{font-size:27px;line-height:1.2;margin:0;font-weight:800;letter-spacing:-.4px}
@@ -756,13 +757,14 @@
         <button class="btn primary" id="s-add">＋ 新增员工</button>
       </div>
       <div class="g3 kcards" id="s-kpi"></div>
+      <div id="s-sync"></div>
       <div class="panel">
         <div class="pl-head"><div class="seg" role="group" aria-label="筛选">
           <button data-filter="active" aria-pressed="true">在职</button><button data-filter="left" aria-pressed="false">已离职</button><button data-filter="all" aria-pressed="false">全部</button>
         </div></div>
         <div class="scroll" id="s-list"></div>
       </div>
-      <div class="notice warn"><b>离职</b><span>员工离职时，把状态切换成「已离职」就好，不要删除，旧月份的记录会保留。</span></div>
+      <div class="notice warn"><b>离职</b><span>过了最后一天，把状态切换成「已离职」就好（这里或打卡 App 改一边就可以），不要删除。做过的月份照样算薪水，算到最后一天。</span></div>
     </section>
 
     <!-- ================= 历史 ================= -->
@@ -780,6 +782,7 @@
     <section id="tab-settings" class="ui" hidden>
       <div class="page-head"><div><div class="eyebrow">SYSTEM CONFIGURATION</div><h1>设定</h1><p class="lede">公司资料、分行门槛与薪资计算的设定</p></div><span class="a-branch" id="c-brname" title="在选单切换分行"></span></div>
       <div class="notice warn"><b>请注意</b><span>改了设定只影响还没保存的月份，已保存的月份会维持当时的算法。</span></div>
+      <div class="notice info" id="c-mgr" hidden><span>你可以改租金和网络。其他设定只有老板能改。</span></div>
       <div class="panel">
         <div class="set-block">
           <div><h2>公司资料</h2><p class="hint">会出现在薪水单最上面</p></div>
@@ -800,7 +803,7 @@
             <label class="field">新租金从这个月份起<input type="month" id="ac-rentNewFrom"></label>
           </div>
         </div>
-        <div class="set-block">
+        <div class="set-block" id="r-addbox">
           <div><h2 id="r-brh">业绩门槛的分行</h2><p class="hint" id="r-brhint">每间分行的抽成、津贴门槛不一样（照各分行的 Handbook）。选分行再改下面的数字。薪资用「分行名字」那一间的。</p></div>
           <div class="grid">
             <label class="field" id="r-brbox">分行<select id="r-branch"></select></label>
@@ -874,6 +877,10 @@
           </div>
         </div>
       </div>
+      <div class="panel" id="b-log" hidden>
+        <div class="pl-head"><h2>改动记录</h2><span class="hint">谁在什么时候改了什么（最近 100 次）</span></div>
+        <div class="chart-body"><div id="b-logList" class="bk-list">载入中…</div></div>
+      </div>
       <div class="panel">
         <div class="pl-head"><h2>读取备份</h2><span class="bdg amber">请小心</span></div>
         <div class="chart-body"><div class="g2" style="gap:12px">
@@ -915,8 +922,8 @@
         <label class="field">职位<input id="f-position"></label>
         <label class="field">入职日期<input type="date" id="f-joined"></label>
         <label class="field">转正日期（空着 = 还在 PB）<input type="date" id="f-confirmed"></label>
-        <label class="field">最后一天（离职才填；打卡 App 填了 notice period 就不用）<input type="date" id="f-last"></label>
-        <label class="field">分行（薪水单不显示）<input id="f-branch"></label>
+        <label class="field">最后一天（离职才填，薪水算到这天）<input type="date" id="f-last"></label>
+        <label class="field">分行（薪水单不显示）<input id="f-branch"><select id="f-brsel" hidden></select></label>
       </div>
     </fieldset>
     <fieldset><legend>银行</legend>
@@ -929,6 +936,7 @@
       <div class="grid">
         <label class="field">全职 / 兼职（月账用）<select id="f-employment"><option value="full">全职</option><option value="part">兼职</option></select></label>
         <label class="field">薪资类型<select id="f-payType"><option value="monthly">月薪（固定底薪）</option><option value="hourly">时薪（按工时）</option></select></label>
+        <label class="field full" id="f-frombox" hidden>全职 / 兼职从哪个月开始照新的算（整个月）<input type="month" id="f-from"></label>
         <label class="field" data-for="monthly">底薪 (RM / 月)<input type="number" step="0.01" min="0" id="f-basic"></label>
         <label class="field" data-for="hourly">时薪 (RM / 小时)<input type="number" step="0.01" min="0" id="f-hourlyRate"></label>
         <label class="field">每次加班费 (RM，没有填 0)<input type="number" step="0.01" min="0" id="f-ot"></label>
@@ -1744,7 +1752,7 @@ function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.rem
 let db = (() => { if (!window.__CLOUD_OFF__) return normalize({}); try{ const raw = localStorage.getItem(KEY); if (raw) return normalize(JSON.parse(raw)); }catch(e){ console.warn(e); } return normalize({}); })();
 
 /* ---------- 云端（Supabase GR6-HQ）：登入、读取、保存（2026-12-20 起）----------
-   资料存在云端 payroll_state（整份就是以前的 salaryApp_v1）。老板 (owner) 能改；股东 (viewer) 只能看。
+   资料存在云端 payroll_state（整份就是以前的 salaryApp_v1）。老板 (owner) 能改；股东 (viewer) 只能看；分行老板 (manager) 只能改自己那间分行，不能 Close / 改门槛（老板 2026-12-28；后台 payroll_save 也挡）。
    每次保存送整份资料 + rev，rev 对不上 = 别的电脑改过 → 不盖掉。云端每天自动备份，每次保存都记进 LOG（audit_log）。
    这台电脑的 localStorage 只当作老板的暂存：还没上传成功的改动记在 salaryApp_pending。测试用 window.__CLOUD_OFF__ = true 关掉云端。 */
 const CLOUD_URL = 'https://efocqikyqxrbtocpxyoj.supabase.co';
@@ -1754,8 +1762,10 @@ const SESSION_KEY = 'gr6hq_session', PENDING_KEY = 'salaryApp_pending', BRANCH_K
 const HOME = 'KEBUN TEH', ALL = 'ALL';
 const bk = k => cloud.branch && cloud.branch !== HOME ? `${k}:${cloud.branch}` : k;
 const cloudOn = !window.__CLOUD_OFF__;
-const cloud = {branch:'', books:[], all:null, home:null, moving:false, session:null, role:'', email:'', name:'', rev:0, data:null, saving:false, queued:[], failed:false, savedAt:0, retryT:null};
-const isViewer = () => cloudOn && cloud.role !== 'owner';
+const cloud = {branch:'', books:[], all:null, home:null, moving:false, session:null, role:'', mine:'', email:'', name:'', rev:0, data:null, saving:false, queued:[], failed:false, savedAt:0, retryT:null};
+const isMgr = () => cloudOn && cloud.role === 'manager';
+const mayEdit = br => cloud.role === 'owner' || (cloud.role === 'manager' && br === cloud.mine);
+const isViewer = () => cloudOn && !mayEdit(cloud.branch);      // 现在这一间只能看（股东；分行老板看别间）
 
 function saveSession(s){ cloud.session = s; if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); }
 async function authToken(grant, body){
@@ -1790,14 +1800,14 @@ async function api(path, opt = {}){
 // 读云端：谁登入、资料
 async function cloudLoad(){
   const uid = cloud.session.user.id;
-  const u = await api(`/rest/v1/hq_users?select=role,email,name&user_id=eq.${uid}`);
+  const u = await api(`/rest/v1/hq_users?select=*&user_id=eq.${uid}`);
   if (!u.ok) return {error: u.status === 401 ? 'login' : '连不上云端，请检查网络再试'};
   if (!u.json.length) return {error:'这个账号还没有权限用薪资系统，请老板开通'};
-  Object.assign(cloud, {role:u.json[0].role, email:u.json[0].email, name:u.json[0].name});
+  Object.assign(cloud, {role:u.json[0].role, email:u.json[0].email, name:u.json[0].name, mine:brKey(u.json[0].branch)});
   const l = await api('/rest/v1/payroll_state?select=id,branch,rev&order=id');
   if (!l.ok || !l.json.length) return {error: l.status === 401 ? 'login' : '连不上云端，请检查网络再试'};
   cloud.books = l.json.map(b => ({id: b.id || 1, branch: b.branch || HOME}));
-  const want = cloud.branch || localStorage.getItem(BRANCH_KEY) || HOME;
+  const want = cloud.branch || localStorage.getItem(BRANCH_KEY) || (isMgr() ? cloud.mine : HOME);
   const k = cloud.books.some(b => b.branch === want) || (want === ALL && cloud.books.length > 1) ? want : cloud.books[0].branch;
   const f = await fetchBook(k); if (f.error) return f;
   useBook(k, f); return {ok:true};
@@ -1823,7 +1833,7 @@ function useBook(k, f){
 function blankBook(k){
   const st = normalize({settings: structuredClone(cloud.home || {})}).settings;      // 先整理好（旧资料没有 branchRules），才换分行名字
   st.company = {...(st.company || {}), branch: titleBr(k)}; st.accounts = {rent:0, rentNew:0, rentNewFrom:'', internet:0};
-  const d = normalize({settings: st}); Object.assign(d.settings, structuredClone(rulesFor(d.settings, k)));
+  const d = normalize({settings: st, meta: {staffSync: 1}}); Object.assign(d.settings, structuredClone(rulesFor(d.settings, k)));
   if (!d.settings.branchRules[k]) d.settings.branchRules[k] = structuredClone(rulesFor(d.settings, k));
   return d;
 }
@@ -1838,9 +1848,10 @@ async function switchBranch(k){
   cloud.moving = false;
   if (f.error === 'login'){ renderBranches(); return showLogin('登入过期了，请重新登入'); }
   if (f.error || busy() || (unsaved() && stateNow() !== before)){ renderBranches(); return toast(f.error || '你刚刚改了东西，没有换分行。请保存后再换'); }
+  if (isMgr() && mayEdit(k) !== mayEdit(cloud.branch)){ localStorage.setItem(BRANCH_KEY, k); closeDrawer(); return location.reload(); }      // 能改 ↔ 只能看：重新打开，锁住的格子才干净
   useBook(k, f); closeDrawer(); openRows.clear(); ovMonth = null;
   await pickData(); restart();
-  if (k !== ALL) pullNotices().then(n => { if (n && cloud.branch === k && !unsaved()) restart(); });
+  if (k !== ALL) pullStaff().then(n => { if (n && cloud.branch === k && !unsaved()) restart(); });
 }
 const stateNow = () => JSON.stringify([current && stateOf(), acc && accState()]);
 function renderBranches(){
@@ -1863,7 +1874,7 @@ function keepLocal(local, why){
 }
 async function pickData(){
   if (cloud.branch === ALL){ db = normalize({}); return; }
-  if (cloud.role !== 'owner'){ db = bookOf(); return; }
+  if (isViewer()){ db = bookOf(); return; }
   const local = localCopy(); let pending = null; try{ pending = JSON.parse(localStorage.getItem(bk(PENDING_KEY)) || 'null'); }catch(e){}
   if (!cloud.data && cloud.branch !== HOME){      // 新分行：空白的；上次有没存到云端的改动就用那一份
     const keep = local && pending && pending.rev === cloud.rev; db = keep ? normalize(local) : bookOf(); if (keep) persist('上传之前没存到云端的改动'); return;
@@ -1952,9 +1963,9 @@ function renderCloud(){
   box.hidden = false;
   const st = cloud.saving ? '<span class="cs saving">正在存到云端…</span>'
     : cloud.failed ? '<span class="cs fail">⚠ 还没存到云端，正在重试</span>'
-    : cloud.role !== 'owner' || cloud.branch === ALL ? '<span class="cs ok">☁ 云端资料（只能看）</span>'
+    : isViewer() || cloud.branch === ALL ? '<span class="cs ok">☁ 云端资料（只能看）</span>'
     : `<span class="cs ok">☁ 已存到云端${cloud.savedAt ? ' · ' + new Date(cloud.savedAt).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}) : ''}</span>`;
-  box.innerHTML = `${st}<span class="who">${esc(cloud.email)}${cloud.role !== 'owner' ? ' · 股东' : ''}</span>
+  box.innerHTML = `${st}<span class="who">${esc(cloud.email)}${cloud.role === 'viewer' ? ' · 股东' : isMgr() ? ` · ${esc(titleBr(cloud.mine))} 分行老板` : ''}</span>
     <span class="acts"><button type="button" id="cl-pw">改密码</button><button type="button" id="cl-out">登出</button></span>`;
   $('#cl-out').onclick = logout; $('#cl-pw').onclick = changePassword;
 }
@@ -1963,7 +1974,7 @@ async function logout(){
   const tok = cloud.session && cloud.session.access_token;
   if (tok) fetch(`${CLOUD_URL}/auth/v1/logout`, {method:'POST', headers:{apikey:CLOUD_KEY, Authorization:'Bearer ' + tok}}).catch(() => {});
   saveSession(null);
-  if (cloud.role !== 'owner') Object.keys(localStorage).filter(k => k.startsWith(KEY)).forEach(k => localStorage.removeItem(k));
+  if (cloud.role !== 'owner' && !(isMgr() && (cloud.saving || cloud.queued.length))) Object.keys(localStorage).filter(k => k.startsWith(KEY)).forEach(k => localStorage.removeItem(k));
   location.reload();
 }
 async function changePassword(){
@@ -2007,8 +2018,9 @@ async function enter(fromLogin){
   cloudUserId = cloud.session.user.id;
   if (fromLogin) api('/rest/v1/rpc/hq_login_log', {method:'POST', body:{}});
   await pickData();
-  if (cloud.branch !== ALL) await pullNotices();      // 谁在 notice period（打卡 App 填的）
-  if (cloud.role !== 'owner') applyViewOnly();
+  if (cloud.branch !== ALL) await pullStaff();      // 员工资料跟打卡 App 同步（包括谁在 notice period）
+  document.body.classList.toggle('mgr', isMgr());
+  if (isViewer()) applyViewOnly();
   $('#login').hidden = true;
   start();
 }
@@ -2049,7 +2061,7 @@ function go(name){
   if (name === 'overview') renderOverview();
   if (name === 'month') renderMonthAll();
   if (name === 'accounts'){ if (!acc || (!isAccDirty() && !db.accounts[acc.month])) openAccounts(acc ? acc.month : defaultMonth(), true); else renderAccountsAll(); }
-  if (name === 'staff') renderStaff();
+  if (name === 'staff'){ renderStaff(); pullStaff().then(() => { if (tab === 'staff' && $('#drawer').hidden) renderStaff(); }); }
   if (name === 'history') renderHistory();
   if (name === 'settings') renderSettings();
   if (name === 'backup') renderBackup();
@@ -2081,8 +2093,34 @@ const firstMonth = () => cloud.branch && cloud.branch !== HOME && cloud.branch !
 function defaultMonth(){ const m = shiftMonth(ym(new Date()), -1), f = firstMonth(); return m < f ? f : m; }
 const cloudBtnText = () => `从云端读取 ${monthLabel(current.month)} 的考勤`;
 // 那个月还没入职 / 已经离开的（在职 0 天）不算进来
-const notThere = m => db.employees.filter(e => e.active !== false && (Calc.employed(e, m) || {}).days === 0);
-function staffForMonth(){ if (current.snapshot) return current.snapshot; const no = new Set(notThere(current.month)); return db.employees.filter(e => e.active !== false && !no.has(e)); }
+const notThere = m => db.employees.filter(e => e.active !== false && !e.movedFrom && !e.fresh && !inMonth(e, m));
+// 这个人在不在那个月：已离职的，做过的月份还是要算（看最后一天；以前没填最后一天的看那个月保存过没有）；换了分行的，从那个月起在另一间算
+function inMonth(e, m){
+  if (e.moved && m >= e.moved.from) return false;
+  if (e.movedFrom && m < e.movedFrom.from) return false;
+  if (e.joined ? e.joined.slice(0, 7) > m : e.fresh && m < e.fresh) return false;
+  if (e.active === false && !e.moved){
+    const L = e.last || (e.notice || {}).last || '', mo = db.months[m];
+    if (L ? L < m + '-01' : !(mo && (mo.snapshot || []).some(x => x.id === e.id))) return false;
+  }
+  return (Calc.employed(e, m) || {}).days !== 0;
+}
+// 转正、换全职 / 兼职是从某个月开始的：之前的月份用之前的资料（e.past = [{until:'YYYY-MM', why, …旧资料}]）
+function asOf(e, m){
+  const P = (e.past || []).filter(x => m < x.until).sort((a, b) => a.until < b.until ? 1 : -1); if (!P.length) return e;
+  const o = {...e}; P.forEach(({until, why, ...old}) => Object.assign(o, structuredClone(old))); return o;
+}
+function staffForMonth(){
+  if (current.snapshot) return current.snapshot;
+  return db.employees.filter(e => inMonth(e, current.month)).map(e => { const x = asOf(e, current.month); return x.active === false ? {...x, active:true} : x; });
+}
+// 还没填好、不能算薪水的（多数是打卡 App 新加的员工）
+function payMissing(){
+  if (!current || current.snapshot) return [];
+  return staffForMonth().map(e => {
+    const h = e.payType === 'hourly', no = [h ? !(Number(e.hourlyRate) > 0) && '时薪' : !(Number(e.basic) > 0) && '底薪', e.fresh && !h && !Calc.isDigitalMarketing(e) && !e.joined && '入职日期'].filter(Boolean);
+    return no.length ? `${e.name} 还没填${no.join('、')}` : ''; }).filter(Boolean);
+}
 function settingsForMonth(){ return current.settingsSnapshot ? normalize({settings: current.settingsSnapshot}).settings : liveSettings(); }
 function entryFor(id){
   if (!current.entries[id]) current.entries[id] = {attendance:false, otCount:0, otHours:'', hours:'', lateHours:'', earlyHours:'', unpaidDays:'', encashDays:'', fixFines:'', otherAdd:'', otherAddNote:'', claim:'', claimNote:'', claimShop:'', claimShopNote:'', otherDeduct:'', otherDeductNote:''};
@@ -2131,7 +2169,9 @@ function renderMonthAll(){
 }
 
 // 上个月薪水不够扣、还没扣完的（只看已保存的）
-function owedBefore(id){ const p = savedPayroll(shiftMonth(current.month, -1)), r = p && p.rows.find(x => x.emp.id === id); return r ? Number(r.p.owed) || 0 : 0; }
+function owedBefore(id){ const m = shiftMonth(current.month, -1), p = savedPayroll(m), r = p && p.rows.find(x => x.emp.id === id); return r ? Number(r.p.owed) || 0 : Number((priorOf(id, m) || {}).owed) || 0; }
+// 换分行之前、在另一间做的那个月（假期用了几天、没扣完的、最后 6 天）
+function priorOf(id, m){ const e = db.employees.find(x => x.id === id); return (e && e.prior && e.prior[m]) || null; }
 const rm4 = n => 'RM ' + (Math.round(n * 10000) / 10000).toFixed(4);
 /* 第 2 步：每位员工 */
 function renderPeople(){
@@ -2211,13 +2251,14 @@ function encashErrors(){
 /* 假期 AL/PH/MC（2027 年 1 月起）：入职 / 转正日期用员工资料最新的 */
 const lastDayOf = m => { const [y, mo] = m.split('-').map(Number); return `${m}-${String(new Date(y, mo, 0).getDate()).padStart(2, '0')}`; };
 const todayIso = () => { const t = new Date(); return `${ym(t)}-${String(t.getDate()).padStart(2, '0')}`; };
-function leaveEmp(emp){ const live = db.employees.find(e => e.id === emp.id); return live ? {...emp, joined: live.joined, confirmed: live.confirmed, notice: live.notice} : emp; }
+function leaveEmp(emp){ const live = db.employees.find(e => e.id === emp.id); if (!live) return emp; const x = current ? asOf(live, current.month) : live; return {...emp, joined: x.joined, confirmed: x.confirmed, notice: x.notice}; }
 // 同一年、m 之前的月份（用已保存的考勤）；missing = 还没保存 / 没导入考勤的月份
 function leaveBefore(emp, m){
   const le = leaveEmp(emp), ms = [], missing = [];
   for (let p = Calc.leaveSince(le, m); p < m; p = shiftMonth(p, 1)){      // notice 的人跨年不刷新 → 从开始 notice 那年算
     if (p < Calc.LEAVE_FROM || !le.joined || le.joined > lastDayOf(p)) continue;
     const mo = db.months[p]; const row = mo && mo.attendance && mo.attendance.rows && mo.attendance.rows[emp.id];
+    const pre = !row && priorOf(emp.id, p); if (pre){ ms.push({ym: p, events: pre.ev || [], encashDays: pre.enc || 0}); continue; }
     if (!row) missing.push(p);
     ms.push({ym: p, events: row ? row.sum.leaveEvents || [] : [], encashDays: mo && mo.entries && mo.entries[emp.id] ? mo.entries[emp.id].encashDays : 0});
   }
@@ -2322,7 +2363,9 @@ function compareAttendance(a, b){
   return out;
 }
 async function loadAttendance(src, R, P, o = {}){
-  const month = current.month, branch = settingsForMonth().company.branch, staff = staffForMonth();
+  const month = current.month, pulled = await pullStaff();      // 先同步员工资料：App 改了名字的，排班表也是新名字
+  if (!current || current.month !== month) return;
+  const branch = settingsForMonth().company.branch, staff = staffForMonth();
   const mt = Calc.matchRoster(R.blocks, staff), mp = P ? Calc.matchRoster(P.blocks, staff) : null;
   // Digital Marketing（WFH）固定薪资，不看排班：就算 Sheet 上有也不带入
   const fixedStaff = staff.filter(e => Calc.isDigitalMarketing(e));
@@ -2360,7 +2403,7 @@ async function loadAttendance(src, R, P, o = {}){
   const fx = await fixCounts(current.month, branch);
   if (fx){ att.fixes = {}; staff.forEach(emp => { const n = att.rows[emp.id] && fx[punchKey(emp.name)]; if (n) att.fixes[emp.id] = n; }); }
   else if (fx === null) att.warnings.push('连不上云端，补打卡次数没带入。请在第 3 步手动填「补打卡罚款」，或连上网络后再导入一次。');
-  if (current.month >= Calc.LEAVE_FROM && await pullNotices() === null) att.warnings.push('连不上云端，读不到谁在 notice period。正在 notice 的人假期可能算多了，请连上网络后再导入一次。');
+  if (current.month >= Calc.LEAVE_FROM && pulled === null) att.warnings.push('连不上云端，读不到谁在 notice period。正在 notice 的人假期可能算多了，请连上网络后再导入一次。');
   if (!current || current.month !== month) return;               // 读的时候换了月份
   if (old && old.src && old.src !== src) att.compare = {src:old.src, at:old.at, list:compareAttendance(old, att)};
   current.attendance = att; applyAttendance(att);
@@ -2369,7 +2412,7 @@ async function loadAttendance(src, R, P, o = {}){
   toast(`已带入 ${Object.keys(att.rows).length} 位员工的考勤，请检查` + (nr ? `，还有 ${nr} 个改动要写原因` : '') + '，再按「保存这个月」');
 }
 // 上个月最后 6 天有没有上班（看有没有做满 7 天；上个月的薪资要先保存）
-function tailOf(id, m){ const mo = db.months[shiftMonth(m, -1)], r = mo && mo.attendance && mo.attendance.rows && mo.attendance.rows[id]; return (r && r.sum.tail) || null; }
+function tailOf(id, m){ const mo = db.months[shiftMonth(m, -1)], r = mo && mo.attendance && mo.attendance.rows && mo.attendance.rows[id]; return (r && r.sum.tail) || (priorOf(id, shiftMonth(m, -1)) || {}).tail || null; }
 // 有排班、没有打卡结果的日子：没处理好不能保存（老板 2026-12-27，2027 年 1 月起）
 function noPunchList(){
   const np = current && current.month >= Calc.RULE_FROM && current.attendance && current.attendance.noPunch; if (!np) return [];
@@ -2400,6 +2443,192 @@ async function pullNotices(){
   });
   if (done.length) persist(done.join('；').slice(0, 200));
   return done.length;
+}
+/* ---------- 员工资料：打卡 App ⇄ 薪资系统（老板 2026-12-27：改一边，另一边自动跟着改）----------
+   名字、转正 / 入职日期、全职 / 兼职 / WFH、离职 + 最后一天、主要分行、新员工。底薪、银行、EPF 只在这里；电话、PIN 只在 App。
+   e.punch = {id: App 的员工号, base: 上次两边一样时的样子}。跟 base 比：App 不一样 = App 改过 → 拿来；这里不一样 = 这里改过 → 送去；两边都改 → 用 App 的。
+   什么时候读：登入、换分行、打开「员工」、导入考勤。这里改的一保存就送；没网络 → 下次读的时候补送。 */
+let punchList = null, syncNotes = [];      // App 的员工（null = 还没读到 / 连不上）；对不上的说明
+const bareName = n => String(n || '').replace(/\s*[（(]\s*(PT|PB)\s*[）)]/gi, '').replace(/\s+/g, ' ').trim();
+const KIND = {full:'全职', pb:'PB', part:'兼职', wfh:'WFH'};
+const monthOf = d => String(d || '').slice(0, 7);
+function paySide(e){
+  const kind = Calc.isDigitalMarketing(e) ? 'wfh' : Calc.employmentOf(e) === 'part' ? 'part' : e.confirmed && e.confirmed <= todayIso() ? 'full' : 'pb', off = e.active === false, dated = ['full', 'pb'].includes(kind);
+  return {key: punchKey(e.name), kind, joined: dated ? e.joined || '' : '', confirmed: kind === 'full' ? e.confirmed : '', branch: e.moved ? e.moved.to : cloud.branch,
+    active: !off, last: off ? e.last || (e.notice || {}).last || '' : '', nlast: e.notice && !off ? e.last || e.notice.last || '' : ''};
+}
+// b = 上次一样时的样子：App 空着的日期、notice 的人（App 没写是全职还是 PB）照旧
+function appSide(s, b){
+  const nt = s.notice || null, k0 = s.type === 'notice' ? (['full', 'pb'].includes(b.kind) ? b.kind : s.confirmed ? 'full' : 'pb') : s.type;
+  const kind = k0 === 'full' && s.confirmed > todayIso() ? 'pb' : k0, dated = ['full', 'pb'].includes(kind);
+  return {key: s.key, kind, joined: dated ? s.joined || b.joined || '' : '', confirmed: kind === 'full' ? s.confirmed || b.confirmed || '' : '', branch: s.branch,
+    active: !!s.active, last: s.active ? '' : s.last || (nt && nt.last) || (s.changed || {}).active || '', nlast: nt && s.active ? nt.last || '' : ''};
+}
+// 从 until 那个月起改用新的：旧的记下来，之前还没保存的月份照旧的算。同一个月改几次 → 留最早的那份
+function keepPast(e, until, why, keys){
+  const P = e.past || []; if (!until || P.some(x => x.why === why && x.until === until)) return;
+  e.past = P.concat({until, why, ...Object.fromEntries(keys.map(k => [k, structuredClone(e[k] ?? null)]))});
+}
+const TYPE_KEYS = ['employment', 'payType', 'basic', 'hourlyRate', 'eligible', 'statutory', 'confirmed', 'position'], ALL_ON = () => ({commission:true, allowance:true, attendance:true}), ALL_OFF = () => ({commission:false, allowance:false, attendance:false});
+// 转正：从转正那个月起自动打开抽成、津贴、全勤、EPF（老板 2026-12-27）
+function confirmOn(e, d){ keepPast(e, monthOf(d), 'confirm', ['eligible', 'statutory']); Object.assign(e, {confirmed: d, eligible: ALL_ON(), statutory: true}); }
+function confirmOff(e){ const x = (e.past || []).filter(p => p.why === 'confirm').pop(); e.confirmed = ''; if (x){ Object.assign(e, {eligible: x.eligible, statutory: x.statutory}); e.past = e.past.filter(p => p !== x); } }
+function confirmMove(e, d){ const x = (e.past || []).filter(p => p.why === 'confirm').pop(); if (x) x.until = monthOf(d); e.confirmed = d; }
+function applyKind(e, a, from){
+  const p = paySide(e).kind, was = ['full', 'pb'].includes(p), now = ['full', 'pb'].includes(a.kind);
+  if (now) e.joined = a.joined || e.joined || '';
+  if (was && now){
+    if (a.kind === 'pb'){ if (p === 'full') confirmOff(e); } else if (!e.confirmed) confirmOn(e, a.confirmed); else if (e.confirmed !== a.confirmed) confirmMove(e, a.confirmed);
+    return;
+  }
+  if (p === a.kind) return;
+  keepPast(e, from, 'type', TYPE_KEYS);
+  if (now) Object.assign(e, {employment:'full', payType:'monthly', confirmed: a.confirmed, eligible: a.kind === 'full' ? ALL_ON() : ALL_OFF(), statutory: a.kind === 'full'});
+  else Object.assign(e, {employment:'part', payType: a.kind === 'wfh' ? 'monthly' : 'hourly', confirmed:'', eligible: ALL_OFF(), statutory:false});
+  if (a.kind === 'wfh') e.position = 'Digital Marketing'; else if (p === 'wfh') e.position = '';
+}
+function markMoved(e, to, day){
+  const from = monthOf(day) || ym(new Date());
+  if (to === cloud.branch){ e.movedFrom = {branch: e.moved ? e.moved.to : '', from}; delete e.moved; e.active = true; }
+  else if (e.moved) e.moved.to = to; else { e.moved = {to, from}; e.active = false; }
+}
+// 送去 App 的全职 / PB / 兼职 + 日期：只送改了的
+const kindPush = (p, b) => { const dated = ['full', 'pb'].includes(p.kind), o = {}; if (p.kind !== b.kind) o.type = p.kind;
+  if (dated) ['joined', 'confirmed'].forEach(k => { if (o.type || p[k] !== b[k]) o[k] = p[k]; }); return o; };
+const noticeSig = n => n ? [n.from, n.last, n.ap, n.mc, n.hmc].map(x => x || '').join('|') : '';
+// 一个人两边对一对：App 改过的放进来（写在 log），这里改过的回传 push
+function mergeStaff(e, s, log){
+  const say = t => log.push(`${e.name}：${t}（打卡 App）`), push = {};
+  if (!e.punch){      // 第一次接起来：两边要先对得上
+    const p = paySide(e), a = appSide(s, p), no = [a.kind !== p.kind && `打卡 App 是${KIND[a.kind] || a.kind}、这里是${KIND[p.kind]}`, a.branch !== p.branch && `打卡 App 的分行是 ${titleBr(a.branch)}`, a.active !== p.active && `打卡 App 写${a.active ? '在职' : '已离职'}、这里写${p.active ? '在职' : '已离职'}`].filter(Boolean);
+    if (no.length) return {problem: `${e.name}：${no.join('；')}。请先改成一样，才会开始同步。`};
+    if (!e.joined && s.joined && p.kind !== 'part') e.joined = s.joined;
+    const q = paySide(e); delete e.toApp;
+    e.punch = {id: s.id, base: {...q, branch: s.branch, nlast: a.nlast}};
+    if (['full', 'pb'].includes(q.kind) && ((s.joined || '') !== q.joined || (s.confirmed || '') !== q.confirmed) && q.joined) Object.assign(push, {joined: q.joined}, q.confirmed ? {confirmed: q.confirmed} : {});      // 日期以前只看这里的 → 送过去
+  }
+  const b = e.punch.base, a = appSide(s, b), ch = ks => ks.some(k => a[k] !== b[k]), take = ks => ks.forEach(k => { b[k] = a[k]; });
+  if (ch(['key'])){ const o = e.name; e.name = bareName(s.name); log.push(`${o} 改名 ${e.name}（打卡 App）`); take(['key']); }
+  else if (paySide(e).key !== b.key) push.name = 1;
+  if (e.moved ? a.branch !== b.branch : a.branch !== cloud.branch){
+    const to = a.branch; markMoved(e, to, (s.changed || {}).branch); say(to === cloud.branch ? '搬回这间分行' : `搬去 ${titleBr(to)}`); take(['branch']);
+  }
+  b.branch = a.branch;
+  if (e.moved){ take(['kind', 'joined', 'confirmed', 'active', 'last', 'nlast']); return {push: push.name ? push : {}}; }      // 搬走了的：别的资料在新的分行同步
+  let problem = '';
+  const K = ['kind', 'joined', 'confirmed'], p0 = paySide(e);
+  if (!('joined' in push) && ch(K)){
+    if (a.kind === 'full' && !a.confirmed) problem = `${e.name}：打卡 App 改成全职，可是没有转正日期。请在这里或打卡 App 填。`;
+    else {
+      const o = {...p0}; applyKind(e, a, monthOf((s.changed || {}).type) || ym(new Date())); take(K);
+      say([o.kind !== a.kind && `${KIND[o.kind]}→${KIND[a.kind]}`, a.joined && o.joined !== a.joined && `入职 ${a.joined}`, a.confirmed && o.confirmed !== a.confirmed && `转正 ${a.confirmed}`].filter(Boolean).join('，') || '日期');
+    }
+  } else if (!('joined' in push) && K.some(k => p0[k] !== b[k])) Object.assign(push, kindPush(p0, b));
+  if (ch(['active', 'last'])){ if (a.active !== (e.active !== false) || a.last) say(a.active ? '在职' : `已离职，最后一天 ${a.last}`); e.active = a.active; e.last = a.last; take(['active', 'last']); }
+  else if (p0.active !== b.active || p0.last !== b.last) Object.assign(push, {active: p0.active, last: p0.last});
+  if (noticeSig(s.notice) !== noticeSig(e.notice)){
+    if (s.notice) e.notice = s.notice; else delete e.notice;
+    say(s.notice ? `notice period ${s.notice.from} 到 ${s.notice.last}` : '取消 notice period');
+  }
+  if (e.active !== false && e.last){      // 最后一天：App 改过 / 一样 → 看 notice 的；这里改过 → 送过去
+    if (ch(['nlast']) || (e.notice && e.last === e.notice.last)) e.last = ''; else if (e.notice) push.nlast = e.last;
+  }
+  take(['nlast']);
+  return {push, problem};
+}
+async function staffRpc(p){
+  const r = await api('/rest/v1/rpc/payroll_staff_save', {method:'POST', body:{p}});
+  if (r.ok && r.json) return r.json;
+  return r.status === 400 ? {ok:false, error: (r.json && r.json.message) || '打卡 App 不收这个改动'} : {ok:false, offline:true};
+}
+// 送去打卡 App。{ok} / {error} / {offline}（没网络：先存在这里，下次读的时候补送）
+async function sendStaff(e, push){
+  if (!Object.keys(push).length) return {ok:true};
+  const {name, ...rest} = push, r = await staffRpc({id: e.punch.id, ...rest, ...(name ? {name: e.name, key: punchKey(e.name)} : {})});
+  if (!r.ok) return r;
+  if (push.branch) markMoved(e, r.staff.branch, (r.staff.changed || {}).branch);
+  if (r.staff.notice){ e.notice = r.staff.notice; if (e.active !== false && e.last === e.notice.last) e.last = ''; }
+  e.punch.base = {...paySide(e), branch: r.staff.branch, nlast: r.staff.notice && r.staff.active ? r.staff.notice.last || '' : ''}; return {ok:true};
+}
+// 表单 / 在职按钮保存之前叫（e = 改好的那一份，还没放进 db）
+async function syncOut(e, branch){
+  if (!cloudOn || isViewer() || !punchList || e.moved) return {ok:true};
+  if (!e.punch){
+    if (e.active === false) return {ok:true};
+    const p = paySide(e), r = await staffRpc({name: e.name, key: p.key, type: p.kind, branch: cloud.branch, joined: p.joined, confirmed: p.confirmed});
+    if (r.offline) e.toApp = true;
+    if (r.ok){ e.punch = {id: r.staff.id, base: p}; delete e.toApp; return {ok:true, added:true}; }
+    if (!r.exists) return r;
+    if (!r.staff) return {error: '打卡 App 已经有这个名字（老板 / 股东的账号）'};
+    if (db.employees.some(x => x.id !== e.id && x.punch && x.punch.id === r.staff.id)) return {error: '这里已经有这位员工'};
+    const m = mergeStaff(e, r.staff, []); return m.problem && !e.punch ? {error: m.problem} : sendStaff(e, m.push || {});
+  }
+  const p = paySide(e), b = e.punch.base, push = {}, d = ks => ks.some(k => p[k] !== b[k]);
+  if (d(['key'])) push.name = 1;
+  if (d(['kind', 'joined', 'confirmed'])) Object.assign(push, kindPush(p, b));
+  if (d(['active', 'last'])) Object.assign(push, {active: p.active, last: p.last});
+  if (p.nlast && p.nlast !== b.nlast) push.nlast = p.nlast;
+  if (branch && branch !== cloud.branch) push.branch = branch;
+  return sendStaff(e, push);
+}
+// 换分行来的：在原本分行那几个月的假期、没扣完的、最后 6 天
+function priorFrom(data, src, id, before){
+  const out = {...(src.prior || {})};
+  withBook(normalize(structuredClone(data)), () => Object.keys(db.months).filter(m => m >= Calc.LEAVE_FROM && m < before).forEach(m => {
+    const mo = db.months[m], row = mo.attendance && mo.attendance.rows && mo.attendance.rows[id], pr = savedPayroll(m), pay = pr && pr.rows.find(x => x.emp.id === id); if (!row && !pay) return;
+    out[m] = {ev: (row && row.sum.leaveEvents) || [], enc: ((mo.entries || {})[id] || {}).encashDays || 0, owed: (pay && pay.p.owed) || 0, tail: (row && row.sum.tail) || null};
+  }));
+  return out;
+}
+function freshStaff(s){
+  const b = {kind:'', joined:'', confirmed:''}, a = appSide(s, b), full = a.kind === 'full' && !!a.confirmed, part = a.kind === 'part';
+  if (a.kind === 'full' && !full) a.kind = 'pb';      // App 写全职但没有转正日期 → 先当 PB，下次会提醒
+  return {id: uid(), name: bareName(s.name), ic:'', position: a.kind === 'wfh' ? 'Digital Marketing' : '', branch: titleBr(cloud.branch), joined: a.joined, confirmed: a.confirmed, bank:'', acc:'', epfNo:'', socsoNo:'',
+    payType: part ? 'hourly' : 'monthly', employment: part || a.kind === 'wfh' ? 'part' : 'full', basic:0, hourlyRate:0, otRate: Number(db.settings.defaultOt) || 0, statutory: full, lindung:true, active:true,
+    eligible: full ? ALL_ON() : ALL_OFF(), fresh: monthOf((s.changed || {}).added) || ym(new Date()), ...(s.notice ? {notice: s.notice} : {}), punch: {id: s.id, base: a}};
+}
+let pulling = false;
+// 读 App 的员工、两边对一对。回传几个人有变；null = 连不上
+async function pullStaff(){
+  if (!cloudOn || !cloud.session || isViewer() || cloud.branch === ALL || pulling || !$('#drawer').hidden) return 0;
+  pulling = true;
+  try {
+    const br = cloud.branch, D = db, ok = () => cloud.branch === br && db === D && $('#drawer').hidden, r = await api('/rest/v1/rpc/payroll_staff', {method:'POST', body:{}});
+    if (!r.ok || !Array.isArray(r.json)){ punchList = null; return ok() ? pullNotices() : 0; }      // 后台还没更新 / 连不上 → 照旧只读 notice
+    const list = r.json, byId = new Map(list.map(s => [s.id, s])), first = !db.meta.staffSync, noPay = new Set(db.meta.noPay || []), mine = id => db.employees.some(e => e.punch && e.punch.id === id);
+    const here = s => s.active && s.branch === br && !mine(s.id) && !noPay.has(s.id) && !db.employees.some(e => !e.punch && punchKey(e.name) === s.key);
+    let books = null;
+    if (list.some(here) || db.employees.some(e => e.movedFrom && e.movedFrom.from > shiftMonth(ym(new Date()), -14))){
+      const o = await api(`/rest/v1/payroll_state?select=branch,data&branch=neq.${encodeURIComponent(br)}`); if (!o.ok || !Array.isArray(o.json)) return null;
+      books = o.json.filter(b => b.data);
+    }
+    if (!ok()) return 0;
+    punchList = list; syncNotes = [];
+    const clean = current && !isDirty(), before = JSON.stringify([db.employees, db.meta]), log = [], out = [];
+    db.employees.forEach(e => {
+      const s = e.punch ? byId.get(e.punch.id) : list.find(x => x.key === punchKey(e.name) && !mine(x.id));
+      if (!s){ if (!e.punch && e.active !== false){ if (e.toApp) out.push([e, null]); else syncNotes.push(`${e.name}：打卡 App 没有这个人。要加进去的话，按「修改」再按「保存员工」。`); } return; }
+      const m = mergeStaff(e, s, log); if (m.problem) syncNotes.push(m.problem); if (m.push && Object.keys(m.push).length) out.push([e, m.push]);
+    });
+    list.filter(here).forEach(s => {
+      const src = books.map(b => ({b, e: (b.data.employees || []).find(x => x.punch ? x.punch.id === s.id : punchKey(x.name) === s.key)})).filter(x => x.e).sort((a, b) => !!(b.e.moved && b.e.moved.to === br) - !!(a.e.moved && a.e.moved.to === br))[0];
+      if (first && !(src && src.e.moved && src.e.moved.to === br)){ noPay.add(s.id); return; }      // 第一次接起来：App 有、这里没有的不自动加，写出来给老板按
+      if (!src){ db.employees.push(freshStaff(s)); log.push(`新员工 ${bareName(s.name)}（打卡 App）`); return; }
+      const {moved, movedFrom, last, punch, ...o} = structuredClone(src.e), from = monthOf((s.changed || {}).branch) || ym(new Date());
+      const e = {...o, active:true, branch: titleBr(br), movedFrom: {branch: src.b.branch, from}, prior: {}};
+      e.punch = {id: s.id, base: {...paySide(e), nlast: ''}}; db.employees.push(e); log.push(`${e.name}：从 ${titleBr(src.b.branch)} 搬来（打卡 App）`);
+      const m = mergeStaff(e, s, log); if (m.push && Object.keys(m.push).length) out.push([e, m.push]);
+    });
+    if (books) db.employees.forEach(e => { const b = e.movedFrom && books.find(x => x.branch === e.movedFrom.branch), src = b && (b.data.employees || []).find(x => x.id === e.id); if (src) e.prior = {...(e.prior || {}), ...priorFrom(b.data, src, e.id, e.movedFrom.from)}; });
+    db.meta.staffSync = 1; if (noPay.size) db.meta.noPay = [...noPay];
+    for (const [e, push] of out){
+      const x = push ? await sendStaff(e, push) : await syncOut(e); if (db !== D) return 0;
+      if (x.error) syncNotes.push(`${e.name}：${x.error}`); else if (x.ok && (push ? Object.keys(push).some(k => k !== 'joined' && k !== 'confirmed') : true)) log.push(`${e.name} 同步去打卡 App`);
+    }
+    if (JSON.stringify([db.employees, db.meta]) !== before) persist((log.join('；') || '员工资料跟打卡 App 接起来').slice(0, 200));
+    if (clean && current){ staffForMonth().forEach(e => entryFor(e.id)); cleanState = stateOf(); }
+    return log.length;
+  } finally { pulling = false; }
 }
 function attError(msg){ $('#att-out').innerHTML = `<div class="notice bad" style="margin-top:12px"><span>${esc(msg)}</span></div>`; toast(msg.split('。')[0]); }
 // 从 Google Sheet 贴上来：有时剪贴簿只有表格（HTML），就转成文字
@@ -2581,6 +2810,7 @@ function renderLive(){
     const o = owedBefore(e.id); if (o && !Number(en.carry)) n.push(['warn', `${esc(e.name)} 上个月薪水不够扣，还有 ${rm(o)} 没扣完。要这个月扣的话，请填在第 3 步「上个月没扣完、这个月扣的」。`]);
   });
   if (!locked && !current.snapshot && current.month >= Calc.RULE_FROM) staffWarnings().forEach(t => n.push(['warn', t]));
+  if (!locked) payMissing().forEach(t => n.push(['bad', `${esc(t)}，填好才能保存。`, `<button class="btn sm" data-gostaff>去员工</button>`]));
   if (!locked) encashErrors().forEach(t => n.push(['bad', esc(t) + '（改好才能保存）']));
   // Encashment 通常只在 12 月；其他月份（离职那个月）只提醒，不挡保存
   if (!locked && current.month.slice(5) !== '12') {
@@ -2597,6 +2827,7 @@ function renderLive(){
   if (badN) n.push(['bad', `有 ${badN} 个格子填错了（红色框）：只能填数字，不要加逗号，也不能是负数。`]);
   if (rows.some(r => r.p.belowMinWage)) n.push(['warn', '有员工的时薪低于最低工资 RM8.72。']);
   $('#m-notices').innerHTML = n.map(([k, t, a]) => `<div class="notice ${k}"><span>${t}</span>${a || ''}</div>`).join('');
+  $$('#m-notices [data-gostaff]').forEach(b => b.onclick = () => go('staff'));
   const rb = $('#m-refresh'); if (rb) rb.onclick = refreshSnapshot;
   const rc = $('#m-recalc'); if (rc) rc.onclick = () => { current.recalc = true; renderLive(); toast('已用新方式重新计算，检查后按「保存这个月」'); };
   const ga = $('#m-goacc'); if (ga) ga.onclick = () => { go('accounts'); openAccounts(current.month); };
@@ -2623,6 +2854,14 @@ function staffWarnings(){
     if (c && c <= a && e.statutory === false) out.push(`${esc(e.name)} 已经转正（${esc(c)}），可是 EPF / SOCSO / EIS 设成不扣。请到「员工」检查。`);
     if (e.last && e.last >= a && e.last <= b && !(e.notice || {}).from) out.push(`${esc(e.name)} 这个月离开，可是没有 Notice period：假期没有照「做满几个月 × 2」算。请在打卡 App 的 Staff 填 Notice period，再重新读取考勤。`);
   });
+  const at = current.attendance, late = at ? staffForMonth().filter(e => !at.rows[e.id] && !Calc.isDigitalMarketing(e) && !(at.unmatchedStaff || []).includes(e.name)) : [];
+  if (late.length) out.push(`${late.map(e => esc(e.name)).join('、')}：读取考勤之后才加进来的，还没有考勤，请再读取一次考勤。`);
+  // 换全职 / 兼职、换分行：从这个月开始的，写出来让老板检查
+  staffForMonth().forEach(e => {
+    if ((e.past || []).some(x => x.why === 'type' && x.until === current.month)) out.push(`${esc(e.name)} 从这个月起照「${Calc.employmentOf(e) === 'full' ? '全职' : '兼职'}」算，整个月都是。开始的月份不对的话，请到「员工」修改。`);
+    if (e.movedFrom && e.movedFrom.from === current.month) out.push(`${esc(e.name)} 从 ${esc(titleBr(e.movedFrom.branch))} 搬来，从这个月起在这里算薪水。${esc(monthLabel(shiftMonth(current.month, -1)))}（含）以前的在 ${esc(titleBr(e.movedFrom.branch))} 算。`);
+  });
+  db.employees.forEach(e => { if (e.moved && e.moved.from === current.month) out.push(`${esc(e.name)} 搬去 ${esc(titleBr(e.moved.to))}，从这个月起在那边算薪水。`); });
   // 最后一天：员工资料写的跟打卡 App 的不一样（不看 staffForMonth：日期写早了，那个人会不在名单里）
   db.employees.forEach(e => {
     const x = e.last, y = (e.notice || {}).last; if (e.active === false || !x || !y || x === y || (x > y ? x : y) < a) return;
@@ -2712,6 +2951,7 @@ $('#m-save').onclick = () => {
   const nr = missingReasons();
   if (nr){ const f = $('#att-out input.reason.need'); if (f){ f.scrollIntoView({block:'center'}); f.focus(); } return toast(`有 ${nr} 个排班改动还没写原因，写好才能保存`); }
   const np = noPunchList(); if (np.length) return toast(`有排班没有打卡结果，处理好才能保存：${np[0]}`);
+  const pm = payMissing(); if (pm.length) return toast(`${pm[0]}，请到「员工」填好才能保存`);
   const ee = encashErrors(); if (ee.length) return toast(ee[0]);
   const existing = db.months[current.month];
   if (existing && !isDirty()){ toast('这个月已经是最新的'); return; }
@@ -2975,11 +3215,11 @@ function renderStatusBar(){
       <div class="seg" role="group" aria-label="月账状态"><button data-status="draft" aria-pressed="${s === 'draft'}">Draft</button><button data-status="pending" aria-pressed="${s === 'pending'}">Pending Closing</button></div>
       ${stBadge(s)}
       ${s === 'pending' ? `<input id="a-pendingNote" class="pending-note" value="${esc(acc.pendingNote || '')}" placeholder="在等什么？例：水电费、供应商账单">` : `<span class="hint">可以自由填写和修改</span>`}</div>
-    <button class="btn primary" id="a-close">Close Month</button>`;
+    ${isMgr() ? '<span class="hint">填好后按 Pending Closing，老板检查后会 Close。</span>' : '<button class="btn primary" id="a-close">Close Month</button>'}`;
   box.querySelectorAll('[data-status]').forEach(b => b.onclick = () => setStatus(b.dataset.status));
   const pn = $('#a-pendingNote');
   if (pn) pn.onchange = () => { acc.pendingNote = pn.value.trim(); saveAccounts(true); };
-  $('#a-close').onclick = closeMonth;
+  if ($('#a-close')) $('#a-close').onclick = closeMonth;
 }
 
 function renderAccountsLive(){
@@ -3261,6 +3501,7 @@ function setStatus(s){
 }
 
 async function closeMonth(){
+  if (isMgr()) return toast('只有老板可以 Close Month');
   const m = acc.month;
   if (blockIfBad('#tab-accounts')) return;
   if (!db.months[m]) return dialog({title: `还不能 Close ${monthLabel(m)}`, html: `<p>${monthLabel(m)} 的薪资还没保存。请先到「每月薪资」保存，再回来 Close。</p>`, ok: '知道了', cancel: null});
@@ -3298,6 +3539,7 @@ async function closeMonth(){
 }
 
 async function reopenMonth(){
+  if (isMgr()) return toast('只有老板可以 Reopen Month');
   const m = acc.month; const rec = db.accounts[m];
   const reason = await dialog({title: `Reopen ${monthLabel(m)}`, ok: 'Reopen Month', input: true, html:
     `<p>Reopen 后，月账和这个月的薪资可以再修改。现在的版本会保留在「Closing 记录」里，随时可以查看。</p>
@@ -3421,7 +3663,7 @@ function renderOverview(){
   const cur = win[win.length - 1], prev = win.length > 1 ? win[win.length - 2] : null;
   const r = cur.r, as = accAssets(ovMonth);
   const pr = savedPayroll(ovMonth);
-  const payCost = pr ? pr.rows.reduce((a, x) => a + x.p.gross + x.p.epfEr + x.p.socsoEr + x.p.eisEr, 0) : 0;
+  const payCost = pr ? pr.rows.reduce((a, x) => a + x.p.gross - (x.p.late || 0) - (x.p.early || 0) - (x.p.unpaid || 0) - (x.p.cut || 0) + x.p.epfEr + x.p.socsoEr + x.p.eisEr, 0) : 0;      // 跟月账的薪资支出一样（扣掉迟到、早退、无薪假）
   const delta = prev ? cur.net - prev.net : null;
   const pct = prev && prev.net !== 0 ? delta / Math.abs(prev.net) * 100 : null;
   const sp = [{c:'sim', l:'赛车模拟器 + PS5', v:r.sales.sim}, {c:'retail', l:'TCG卡牌 + 烟 + 饮料', v:r.sales.retail}];
@@ -3431,7 +3673,7 @@ function renderOverview(){
   const ex = k => (r.expenses.find(x => x.key === k) || {}).amount || 0, asv = k => as && as.filled ? rm(as[k]) : '—';
 
   box.innerHTML = `
-    ${late === null || late > 31 ? `<div class="notice ${cloudOn ? 'info' : 'warn'}" id="ov-bk"><span>${late === null ? '还没下载过备份。' : `上次下载备份是 ${late} 天前。`}${cloudOn ? '资料存在云端，每天自动备份。建议每个月也下载一份放在电脑里。' : '资料只存在这台电脑的浏览器里，建议现在下载一次。'}</span><button class="btn sm" onclick="go('backup')">去备份</button></div>` : ''}
+    ${!isMgr() && (late === null || late > 31) ? `<div class="notice ${cloudOn ? 'info' : 'warn'}" id="ov-bk"><span>${late === null ? '还没下载过备份。' : `上次下载备份是 ${late} 天前。`}${cloudOn ? '资料存在云端，每天自动备份。建议每个月也下载一份放在电脑里。' : '资料只存在这台电脑的浏览器里，建议现在下载一次。'}</span><button class="btn sm" onclick="go('backup')">去备份</button></div>` : ''}
     <div class="panel strip"><b>${monthLabel(ovMonth)}进度</b>${payBadge(!!db.months[ovMonth], '薪资：')}<span class="bdg ${st.c}">月账：${STATUS[cur.status]}</span>
       <span class="hint">${cur.status === 'pending' && db.accounts[ovMonth].pendingNote ? `等待：${esc(db.accounts[ovMonth].pendingNote)}` : left ? `还有 ${left} 项需要完成` : '全部完成'}</span></div>
     <div class="g2">
@@ -3516,7 +3758,9 @@ function ovLeavePanel(){
     const ms = []; let unpaid = 0;
     for (let p = Calc.leaveSince(e, upto); p <= upto; p = shiftMonth(p, 1)){
       const mo = db.months[p]; const row = mo && mo.attendance && mo.attendance.rows && mo.attendance.rows[e.id];
+      const pre = !row && priorOf(e.id, p);
       if (row) ms.push({ym: p, events: row.sum.leaveEvents || [], encashDays: mo.entries && mo.entries[e.id] ? mo.entries[e.id].encashDays : 0});
+      else if (pre) ms.push({ym: p, events: pre.ev || [], encashDays: pre.enc || 0});
     }
     months.forEach(p => {
       const pr = savedPayroll(p); const r = pr && pr.rows.find(x => x.emp.id === e.id); if (r) unpaid += Number(r.p.unpaidDays) || 0;
@@ -3578,6 +3822,7 @@ function renderStaff(){
   const act = all.filter(e => e.active !== false), full = act.filter(e => Calc.employmentOf(e) === 'full').length, kpi = (l, v, s) => `<div class="panel kpi"><span>${l}</span><b>${v}</b><small>${s}</small></div>`;
   $('#s-kpi').innerHTML = kpi('在职员工', act.length, esc(db.settings.company.branch || '')) + kpi('全职', full, 'Full-time') + kpi('兼职', act.length - full, 'Part-time');
   const list = all.filter(e => staffFilter === 'all' || (staffFilter === 'active') === (e.active !== false));
+  renderSync();
   const box = $('#s-list');
   if (!list.length){
     box.innerHTML = `<div class="empty">${all.length ? '这里没有员工。' : '还没有员工。可以按「新增员工」，或到「备份」读取员工资料文件。'}</div>`; return;
@@ -3592,7 +3837,7 @@ function renderStaff(){
       <td data-l="底薪 / 时薪"><div><b>${e.payType === 'hourly' ? rm(e.hourlyRate) + ' / 小时' : rm(e.basic)}</b><div class="sub">${can(e)}${Number(e.otRate) > 0 ? '<br>加班 ' + rm(e.otRate) + ' / 次' : ''}</div></div></td>
       <td data-l="银行"><div>${esc(e.bank || '—')}<div class="sub nw">${esc(e.acc || '')}</div></div></td>
       <td data-l="EPF + SOCSO + EIS"><button class="switch${e.statutory !== false ? ' on' : ''}" data-stat="${e.id}" aria-pressed="${e.statutory !== false}">${e.statutory !== false ? '✓ 有扣' : '不扣'}</button></td>
-      <td data-l="状态"><button class="switch${e.active !== false ? ' on' : ''}" data-act="${e.id}" aria-pressed="${e.active !== false}">${e.active !== false ? '在职' : '已离职'}</button></td>
+      <td data-l="状态">${e.moved ? `<span class="hint" style="white-space:normal">已搬去 ${esc(titleBr(e.moved.to))}<br>${esc(monthLabel(e.moved.from))}起</span>` : ''}<button${e.moved ? ' hidden' : ''} class="switch${e.active !== false ? ' on' : ''}" data-act="${e.id}" aria-pressed="${e.active !== false}">${e.active !== false ? '在职' : '已离职'}</button></td>
       <td class="acts"><div class="toolbar"><button class="btn sm" data-edit="${e.id}">修改</button></div></td>
     </tr>`).join('') + '</tbody></table>';
   box.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openDrawer(b.dataset.edit));
@@ -3600,10 +3845,27 @@ function renderStaff(){
     const e = db.employees.find(x => x.id === b.dataset.stat); e.statutory = e.statutory === false; persist(`${e.name}：EPF/SOCSO/EIS ${e.statutory !== false ? '扣' : '不扣'}`); renderStaff();
     toast(`${e.name}：${e.statutory ? '开始扣' : '不扣'} EPF / SOCSO / EIS`);
   });
-  box.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
-    const e = db.employees.find(x => x.id === b.dataset.act); e.active = e.active === false; persist(`${e.name}：${e.active !== false ? '在职' : '已离职'}`); renderStaff();
-    toast(`${e.name}：${e.active ? '在职' : '已离职'}`);
+  box.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+    const e = db.employees.find(x => x.id === b.dataset.act), off = e.active !== false, last = e.last || (e.notice || {}).last || '';
+    if (off && !last){ openDrawer(e.id); $('#f-active').value = '0'; $('#f-last').focus(); return toast('请填最后一天（薪水算到那天），再按「保存员工」'); }
+    if (off && last > todayIso()) return toast(`最后一天是 ${last}，还没到。现在不用改，薪水会自动算到那天；过了那天再改成已离职`);
+    const n = {...structuredClone(e), active: !off}; if (off) n.last = last; else delete n.last; b.disabled = true;
+    const x = await syncOut(n); if (x.error){ b.disabled = false; return toast(x.error); }
+    const i = db.employees.findIndex(y => y.id === n.id); if (i < 0) return; db.employees[i] = n;
+    persist(`${n.name}：${n.active ? '在职' : `已离职，最后一天 ${last}`}`); renderStaff();
+    toast(`${n.name}：${n.active ? '在职' : '已离职'}${syncText(x)}`);
   });
+}
+const syncText = x => x.offline ? '（连不上网络，打卡 App 会晚一点自动跟上）' : '';
+// 跟打卡 App 同步：对不上的、App 有但不算薪水的
+function renderSync(){
+  const box = $('#s-sync'), no = punchList ? (db.meta.noPay || []).map(id => punchList.find(s => s.id === id)).filter(s => s && s.active && s.branch === cloud.branch) : [];
+  const miss = db.employees.filter(e => e.active !== false && e.fresh && (e.payType === 'hourly' ? !(Number(e.hourlyRate) > 0) : !(Number(e.basic) > 0) || (!e.joined && !Calc.isDigitalMarketing(e)))).map(e => e.name);
+  box.innerHTML = (miss.length ? `<div class="notice bad"><span>打卡 App 新加的员工，还没填底薪 / 时薪等资料：${miss.map(esc).join('、')}。按「修改」填好，薪资才能保存。</span></div>` : '')
+    + (punchList ? syncNotes : []).map(t => `<div class="notice warn"><span>${esc(t)}</span></div>`).join('')
+    + no.map(s => `<div class="notice info"><span>${esc(s.name)} 在打卡 App 有，这里没有算薪水。</span><button class="btn sm" data-pay="${s.id}">放进薪资</button></div>`).join('');
+  box.querySelectorAll('[data-pay]').forEach(b => b.onclick = async () => { b.disabled = true; const id = Number(b.dataset.pay); db.meta.noPay = db.meta.noPay.filter(x => x !== id); const n = await pullStaff();
+    if (n === null || !db.employees.some(e => e.punch && e.punch.id === id)){ if (!db.meta.noPay.includes(id)) db.meta.noPay.push(id); toast('连不上网络，请再试一次'); } renderStaff(); });
 }
 
 const chipVal = id => $(id).getAttribute('aria-pressed') === 'true';
@@ -3615,6 +3877,22 @@ function syncForm(){
 }
 $('#f-payType').onchange = () => { if ($('#f-payType').value === 'hourly') $('#f-employment').value = 'part'; syncForm(); }; $('#f-statutory').onchange = syncForm;
 
+// 换全职 / 兼职 → 问从哪个月开始；转正日期一填 → 抽成、津贴、全勤、EPF 自动打开（老板 2026-12-27）
+const formKind = () => $('#f-payType').value + '/' + $('#f-employment').value, typePast = e => e && (e.past || []).filter(x => x.why === 'type').pop();
+let formStart = '', autoConfirm = false;
+function syncFrom(){
+  const e = editingId && db.employees.find(x => x.id === editingId), x = typePast(e), chg = !!e && formKind() !== formStart, show = chg || !!(x && x.until >= shiftMonth(ym(new Date()), -2));
+  $('#f-frombox').hidden = !show; if (show && !$('#f-from').value) $('#f-from').value = chg || !x ? ym(new Date()) : x.until;
+}
+['#f-payType', '#f-employment'].forEach(id => $(id).addEventListener('change', syncFrom));
+$('#f-confirmed').addEventListener('change', () => {
+  const e = editingId && db.employees.find(x => x.id === editingId), had = !!(e && e.confirmed), now = !!$('#f-confirmed').value; if (!e || had || $('#f-payType').value === 'hourly' || $('#f-employment').value !== 'full') return;
+  if (now === autoConfirm) return; autoConfirm = now;
+  const el = now ? ALL_ON() : e.eligible || ALL_OFF();
+  $('#f-elComm').setAttribute('aria-pressed', !!el.commission); $('#f-elAllow').setAttribute('aria-pressed', !!el.allowance); $('#f-elAtt').setAttribute('aria-pressed', !!el.attendance);
+  $('#f-statutory').value = now || e.statutory !== false ? '1' : '0'; syncForm();
+  if (now) toast(`转正：已自动打开抽成、津贴、全勤、EPF / SOCSO / EIS，从 ${monthLabel($('#f-confirmed').value.slice(0, 7))}起算`);
+});
 function openDrawer(id){
   editingId = id;
   const e = id ? db.employees.find(x => x.id === id)
@@ -3628,6 +3906,9 @@ function openDrawer(id){
   const el = e.eligible || {commission:true, allowance:true, attendance:true};
   $('#f-elComm').setAttribute('aria-pressed', !!el.commission); $('#f-elAllow').setAttribute('aria-pressed', !!el.allowance); $('#f-elAtt').setAttribute('aria-pressed', !!el.attendance);
   $('#f-delete').hidden = !id;
+  formStart = formKind(); autoConfirm = false; $('#f-from').value = ''; syncFrom();
+  const many = cloudOn && cloud.books.length > 1; $('#f-branch').hidden = many; $('#f-brsel').hidden = !many;
+  if (many){ $('#f-brsel').innerHTML = cloud.books.map(b => `<option value="${esc(b.branch)}">${esc(titleBr(b.branch))}</option>`).join(''); $('#f-brsel').value = e.moved ? e.moved.to : cloud.branch; $('#f-brsel').disabled = !e.punch || !!e.moved || e.active === false || isViewer() || isMgr(); }
   syncForm(); $('#drawer').hidden = false; $('#f-name').focus();
 }
 function closeDrawer(){ $('#drawer').hidden = true; }
@@ -3636,8 +3917,8 @@ $('#f-cancel').onclick = closeDrawer;
 $('#drawer').onclick = e => { if (e.target.id === 'drawer') closeDrawer(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape'){ if (!$('#drawer').hidden) closeDrawer(); else if (!$('#modal').hidden) $('#modal').hidden = true; } });
 
-$('#s-form').onsubmit = ev => {
-  ev.preventDefault();
+$('#s-form').onsubmit = async ev => {
+  ev.preventDefault(); const btn = $('#s-form [type=submit]'); if (btn.disabled) return;
   if (blockIfBad('#s-form')) return;
   const v = id => $(id).value.trim();
   const hourly = v('#f-payType') === 'hourly';
@@ -3651,16 +3932,42 @@ $('#s-form').onsubmit = ev => {
     otRate: Math.max(0, Number(v('#f-ot')) || 0), statutory: v('#f-statutory') === '1', lindung: v('#f-lindung') === '1', active: v('#f-active') === '1',
     eligible:{commission:chipVal('#f-elComm'), allowance:chipVal('#f-elAllow'), attendance:chipVal('#f-elAtt')}};
   const before = editingId ? db.employees.find(x => x.id === editingId) : null;
+  const wasOn = !before || before.active !== false, moved = !!(before && before.moved);
+  if (moved) data.active = false;
+  else if (!data.active && wasOn && !lastDay) return toast('请填最后一天（薪水算到那天）'), $('#f-last').focus();
+  else if (!data.active && lastDay > todayIso()) return toast('最后一天还没到，先选「在职」就好，薪水会自动算到那天；过了那天再改成已离职'), $('#f-active').focus();
   // 跟 notice period 一样的不另外存（以后在 App 改了日期，这里会跟着改）
   if (lastDay !== ((before && before.notice && before.notice.last) || '')) data.last = lastDay; else if (before && before.last) data.last = '';
-  const what = before ? staffDiff(before, data) : '';
-  if (editingId) Object.assign(before, data);
-  else db.employees.push({id:uid(), ...data});
-  persist(before ? `修改员工 ${data.name}${what ? '：' + what : ''}` : `新增员工 ${data.name}`); closeDrawer(); renderStaff(); toast(editingId ? `已保存 ${data.name}` : `已新增 ${data.name}`);
+  if (data.active && !wasOn && before && !(lastDay > todayIso())) data.last = '';      // 改回在职
+  const what = before ? staffDiff(before, data) : '', n = before ? structuredClone(before) : {id:uid()}, from = v('#f-from');
+  // 转正、换全职 / 兼职：之前还没保存的月份照旧的算
+  if (before){
+    if (formKind() !== formStart) keepPast(n, from || ym(new Date()), 'type', TYPE_KEYS);
+    else {
+      const x = typePast(n); if (x && from && !$('#f-frombox').hidden) x.until = from;
+      if (!hourly && data.employment === 'full'){
+        if (!before.confirmed && data.confirmed) keepPast(n, monthOf(data.confirmed), 'confirm', ['eligible', 'statutory']);
+        else if (before.confirmed && data.confirmed && before.confirmed !== data.confirmed) confirmMove(n, data.confirmed);
+        else if (before.confirmed && !data.confirmed) n.past = (n.past || []).filter(p => p.why !== 'confirm');
+      }
+    }
+  }
+  Object.assign(n, data);
+  const go2 = !$('#f-brsel').hidden && !$('#f-brsel').disabled && $('#f-brsel').value !== cloud.branch ? $('#f-brsel').value : '';
+  if (go2 && !confirm(`${n.name} 从 ${monthLabel(ym(new Date()))}起搬去 ${titleBr(go2)} 算薪水？\n\n${monthLabel(shiftMonth(ym(new Date()), -1))}（含）以前的还是在这里算。打卡 App 也会一起换。`)) return;
+  if (go2 && !punchList) return toast('连不上打卡 App，现在换不了分行，请检查网络再试');
+  btn.disabled = true; const x = await syncOut(n, go2); btn.disabled = false;
+  if (x.error || (go2 && x.offline)) return toast(x.error || '连不上网络，没有换分行，请再试一次');
+  const i = db.employees.findIndex(y => y.id === n.id);
+  if (i >= 0) db.employees[i] = n; else db.employees.push(n);
+  persist((before ? `修改员工 ${n.name}${what ? '：' + what : ''}` : `新增员工 ${n.name}`) + (go2 ? `；搬去 ${titleBr(go2)}` : '')); closeDrawer(); renderStaff();
+  toast((go2 ? `${n.name} 已搬去 ${titleBr(go2)}` : before ? `已保存 ${n.name}` : `已新增 ${n.name}`) + (x.added ? '，打卡 App 也加了。请到打卡 App 的 Staff 填电话，员工才能登入' : syncText(x)));
 };
 $('#f-delete').onclick = () => {
   const e = db.employees.find(x => x.id === editingId);
-  if (!confirm(`确定删除 ${e.name}？\n\n员工离职的话，建议把状态改成「已离职」就好。已保存月份的记录不受影响。`)) return;
+  const inApp = e.punch && !e.moved && punchList && punchList.some(s => s.id === e.punch.id && s.active);
+  if (!confirm(`确定删除 ${e.name}？\n\n员工离职的话，建议把状态改成「已离职」就好。已保存月份的记录不受影响。${inApp ? '\n\n打卡 App 的资料不会删掉，这个人还是可以打卡，只是这里不算薪水。' : ''}`)) return;
+  if (inApp) db.meta.noPay = [...new Set([...(db.meta.noPay || []), e.punch.id])];
   db.employees = db.employees.filter(x => x.id !== editingId); persist(`删除员工 ${e.name}`); closeDrawer(); renderStaff(); toast(`已删除 ${e.name}`);
 };
 
@@ -3708,6 +4015,7 @@ function renderSettings(){
   set('#sl-pct', s.stockLoss.companyPct); set('#sl-slots', s.stockLoss.slots); set('#sl-limit', s.stockLoss.limit ?? 2000);
   set('#c-branch', s.company.branch); set('#ac-internet', s.accounts.internet); set('#ac-rent', s.accounts.rent);
   set('#ac-rentNew', s.accounts.rentNew); set('#ac-rentNewFrom', s.accounts.rentNewFrom);
+  $('#c-mgr').hidden = !isMgr() || isViewer(); if (isMgr()) $$('#tab-settings input, #tab-settings select').forEach(i => { if (!i.id.startsWith('ac-')) i.disabled = true; });
 }
 // 分行门槛：画面上改的先放 ruleDraft，按「保存设定」才存
 let ruleDraft = {}, ruleBr = '';
@@ -3742,7 +4050,7 @@ async function addBranch(k){
   const r = await api('/rest/v1/rpc/payroll_add_branch', {method:'POST', body:{p_branch:k}});
   if (!r.ok || !r.json) return toast(r.status === 400 ? '分行名字不对（只能用英文字母和数字）' : '加不到，请检查网络再试');
   const l = await api('/rest/v1/payroll_state?select=id,branch,rev&order=id'); if (l.ok && l.json.length) cloud.books = l.json.map(b => ({id:b.id, branch:b.branch}));
-  $('#r-newbr').value = ''; renderBranches(); toast(`已加 ${titleBr(k)}，在选单可以切换过去`);
+  $('#r-newbr').value = ''; renderBranches(); toast(`已加 ${titleBr(k)}，在选单可以切换过去。打卡 App 也有了：请到店里，在 App 的 Settings 设定店的位置`);
 }
 $('#r-addbr').onclick = () => {
   const k = brKey($('#r-newbr').value);
@@ -3757,6 +4065,7 @@ $('#r-addbr').onclick = () => {
 $('#c-save').onclick = () => {
   if (blockIfBad('#tab-settings')) return;
   const n = sel => Number($(sel).value) || 0;
+  if (isMgr()){ db.settings.accounts = {rent:n('#ac-rent'), rentNew:n('#ac-rentNew'), rentNewFrom:$('#ac-rentNewFrom').value, internet:n('#ac-internet')}; persist('保存设定（租金、网络）'); return toast('已保存租金和网络'); }
   ruleDraft[ruleBr] = readRules();
   for (const k of Object.keys(ruleDraft)){ const e = ruleError(ruleDraft[k], k); if (e){ if (k !== ruleBr){ ruleBr = k; renderRuleBranches(); showRules(); } return toast(e); } }
   const here = brKey($('#c-branch').value), mine = ruleDraft[here] || ruleDraft[ruleBr];
@@ -3782,7 +4091,13 @@ function renderBackup(){
   backupState(cloudOn ? null : t);
   if (!cloudOn) return;
   $('#b-lede').textContent = '资料存在云端，每天自动备份。这里也可以下载一份放在电脑里（例如每个月出完薪水后）。';
-  $('#b-cloud').hidden = false; loadCloudBackups();
+  $('#b-cloud').hidden = false; loadCloudBackups(); $('#b-log').hidden = false; loadLog();
+}
+// 改动记录（audit_log，只能看）：这间分行的 + 登入
+async function loadLog(){
+  const box = $('#b-logList'), r = await api(`/rest/v1/audit_log?select=at,actor,action&category=in.(payroll,staff)&or=(branch.eq.${encodeURIComponent('"' + cloud.branch + '"')},branch.eq.)&order=id.desc&limit=100`);
+  if (!r.ok || !Array.isArray(r.json)){ box.textContent = '载入不到改动记录，请检查网络'; return; }
+  box.innerHTML = r.json.map(x => `<div class="bk-row"><div style="min-width:0"><b style="overflow-wrap:anywhere">${esc(x.action)}</b><span class="hint">${esc(when(x.at))} · ${esc(x.actor || '系统')}</span></div></div>`).join('') || '还没有';
 }
 // 备份状态（只是显示）：云端 = 最近一份每日备份；没用云端 = 上次下载
 function backupState(at, r){
