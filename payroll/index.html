@@ -1197,6 +1197,8 @@ const Calc = (() => {
     const gpBlank = gpRaw === undefined || gpRaw === null || gpRaw === '';
     const cost = gpBlank ? 0 : salesRetail - toSen(gpRaw);   // COST = TCG卡牌+烟+饮料 销售 − Gross Profit（没填 GP 先当 0）
     const water = items.water !== undefined ? items.water : items.tax;   // 旧资料的「税费」当水费
+    // 货损整笔 = 每月薪资填的「损失总额」，算支出；员工赔的那部分在收入 → 两个相减 = 公司真正亏的（老板 2026-12-27）
+    const lost = pay && pay.month ? toSen(pay.month.stockLoss) : 0;
     const income = [
       {...L('salesSim', '赛车模拟器 + PS5', salesSim, 'manual'), cat:'sim'},
       {...L('salesRetail', 'TCG卡牌 + 烟 + 饮料', salesRetail, 'manual'), cat:'retail'},
@@ -1218,6 +1220,7 @@ const Calc = (() => {
       L('socsoEisEr', 'SOCSO + EIS（公司部分）', sum(all, 'socsoEr') + sum(all, 'eisEr'), 'pay'),
       L('claimAds', '广告 Claim（Digital Marketing）', sum(dm, 'claim'), 'pay'),
       L('cost', 'COST（TCG卡牌 + 烟 + 饮料：销售 − Gross Profit）', cost, 'calc'),
+      ...(lost ? [L('stockLoss', '货损（损失总额）', lost, 'pay')] : []),
       L('claimShop', 'Claim Shop（店内杂货）', toSen(items.claimShop), 'manual'),
       L('other', '其他支出', toSen(items.other), 'manual')
     ];
@@ -1637,7 +1640,7 @@ const Calc = (() => {
     return {byMonth, used};
   }
 
-  const VERSION = '2027.01-8';   // 计算方式版本：（2027.01-8：迟到 / 早退按分钟、旷工、做满 7 天 ×1.5、货损照天数 + RM2,000、无薪假上限、辞职那年的假期上限；2027.01-7：做到一半入职 / 离职按在职天数算；2027.01-6：notice period 假期暂停；2027.01-5：津贴刚好到门槛也拿、每间分行自己的门槛、住院 MC、MC 每月累计）保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记；2027.01-4：补打卡第 4 次起每次罚 RM50）
+  const VERSION = '2027.01-9';   // 计算方式版本：（2027.01-9：月账支出加货损整笔；2027.01-8：迟到 / 早退按分钟、旷工、做满 7 天 ×1.5、货损照天数 + RM2,000、无薪假上限、辞职那年的假期上限；2027.01-7：做到一半入职 / 离职按在职天数算；2027.01-6：notice period 假期暂停；2027.01-5：津贴刚好到门槛也拿、每间分行自己的门槛、住院 MC、MC 每月累计）保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记；2027.01-4：补打卡第 4 次起每次罚 RM50）
   const FIX_FREE = 3, FIX_FINE = 50;   // 补打卡：每月 3 次免费，第 4 次起每次罚 RM50（老板直接补也算次数；被拒绝、App 问题的不算，老板 2026-12-27）
   return {VERSION, epf, socso, eis, commissionRate, allowance, payslip, assets, stockLossSplit, stockLossShare, month, RULE_FROM, CUT_DAYS, noticeCap, employmentOf, isDigitalMarketing, rentFor, accounts,
     parseTable, parseCell, parseRoster, matchRoster, lateHalfHours, attendanceOf, htmlTableToTsv,
@@ -2900,7 +2903,7 @@ function renderAccountsAll(){
     `<div class="pl-group">固定支出</div>` +
     ['rent','electric','water','internet'].map(k => row(by(r.expenses, k), k === 'electric' || k === 'water' ? '每月填' : '')).join('') +
     `<div class="pl-group">从每月薪资带入</div>` +
-    ['wagesFull','wagesPart','epfEr','socsoEisEr','claimAds'].map(k => row(by(r.expenses, k))).join('') +
+    ['wagesFull','wagesPart','epfEr','socsoEisEr','claimAds','stockLoss'].map(k => by(r.expenses, k) ? row(by(r.expenses, k)) : '').join('') +
     `<div class="pl-foot" id="a-eeNote"></div>` +
     `<div class="pl-group">每月填写</div>` +
     row(by(r.expenses, 'cost')) + row(by(r.expenses, 'claimShop'), '每月填') + row(by(r.expenses, 'other'), '没有就留空') +
@@ -2998,6 +3001,8 @@ function renderAccountsLive(){
     if (miss.length) n.push(['info', `还没填${miss.join('、')}。`]);
     const noDate = [['cash','Cash on hand'],['stockOH','Stock on hand'],['bank','Bank Balance']].filter(([k]) => acc.items[k] !== undefined && acc.items[k] !== '' && !acc.items[k + 'Date']).map(x => x[1]);
     if (noDate.length) n.push(['info', `${noDate.join('、')} 还没标记填写日期。`]);
+    const lost = (r.expenses.find(x => x.key === 'stockLoss') || {}).amount || 0, paidBack = (r.income.find(x => x.key === 'stockLossStaff') || {}).amount || 0;
+    if (lost) n.push(['info', `货损 ${rm(lost)} 已经自动算进支出，员工分担的 ${rm(paidBack)} 算收入，公司亏 ${rm(Math.round((lost - paidBack) * 100) / 100)}。不用再填进「其他支出」，不然会算两次。`]);
     if (r.otherClaims.length) n.push(['warn', `每月薪资里还有其他员工的报销（${r.otherClaims.map(c => esc(c.name) + ' ' + rm(c.amount)).join('，')}），没有算进广告 Claim。如果是店内杂货，请加进 Claim Shop（已经在打卡 App claim 过的不要再加，会算两次）。`]);
     const c = acc.claims;
     if (c === null) n.push(['warn', '读不到打卡 App 的 claim，Claim Shop 可能不是最新的。请检查网络，再重新打开这一页。']);
