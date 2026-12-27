@@ -6,13 +6,13 @@
 <title>薪资系统</title>
 <style>
   :root{
-    --paper:#F2F4F3; --surface:#FFFFFF; --ink:#18202B; --muted:#5F6B78; --faint:#8C96A1; --line:#DCE1E5;
-    --side:#1F2A36; --side-ink:#C9D2DB;
-    --go:#0B7A55; --go-soft:#E2F2EA; --go-ink:#075C40;
-    --amber:#C98A00; --amber-soft:#FFF4D1;
-    --stop:#B4381F; --stop-soft:#FBE9E4;
-    --num:"DIN Alternate","DIN Condensed","Bahnschrift","Roboto Condensed",-apple-system,sans-serif;
-    --r-s:6px; --r-m:10px;
+    --paper:#F4F3F0; --surface:#FFFFFF; --ink:#191817; --muted:#746F68; --faint:#746F68; --line:#E7E4DE;
+    --side:#0B0B0D;
+    --go:#FF8A00; --go-soft:#FFEFD9; --go-ink:#8C5100; --good:#16804B; --good-soft:#E6F3EA; --good-ink:#17663C;
+    --amber:#C98A00; --amber-soft:#FFF1D2;
+    --stop:#B83B29; --stop-soft:#FBECE8;
+    --num:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    --r-s:8px; --r-m:12px;
   }
   *{box-sizing:border-box}
   html,body{margin:0}
@@ -36,7 +36,7 @@
   .brsel select:disabled{opacity:.6}
   .side nav button[data-tab=all]{display:none} .on-all .side nav button{display:none} .on-all .side nav button[data-tab=all]{display:flex}
   .all-t{width:100%;border-collapse:collapse} .all-t th,.all-t td{white-space:nowrap} .all-t td:first-child,.all-t th:first-child{white-space:normal;min-width:150px}
-  .all-t .r{text-align:right} .all-t tr.sum td{font-weight:700;border-top:2px solid var(--line)} .all-t .neg{color:#B4381F} .all-t .sub td:first-child{padding-left:22px;color:var(--mute,#6B6459)}
+  .all-t .r{text-align:right} .all-t tr.sum td{font-weight:700;border-top:2px solid var(--line)} .all-t .neg{color:var(--stop)} .all-t .sub td:first-child{padding-left:22px;color:var(--muted)}
   .side nav button{background:none;border:0;text-align:left;padding:11px 12px;border-radius:8px;cursor:pointer;color:#BDB9B2;font-size:14px;font-weight:650;display:flex;gap:11px;align-items:center}
   .side nav button:hover{background:#1B1A1A}
   .side nav button[aria-current=page]{color:#17120B;background:linear-gradient(100deg,#FF8A00,#FFB13B)}
@@ -67,39 +67,39 @@
   body.viewonly #m-status{visibility:hidden}
   main{min-width:0;padding:28px 36px 120px;max-width:1180px}
   .page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
-  h1{font-size:24px;margin:0;font-weight:650;letter-spacing:.01em}
+  h1{font-size:27px;line-height:1.2;margin:0;font-weight:800;letter-spacing:-.4px}
   .lede{margin:4px 0 0;color:var(--muted)}
-  h2{font-size:16px;margin:0 0 2px;font-weight:600}
+  h2{font-size:15px;margin:0 0 2px;font-weight:800}
   .hint{color:var(--muted);font-size:12.5px;margin:0}
   [hidden]{display:none!important}
 
   /* ---------- controls ---------- */
-  .btn{border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:var(--r-s);cursor:pointer;white-space:nowrap}
-  .btn:hover{border-color:#B9C1C8}
-  .btn.primary{background:var(--go);border-color:var(--go);color:#fff;font-weight:600}
-  .btn.primary:hover{background:var(--go-ink)}
+  .btn{border:1px solid #D9D6D0;background:var(--surface);padding:8px 14px;border-radius:var(--r-s);cursor:pointer;white-space:nowrap;font-size:13px;font-weight:750;color:#222}
+  .btn:hover{border-color:#B5AFA6}
+  .btn.primary{background:#FF8A00;border-color:#FF8A00;color:#17120B}
+  .btn.primary:hover{background:#FFA02E}
   .btn.danger{color:var(--stop);border-color:#EBC3B8}
   .btn.ghost{border-color:transparent;background:none;color:var(--muted)}
-  .btn.sm{padding:5px 10px;font-size:13px}
+  .btn.sm{padding:5px 10px;font-size:12px}
   .field{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted)}
-  .field input,.field select{padding:8px 10px;border:1px solid #CBD2D8;border-radius:var(--r-s);background:#fff;color:var(--ink);min-width:0;width:100%}
+  .field input,.field select{padding:8px 10px;border:1px solid #DCD8D1;border-radius:var(--r-s);background:#fff;color:var(--ink);min-width:0;width:100%}
   .field input:focus,.field select:focus{border-color:var(--go);outline:none;box-shadow:0 0 0 3px var(--go-soft)}
   .money{position:relative}
   .money::before{content:"RM";position:absolute;left:10px;bottom:9px;color:var(--faint);font-size:13px;pointer-events:none}
   .money input{padding-left:36px;font-family:var(--num);font-size:15px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px 18px}
-  .chip{border:1px solid #CBD2D8;background:#fff;border-radius:99px;padding:6px 14px;cursor:pointer;color:var(--muted)}
-  .chip[aria-pressed=true]{background:var(--go-soft);border-color:#8CCCB0;color:var(--go-ink);font-weight:600}
+  .chip{border:1px solid #DCD8D1;background:#fff;border-radius:99px;padding:6px 14px;cursor:pointer;color:var(--muted)}
+  .chip[aria-pressed=true]{background:var(--go-soft);border-color:#F0C28A;color:var(--go-ink);font-weight:600}
   .chip[aria-pressed=true]::before{content:"✓ "}
-  .switch{border:1px solid #CBD2D8;background:#F6F7F8;border-radius:99px;padding:5px 12px;cursor:pointer;font-size:13px;color:var(--muted);min-width:96px}
-  .switch.on{background:var(--go-soft);border-color:#8CCCB0;color:var(--go-ink);font-weight:600}
+  .switch{border:1px solid #DCD8D1;background:#F8F7F5;border-radius:99px;padding:5px 12px;cursor:pointer;font-size:13px;color:var(--muted);min-width:96px}
+  .switch.on{background:var(--good-soft);border-color:#A9D3B8;color:var(--good-ink);font-weight:700}
   .seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-s);overflow:hidden;background:#fff}
   .seg button{border:0;background:none;padding:6px 14px;cursor:pointer;color:var(--muted)}
   .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
 
   /* ---------- month picker ---------- */
   .picker{display:flex;align-items:center;gap:6px}
-  .picker input{border:1px solid #CBD2D8;border-radius:var(--r-s);padding:7px 10px;background:#fff}
+  .picker input{border:1px solid #DCD8D1;border-radius:var(--r-s);padding:7px 10px;background:#fff}
   .picker .btn{padding:7px 11px}
 
   /* ---------- steps (每月薪资是真的顺序) ---------- */
@@ -120,59 +120,59 @@
   .who b{display:block;font-weight:600}
   .who span{font-size:12.5px;color:var(--muted)}
   .ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  .stepper{display:inline-flex;align-items:center;border:1px solid #CBD2D8;border-radius:var(--r-s);overflow:hidden;background:#fff}
+  .stepper{display:inline-flex;align-items:center;border:1px solid #DCD8D1;border-radius:var(--r-s);overflow:hidden;background:#fff}
   .stepper span{padding:0 8px 0 10px;color:var(--muted);font-size:13px}
-  .stepper button{border:0;border-left:1px solid var(--line);background:#F6F7F8;width:30px;height:32px;cursor:pointer;font-size:16px}
+  .stepper button{border:0;border-left:1px solid var(--line);background:#F8F7F5;width:30px;height:32px;cursor:pointer;font-size:16px}
   .stepper input{border:0;width:42px;text-align:center;font-family:var(--num);font-size:15px;height:32px;-moz-appearance:textfield}
   .stepper input::-webkit-inner-spin-button{-webkit-appearance:none}
   .hours{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
-  .hours input{width:84px;padding:6px 8px;border:1px solid #CBD2D8;border-radius:var(--r-s);font-family:var(--num);font-size:15px}
+  .hours input{width:84px;padding:6px 8px;border:1px solid #DCD8D1;border-radius:var(--r-s);font-family:var(--num);font-size:15px}
   .linkbtn{border:0;background:none;color:var(--go-ink);cursor:pointer;padding:4px 2px;font-size:13px;text-decoration:underline;text-underline-offset:3px}
   .net{text-align:right}
   .net span{display:block;font-size:12px;color:var(--muted)}
   .net b{font-family:var(--num);font-size:20px;font-weight:600}
   .net b.neg{color:var(--stop)}
-  .more{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;background:#F8F9F9;border:1px solid var(--line);border-radius:var(--r-s);padding:12px 14px}
+  .more{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;background:#F8F7F5;border:1px solid var(--line);border-radius:var(--r-s);padding:12px 14px}
   .more .pair{display:grid;grid-template-columns:110px 1fr;gap:6px}
-  .more .pair input{padding:6px 8px;border:1px solid #CBD2D8;border-radius:var(--r-s);min-width:0;width:100%}
+  .more .pair input{padding:6px 8px;border:1px solid #DCD8D1;border-radius:var(--r-s);min-width:0;width:100%}
   .more .pair input[type=number]{font-family:var(--num);font-size:14px}
   .more .lbl{grid-column:1/-1;font-size:12.5px;color:var(--muted)}
   .more .pair .calc{align-self:center;font-size:12.5px;color:var(--muted)}
   .att{padding:14px 16px}
   .att-in{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .att-in textarea{padding:8px 10px;border:1px solid #CBD2D8;border-radius:var(--r-s);width:100%;font:inherit;font-size:13px;resize:vertical;color:var(--ink)}
+  .att-in textarea{padding:8px 10px;border:1px solid #DCD8D1;border-radius:var(--r-s);width:100%;font:inherit;font-size:13px;resize:vertical;color:var(--ink)}
   .att-btns{grid-column:1/-1;display:flex;gap:12px;align-items:center}
   #att-paste{margin-top:12px} #att-paste summary{cursor:pointer;padding:8px 0;color:var(--muted)} #att-when{display:block;margin-top:8px}
   #att-out table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
   #att-out th,#att-out td{text-align:left;padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}
   #att-out th{font-weight:600;color:var(--muted);font-size:12.5px}
-  #att-out .yes{color:var(--go)} #att-out .no, #ov-body .no{color:#7A2412}
+  #att-out .yes{color:var(--good)} #att-out .no, #ov-body .no{color:#7A2412}
   /* 表格不能超出画面：长的字换行，但「13日」这种不拆开 */
   #att-out{overflow-x:auto} #att-out th,#att-out td{white-space:normal;word-break:keep-all;overflow-wrap:break-word}
   #att-out .num{white-space:nowrap}
   #att-out .warnline{color:#6B4A00;min-width:150px}
   #att-out h3{font-size:14px;margin:18px 0 6px}
-  #att-out input.reason{padding:5px 8px;border:1px solid #CBD2D8;border-radius:var(--r-s);width:100%;font:inherit}
+  #att-out input.reason{padding:5px 8px;border:1px solid #DCD8D1;border-radius:var(--r-s);width:100%;font:inherit}
   #att-out input.reason.need{border-color:#B4381F;background:#FFF5F2}
 
   /* ---------- 核对 ---------- */
   .totals{display:grid;grid-template-columns:1.4fr repeat(3,1fr);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden;background:var(--line);gap:1px;margin-bottom:14px}
   .totals div{background:var(--surface);padding:14px 18px}
   .totals span{display:block;font-size:12.5px;color:var(--muted)}
-  .totals b{font-family:var(--num);font-size:20px;font-weight:600}
+  .totals b{font-family:var(--num);font-size:20px;font-weight:750;font-variant-numeric:tabular-nums}
   .totals div:first-child{background:var(--ink);color:#fff}
-  .totals div:first-child span{color:#AEB9C4}
-  .totals div:first-child b{font-size:30px}
+  .totals div:first-child span{color:#D0CAC1}
+  .totals div:first-child b{font-size:29px;color:#FFB13B}
   table{width:100%;border-collapse:collapse}
   th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
-  th{font-size:12px;color:var(--muted);font-weight:500;background:#F8F9F9}
+  th{font-size:12px;color:var(--muted);font-weight:500;background:#F8F7F5}
   td.r,th.r{text-align:right}
   td.r{font-family:var(--num);font-variant-numeric:tabular-nums;font-size:14.5px}
   tbody tr.click{cursor:pointer}
-  tbody tr.click:hover td{background:#F8FAF9}
-  tfoot td{font-weight:600;background:#F8F9F9}
+  tbody tr.click:hover td{background:#FCFBF9}
+  tfoot td{font-weight:600;background:#F8F7F5}
   .scroll{overflow-x:auto}
-  .detail td{background:#FAFBFB;white-space:normal;padding:12px 16px}
+  .detail td{background:#FBFAF8;white-space:normal;padding:12px 16px}
   .breakdown{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:18px}
   .breakdown h4{margin:0 0 6px;font-size:12.5px;color:var(--muted);font-weight:500}
   .breakdown dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:3px 14px;font-size:13px}
@@ -185,11 +185,11 @@
   .notice{border-radius:var(--r-s);padding:10px 14px;margin-bottom:10px;font-size:13.5px;display:flex;gap:10px;align-items:flex-start}
   .notice.warn{background:var(--amber-soft);color:#6B4A00}
   .notice.bad{background:var(--stop-soft);color:#7A2412}
-  .notice.info{background:#E8EEF4;color:#2B3C4E}
-  .notice.lock{background:#1F2A36;color:#E6ECF2}
+  .notice.info{background:#EFEDE8;color:#4B463F}
+  .notice.lock{background:#191817;color:#F5F2EC}
   .notice.lock .btn{background:#fff;color:var(--ink)}
   input:disabled,select:disabled,button:disabled{cursor:not-allowed}
-  input:disabled{background:#F1F3F4!important;color:#5F6B78}
+  input:disabled{background:#F1EFEB!important;color:#746F68}
   .chip:disabled,.stepper button:disabled{opacity:.55}
   .btn:disabled{opacity:.55}
   .notice .btn{margin-left:auto}
@@ -198,24 +198,19 @@
   .actionbar{position:fixed;left:228px;right:0;bottom:0;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:12px 36px;display:flex;gap:10px;align-items:center;z-index:5}
   .status{display:flex;align-items:center;gap:8px;margin-right:auto;font-size:13.5px}
   .dot{width:9px;height:9px;border-radius:50%;background:var(--amber)}
-  .status.saved .dot{background:var(--go)}
+  .status.saved .dot{background:#22A15C}
+  .actionbar .btn.primary{background:#191817;border-color:#191817;color:#fff} .actionbar .btn.primary:hover{background:#3A3733}
   .menu{position:relative}
-  .menu-list{position:absolute;bottom:calc(100% + 6px);right:0;background:#fff;border:1px solid var(--line);border-radius:var(--r-s);box-shadow:0 8px 24px rgba(24,32,43,.12);padding:4px;min-width:190px}
+  .menu-list{position:absolute;bottom:calc(100% + 6px);right:0;background:#fff;border:1px solid var(--line);border-radius:var(--r-s);box-shadow:0 8px 24px rgba(20,16,10,.12);padding:4px;min-width:190px}
   .menu-list button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 12px;border-radius:4px;cursor:pointer}
   .menu-list button:hover{background:var(--paper)}
 
   /* ---------- 员工 ---------- */
-  .staff-row{display:grid;grid-template-columns:minmax(200px,1.4fr) 1fr 1fr auto auto auto;gap:14px;align-items:center;padding:13px 18px;border-top:1px solid var(--line)}
-  .staff-row:first-child{border-top:0}
-  .staff-row.left{opacity:.55}
-  .staff-row .pay{font-family:var(--num);font-size:15px}
-  .staff-row .sub{font-size:12.5px;color:var(--muted)}
-  .col-label{font-size:11.5px;color:var(--faint);display:block}
   .empty{padding:36px 20px;text-align:center;color:var(--muted)}
   .empty .btn{margin-top:10px}
 
   /* drawer */
-  .scrim{position:fixed;inset:0;background:rgba(24,32,43,.38);z-index:20;display:flex;justify-content:flex-end}
+  .scrim{position:fixed;inset:0;background:rgba(20,16,10,.38);z-index:20;display:flex;justify-content:flex-end}
   .drawer{width:min(560px,100%);height:100%;background:var(--surface);overflow:auto;padding:24px 26px 100px;box-shadow:-10px 0 30px rgba(0,0,0,.12)}
   .drawer fieldset{border:0;padding:0;margin:0 0 22px}
   .drawer legend{font-weight:600;margin-bottom:10px;font-size:14px}
@@ -224,19 +219,12 @@
   .checks{display:flex;gap:8px;flex-wrap:wrap}
   .drawer-foot{position:sticky;bottom:-100px;background:#fff;border-top:1px solid var(--line);padding:14px 0 0;display:flex;gap:8px}
 
-  /* settings */
-  .set-block{display:grid;grid-template-columns:240px 1fr;gap:24px;padding:22px 0;border-top:1px solid var(--line)}
-  .set-block:first-of-type{border-top:0;padding-top:0}
-  .tiers{display:grid;grid-template-columns:auto 140px auto 120px;gap:10px 10px;align-items:center;max-width:520px}
-  .tiers input{padding:7px 9px;border:1px solid #CBD2D8;border-radius:var(--r-s);font-family:var(--num);font-size:15px;width:100%}
-  .tiers span{color:var(--muted);font-size:13px}
-
   /* toast */
   #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:var(--r-s);font-size:14px;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:opacity .2s}
   #toast.hide{opacity:0;pointer-events:none}
 
   /* slips modal */
-  .modal{position:fixed;inset:0;background:rgba(24,32,43,.5);z-index:30;overflow:auto;padding:28px 12px}
+  .modal{position:fixed;inset:0;background:rgba(20,16,10,.5);z-index:30;overflow:auto;padding:28px 12px}
   .modal-bar{position:sticky;top:0;display:flex;gap:8px;justify-content:center;margin-bottom:16px}
   #printArea{display:none}
   .slip{background:#fff;color:#000;width:190mm;max-width:100%;margin:0 auto 10mm;padding:10mm 12mm;font-size:12px;font-family:-apple-system,"PingFang SC",sans-serif}
@@ -263,34 +251,34 @@
   .pl-cols{display:grid;grid-template-columns:1fr 1.25fr;gap:16px;margin-bottom:16px;align-items:start}
   .pl-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
   .pl-head b{font-family:var(--num);font-size:18px}
-  .pl-group{padding:10px 18px 4px;font-size:12.5px;color:var(--faint);background:#F8F9F9;border-bottom:1px solid var(--line)}
+  .pl-group{padding:10px 18px 4px;font-size:12.5px;color:var(--faint);background:#F8F7F5;border-bottom:1px solid var(--line)}
   .pl-row{display:grid;grid-template-columns:1fr 150px;gap:10px;align-items:center;padding:9px 18px;border-bottom:1px solid var(--line)}
   .pl-row:last-child{border-bottom:0}
   .pl-row .lbl small{display:block;font-size:12px;color:var(--faint)}
   .pl-row .amt{text-align:right;font-family:var(--num);font-size:15px}
-  .pl-row .money input{width:100%;padding:6px 10px 6px 36px;text-align:right;border:1px solid #CBD2D8;border-radius:var(--r-s);background:#fff;min-width:0}
+  .pl-row .money input{width:100%;padding:6px 10px 6px 36px;text-align:right;border:1px solid #DCD8D1;border-radius:var(--r-s);background:#fff;min-width:0}
   .pl-row .money input:focus{border-color:var(--go);outline:none;box-shadow:0 0 0 3px var(--go-soft)}
   .pl-row .money input::placeholder{font-family:-apple-system,"PingFang SC",sans-serif;font-size:12.5px}
   .pl-row .money::before{bottom:7px}
   .pl-row.note{grid-template-columns:1fr;padding-top:0}
-  .pl-row.note input{padding:6px 9px;border:1px solid #CBD2D8;border-radius:var(--r-s);width:100%}
+  .pl-row.note input{padding:6px 9px;border:1px solid #DCD8D1;border-radius:var(--r-s);width:100%}
   .tag{display:inline-block;font-size:11.5px;color:#2B5C8F;background:#E8F0F8;border-radius:4px;padding:0 6px;margin-left:6px;vertical-align:1px}
-  .pl-group.record-group{background:#FFF4D1;color:#6B4A00;border-top:2px dashed #E8C766}
+  .pl-group.record-group{background:#FFF1D2;color:#6B4A00;border-top:2px dashed #E8C766}
   .pl-row.record{background:#FFFBEB}
   .tag.rec{color:#6B4A00;background:#FDE8A8}
-  .pl-foot{padding:10px 18px;font-size:12.5px;color:var(--muted);background:#F8F9F9}
+  .pl-foot{padding:10px 18px;font-size:12.5px;color:var(--muted);background:#F8F7F5}
   .chart-panel{margin-bottom:16px}
   .asset-row{display:grid;grid-template-columns:1fr 230px 170px;gap:12px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line)}
   .asset-row .lbl small{display:block;font-size:12px;color:var(--faint)}
   .asset-row .date{display:flex;gap:6px;align-items:center}
-  .asset-row .date input,.asset-row .note{padding:6px 8px;border:1px solid #CBD2D8;border-radius:var(--r-s);background:#fff;min-width:0;width:100%}
+  .asset-row .date input,.asset-row .note{padding:6px 8px;border:1px solid #DCD8D1;border-radius:var(--r-s);background:#fff;min-width:0;width:100%}
   .asset-row .date input.blank{color:var(--faint)}
-  .asset-row .money input{width:100%;padding:6px 10px 6px 36px;text-align:right;border:1px solid #CBD2D8;border-radius:var(--r-s);background:#fff;min-width:0}
+  .asset-row .money input{width:100%;padding:6px 10px 6px 36px;text-align:right;border:1px solid #DCD8D1;border-radius:var(--r-s);background:#fff;min-width:0}
   .asset-row .money::before{bottom:7px}
   .asset-row .amt{text-align:right;font-family:var(--num);font-size:16px;font-weight:600}
-  .asset-row.total{background:#F8F9F9}
+  .asset-row.total{background:#F8F7F5}
   .asset-row.nav{background:var(--ink);color:#fff;border-bottom:0;border-radius:0 0 var(--r-m) var(--r-m)}
-  .asset-row.nav .lbl small{color:#AEB9C4}
+  .asset-row.nav .lbl small{color:#D0CAC1}
   .asset-row.nav .amt{font-size:24px}
   .asset-row.nav .amt.neg{color:#FF9B85}
   .chart-body{padding:14px 18px 18px;position:relative}
@@ -304,18 +292,18 @@
   .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
   .legend i.sq{height:10px;width:10px}
   .trend svg{width:100%;height:auto;display:block}
-  .trend text{font-size:11px;fill:#5F6B78;font-family:var(--num)}
-  .trend .cap{font-size:12px;fill:#5F6B78;font-family:-apple-system,"PingFang SC",sans-serif}
-  .tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:var(--r-s);box-shadow:0 6px 18px rgba(24,32,43,.14);padding:8px 12px;font-size:12.5px;min-width:170px;z-index:3}
+  .trend text{font-size:11px;fill:#746F68;font-family:var(--num)}
+  .trend .cap{font-size:12px;fill:#746F68;font-family:-apple-system,"PingFang SC",sans-serif}
+  .tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:var(--r-s);box-shadow:0 6px 18px rgba(20,16,10,.14);padding:8px 12px;font-size:12.5px;min-width:170px;z-index:3}
   .tip b{display:block;margin-bottom:4px}
   .tip div{display:flex;justify-content:space-between;gap:16px}
   .tip span.n{font-family:var(--num)}
 
   /* ---------- 状态 ---------- */
   .st{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;vertical-align:1px}
-  .st-draft{background:#EEF1F4;color:#4A5563}
-  .st-pending{background:#FFF4D1;color:#6B4A00}
-  .st-closed{background:#1F2A36;color:#fff}
+  .st-draft{background:#EFEEEB;color:#555}
+  .st-pending{background:#FFF1D2;color:#6B4A00}
+  .st-closed{background:#191817;color:#FFB13B}
   .st-reopen{background:#FBE9E4;color:#7A2412}
   .statusbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px 18px;margin-bottom:14px}
   .statusbar .sb-main{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
@@ -326,7 +314,7 @@
   .split-head span{color:var(--muted);font-size:13px}
   .split-head b{font-family:var(--num);font-size:18px}
   .split-bar{display:flex;gap:2px;height:16px;border-radius:4px;overflow:hidden;background:#fff}
-  .split-empty{height:16px;border-radius:4px;background:#F1F3F4;font-size:11.5px;color:var(--faint);padding-left:8px;line-height:16px}
+  .split-empty{height:16px;border-radius:4px;background:#F1EFEB;font-size:11.5px;color:var(--faint);padding-left:8px;line-height:16px}
   .split-legend{display:grid;gap:4px;margin-top:10px;font-size:13px}
   .split-legend div{display:grid;grid-template-columns:auto 1fr auto 56px;align-items:center;gap:6px}
   .split-legend i{margin-right:0}
@@ -334,111 +322,110 @@
   .split-legend small{color:var(--muted);text-align:right;font-family:var(--num)}
   .ver-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   .ver-grid td,.ver-grid th{padding:5px 8px;font-size:13px;white-space:normal}
-  /* ---------- 月账新画面（老板 2026-12-26，照 GR6-Monthly-Accounts-UIUX.html）：只管 #tab-accounts、#accbar，其他页面不受影响 ---------- */
-  body.on-acc{background:#F4F3F0}
-  body.on-acc main{max-width:1600px;width:100%;margin:0 auto;padding:25px 28px 110px}
-  #tab-accounts,#accbar,body.on-acc #dlg{--paper:#F4F3F0;--ink:#191817;--muted:#746F68;--faint:#746F68;--line:#E7E4DE;--go:#FF8A00;--go-soft:#FFEFD9;--go-ink:#16804B;--stop:#B83B29;
-    --r-s:8px;--r-m:12px;--num:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
-  #tab-accounts .btn,#accbar .btn,body.on-acc #dlg .btn{border-color:#D9D6D0;border-radius:8px;font-size:13px;font-weight:750;color:#222}
-  #tab-accounts .btn.sm{font-size:12px;padding:5px 9px}
-  #tab-accounts .btn.primary,body.on-acc #dlg .btn.primary{background:#FF8A00;border-color:#FF8A00;color:#17120B}
-  #tab-accounts .btn.primary:hover,body.on-acc #dlg .btn.primary:hover{background:#FFA02E}
+  /* ---------- 新画面（老板 2026-12-26 月账、2026-12-27 Overview / 员工 / 历史 / 设定 / 备份，照他给的两个 UIUX html）：
+     有 class="ui" 的 section 共用。每月薪资、全部分行没有设计图，只用上面 :root 的颜色和字体 ---------- */
+  body.on-ui main{max-width:1600px;width:100%;margin:0 auto;padding:25px 28px 110px}
+  #tab-accounts{--go-ink:#16804B}
+  section.ui .btn,#accbar .btn{border-color:#D9D6D0;border-radius:8px;font-size:13px;font-weight:750;color:#222}
+  section.ui .btn.sm{font-size:12px;padding:5px 9px}
+  section.ui .btn.primary{background:#FF8A00;border-color:#FF8A00;color:#17120B}
+  section.ui .btn.primary:hover{background:#FFA02E}
   #accbar .btn.primary{background:#191817;border-color:#191817;color:#fff}
   #accbar .btn.primary:hover{background:#3A3733} #accbar .btn:disabled{opacity:.45;cursor:default}
   #accbar{padding:12px 28px} #accbar .status.saved .dot{background:#22A15C}
-  #tab-accounts .page-head{margin-bottom:18px}
-  #tab-accounts .eyebrow{font-size:11px;letter-spacing:1.3px;color:#857E74;font-weight:800}
-  #tab-accounts h1{font-size:27px;line-height:1.2;margin:3px 0 4px;font-weight:800;letter-spacing:-.4px}
-  #tab-accounts .lede{font-size:13px;margin:0}
-  #tab-accounts .hint{font-size:12px}
-  #tab-accounts .a-ctl{display:flex;align-items:center;gap:8px}
-  #tab-accounts .a-branch{height:40px;display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 14px;font-weight:650}
-  #tab-accounts .picker{height:40px;gap:0;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 3px}
-  #tab-accounts .picker .btn{border:0;background:none;font-size:19px;font-weight:500;line-height:1;color:#555;width:36px;height:36px;padding:0}
-  #tab-accounts .picker .btn:hover{background:#F4F3F0}
-  #tab-accounts .a-mpick{position:relative;min-width:104px;text-align:center;font-weight:750;font-size:13px;padding:6px 4px;border-radius:6px}
-  #tab-accounts .a-mpick:focus-within{outline:2px solid #FF8A00}
-  #tab-accounts .a-mpick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0}
-  #tab-accounts .panel{border-radius:12px;box-shadow:0 3px 14px rgba(20,16,10,.045);overflow:hidden;margin-bottom:14px}
-  #tab-accounts .panel.scroll{overflow-x:auto}
-  #tab-accounts .statusbar{padding:11px 14px;gap:12px}
-  #tab-accounts .statusbar .sb-main{gap:10px}
-  #tab-accounts .seg{gap:3px;background:#F0EFEC;border:0;border-radius:8px;padding:3px}
-  #tab-accounts .seg button{font-size:12px;font-weight:750;color:#6E6962;padding:6px 10px;border-radius:6px}
-  #tab-accounts .seg button[aria-pressed=true]{background:#fff;color:#171717;box-shadow:0 1px 3px #0002}
-  #tab-accounts .st{padding:4px 10px;font-size:11px;font-weight:800}
-  #tab-accounts .st-draft{background:#EFEEEB;color:#555} #tab-accounts .st-closed{background:#191817;color:#FFB13B}
-  #tab-accounts .st-pending{background:#FFF1D2;color:#7A4B00}
-  #tab-accounts .notice{border-radius:10px;font-size:13px} #tab-accounts .notice.info{background:#EFEDE8;color:#4B463F}
-  #tab-accounts .notice.warn{background:#FFF1D2;color:#6B4300}
+  section.ui .page-head{margin-bottom:18px}
+  section.ui .eyebrow{font-size:11px;letter-spacing:1.3px;color:#857E74;font-weight:800}
+  section.ui h1{font-size:27px;line-height:1.2;margin:3px 0 4px;font-weight:800;letter-spacing:-.4px}
+  section.ui .lede{font-size:13px;margin:0}
+  section.ui .hint{font-size:12px}
+  section.ui .a-ctl{display:flex;align-items:center;gap:8px}
+  section.ui .a-branch{height:40px;display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 14px;font-weight:650}
+  section.ui .picker{height:40px;gap:0;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 3px}
+  section.ui .picker .btn{border:0;background:none;font-size:19px;font-weight:500;line-height:1;color:#555;width:36px;height:36px;padding:0}
+  section.ui .picker .btn:hover{background:#F4F3F0}
+  section.ui .a-mpick{position:relative;min-width:104px;text-align:center;font-weight:750;font-size:13px;padding:6px 4px;border-radius:6px}
+  section.ui .a-mpick:focus-within{outline:2px solid #FF8A00}
+  section.ui .a-mpick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0}
+  section.ui .panel{border-radius:12px;box-shadow:0 3px 14px rgba(20,16,10,.045);overflow:hidden;margin-bottom:14px}
+  section.ui .panel.scroll{overflow-x:auto}
+  section.ui .statusbar{padding:11px 14px;gap:12px}
+  section.ui .statusbar .sb-main{gap:10px}
+  section.ui .seg{gap:3px;background:#F0EFEC;border:0;border-radius:8px;padding:3px}
+  section.ui .seg button{font-size:12px;font-weight:750;color:#6E6962;padding:6px 10px;border-radius:6px}
+  section.ui .seg button[aria-pressed=true]{background:#fff;color:#171717;box-shadow:0 1px 3px #0002}
+  section.ui .st{padding:4px 10px;font-size:11px;font-weight:800}
+  section.ui .st-draft{background:#EFEEEB;color:#555} section.ui .st-closed{background:#191817;color:#FFB13B}
+  section.ui .st-pending{background:#FFF1D2;color:#7A4B00}
+  section.ui .notice{border-radius:10px;font-size:13px} section.ui .notice.info{background:#EFEDE8;color:#4B463F}
+  section.ui .notice.warn{background:#FFF1D2;color:#6B4300}
   /* 四个大数字 */
-  #tab-accounts .pl-hero{grid-template-columns:1.35fr 1fr 1fr .8fr;gap:0;background:#fff;margin-bottom:14px;box-shadow:0 3px 14px rgba(20,16,10,.045)}
-  #tab-accounts .pl-hero > div{padding:16px 18px;border-right:1px solid var(--line);background:none;min-width:0}
-  #tab-accounts .pl-hero > div:last-child{border-right:0}
-  #tab-accounts .pl-hero span{font-size:12px;color:#746F68;font-weight:400;margin-bottom:6px}
-  #tab-accounts .pl-hero b{display:block;font-size:22px;font-weight:750;letter-spacing:-.5px;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.25}
-  #tab-accounts .pl-hero small{display:block;font-size:11px;color:#746F68;margin-top:4px}
-  #tab-accounts .pl-hero .verdict{background:#171615}
-  #tab-accounts .pl-hero .verdict span,#tab-accounts .pl-hero .verdict small{color:#D0CAC1}
-  #tab-accounts .pl-hero .verdict b{font-size:29px;color:#FFB13B}
-  #tab-accounts .pl-hero .verdict.loss b{color:#FF9B85}
+  section.ui .pl-hero{grid-template-columns:1.35fr 1fr 1fr .8fr;gap:0;background:#fff;margin-bottom:14px;box-shadow:0 3px 14px rgba(20,16,10,.045)}
+  section.ui .pl-hero > div{padding:16px 18px;border-right:1px solid var(--line);background:none;min-width:0}
+  section.ui .pl-hero > div:last-child{border-right:0}
+  section.ui .pl-hero span{font-size:12px;color:#746F68;font-weight:400;margin-bottom:6px}
+  section.ui .pl-hero b{display:block;font-size:22px;font-weight:750;letter-spacing:-.5px;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.25}
+  section.ui .pl-hero small{display:block;font-size:11px;color:#746F68;margin-top:4px}
+  section.ui .pl-hero .verdict{background:#171615}
+  section.ui .pl-hero .verdict span,section.ui .pl-hero .verdict small{color:#D0CAC1}
+  section.ui .pl-hero .verdict b{font-size:29px;color:#FFB13B}
+  section.ui .pl-hero .verdict.loss b{color:#FF9B85}
   /* 卡片标题 */
-  #tab-accounts .pl-head{padding:14px 17px;border-bottom:1px solid #EFEDE9;align-items:center}
-  #tab-accounts .pl-head h2{white-space:nowrap;font-size:15px;font-weight:800;margin:0} #tab-accounts .pl-head b{font-size:15px;font-weight:750;font-variant-numeric:tabular-nums}
-  #tab-accounts .chart-body{padding:15px 17px}
+  section.ui .pl-head{padding:14px 17px;border-bottom:1px solid #EFEDE9;align-items:center}
+  section.ui .pl-head h2{white-space:nowrap;font-size:15px;font-weight:800;margin:0} section.ui .pl-head b{font-size:15px;font-weight:750;font-variant-numeric:tabular-nums}
+  section.ui .chart-body{padding:15px 17px}
   /* 销售与毛利 */
-  #tab-accounts .split-grid{gap:12px} #tab-accounts .split-grid > div{padding:14px 16px;border:1px solid var(--line);border-radius:9px;min-width:0}
-  #tab-accounts .split-head span{font-size:12px} #tab-accounts .split-head b{font-size:15px;font-weight:750}
-  #tab-accounts .split-bar{height:9px;border-radius:20px;gap:0;background:#EEECE8} #tab-accounts .split-empty{border-radius:20px;background:#EEECE8}
-  #tab-accounts .split-legend{font-size:12px;gap:6px;color:#5F5A54} #tab-accounts .split-legend b{color:#282522;font-weight:700} #tab-accounts .split-legend small{font-size:12px}
-  #tab-accounts .split-legend div{grid-template-columns:auto minmax(0,1fr) auto 46px}
+  section.ui .split-grid{gap:12px} section.ui .split-grid > div{padding:14px 16px;border:1px solid var(--line);border-radius:9px;min-width:0}
+  section.ui .split-head span{font-size:12px} section.ui .split-head b{font-size:15px;font-weight:750}
+  section.ui .split-bar{height:9px;border-radius:20px;gap:0;background:#EEECE8} section.ui .split-empty{border-radius:20px;background:#EEECE8}
+  section.ui .split-legend{font-size:12px;gap:6px;color:#5F5A54} section.ui .split-legend b{color:#282522;font-weight:700} section.ui .split-legend small{font-size:12px}
+  section.ui .split-legend div{grid-template-columns:auto minmax(0,1fr) auto 46px}
   /* 收入、支出 */
-  #tab-accounts .pl-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:0}
-  #tab-accounts .pl-group{padding:9px 15px;background:#F8F7F5;color:#7D756B;font-size:11px;font-weight:800;letter-spacing:.3px;border-bottom:1px solid #EFEDE9}
-  #tab-accounts .pl-row,#tab-accounts .asset-row{padding:10px 14px;border-bottom:1px solid #EFEDE9;gap:12px}
-  #tab-accounts .pl-row{grid-template-columns:minmax(0,1fr) minmax(125px,170px)}
-  #tab-accounts .pl-row.note{padding-top:10px}
-  #tab-accounts .lbl{font-size:13px;font-weight:650} #tab-accounts .lbl b{font-weight:750}
-  #tab-accounts .lbl small{font-size:11px;font-weight:400;color:#7D776F;margin-top:2px;line-height:1.4}
-  #tab-accounts .tag{font-size:11px;font-weight:700;color:#80500D;background:#FFF2DF}
-  #tab-accounts .amt{font-size:13px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
-  #tab-accounts .money{display:flex;border:1px solid #DCD8D1;border-radius:7px;overflow:hidden;background:#fff}
-  #tab-accounts .money::before{position:static;display:flex;align-items:center;padding:0 9px;background:#F6F5F2;color:#746F68;border-right:1px solid #E6E2DC;font-size:11px}
-  #tab-accounts .money input{border:0;border-radius:0;padding:8px 9px;text-align:right;font-size:14px;font-weight:700;color:#222;box-shadow:none;-moz-appearance:textfield;outline:none;font-variant-numeric:tabular-nums}
-  #tab-accounts .money input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-  #tab-accounts .money input::placeholder{font-size:12px;font-weight:500;color:#A29C93}
-  #tab-accounts .money:focus-within{border-color:#FF8A00;box-shadow:0 0 0 3px #FFEFD9}
-  #tab-accounts .money:has(input.invalid){border-color:var(--stop);box-shadow:0 0 0 3px #F6D3CA}
-  #tab-accounts .money:has(input:disabled){background:#F8F7F5} #tab-accounts .money input:disabled{background:none;color:#4B463F}
-  #tab-accounts .note input,#tab-accounts input.note,#tab-accounts .date input{border:1px solid #DCD8D1;border-radius:7px;padding:8px 9px;font-size:13px;width:100%;min-width:0;background:#fff}
-  #tab-accounts .note input:focus,#tab-accounts input.note:focus,#tab-accounts .date input:focus{border-color:#FF8A00;outline:none;box-shadow:0 0 0 3px #FFEFD9}
-  #tab-accounts .pl-foot{padding:9px 14px;background:#FBFAF8;color:#746D64;font-size:12px;border-bottom:1px solid #EFEDE9}
-  #tab-accounts .pl-row.sum{background:#FAF9F7} #tab-accounts .pl-row.sum .lbl{font-weight:800} #tab-accounts .pl-row.sum .amt{font-size:15px;font-weight:800}
-  #tab-accounts .pl-group.record-group{background:#FFF1D2;color:#7A4B00;border-top:0} #tab-accounts .pl-row.record{background:#FFFAF1} #tab-accounts .pl-row.record .lbl{color:#75521B}
+  section.ui .pl-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:0}
+  section.ui .pl-group{padding:9px 15px;background:#F8F7F5;color:#7D756B;font-size:11px;font-weight:800;letter-spacing:.3px;border-bottom:1px solid #EFEDE9}
+  section.ui .pl-row,section.ui .asset-row{padding:10px 14px;border-bottom:1px solid #EFEDE9;gap:12px}
+  section.ui .pl-row{grid-template-columns:minmax(0,1fr) minmax(125px,170px)}
+  section.ui .pl-row.note{padding-top:10px}
+  section.ui .lbl{font-size:13px;font-weight:650} section.ui .lbl b{font-weight:750}
+  section.ui .lbl small{font-size:11px;font-weight:400;color:#7D776F;margin-top:2px;line-height:1.4}
+  section.ui .tag{font-size:11px;font-weight:700;color:#80500D;background:#FFF2DF}
+  section.ui .amt{font-size:13px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+  section.ui .money{display:flex;border:1px solid #DCD8D1;border-radius:7px;overflow:hidden;background:#fff}
+  section.ui .money::before{position:static;display:flex;align-items:center;padding:0 9px;background:#F6F5F2;color:#746F68;border-right:1px solid #E6E2DC;font-size:11px}
+  section.ui .money input{border:0;border-radius:0;padding:8px 9px;text-align:right;font-size:14px;font-weight:700;color:#222;box-shadow:none;-moz-appearance:textfield;outline:none;font-variant-numeric:tabular-nums}
+  section.ui .money input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  section.ui .money input::placeholder{font-size:12px;font-weight:500;color:#A29C93}
+  section.ui .money:focus-within{border-color:#FF8A00;box-shadow:0 0 0 3px #FFEFD9}
+  section.ui .money:has(input.invalid){border-color:var(--stop);box-shadow:0 0 0 3px #F6D3CA}
+  section.ui .money:has(input:disabled){background:#F8F7F5} section.ui .money input:disabled{background:none;color:#4B463F}
+  section.ui .note input,section.ui input.note,section.ui .date input{border:1px solid #DCD8D1;border-radius:7px;padding:8px 9px;font-size:13px;width:100%;min-width:0;background:#fff}
+  section.ui .note input:focus,section.ui input.note:focus,section.ui .date input:focus{border-color:#FF8A00;outline:none;box-shadow:0 0 0 3px #FFEFD9}
+  section.ui .pl-foot{padding:9px 14px;background:#FBFAF8;color:#746D64;font-size:12px;border-bottom:1px solid #EFEDE9}
+  section.ui .pl-row.sum{background:#FAF9F7} section.ui .pl-row.sum .lbl{font-weight:800} section.ui .pl-row.sum .amt{font-size:15px;font-weight:800}
+  section.ui .pl-group.record-group{background:#FFF1D2;color:#7A4B00;border-top:0} section.ui .pl-row.record{background:#FFFAF1} section.ui .pl-row.record .lbl{color:#75521B}
   /* 资产 */
-  #tab-accounts .asset-row{grid-template-columns:minmax(0,1fr) 210px 170px}
-  #tab-accounts .asset-row .wide{grid-column:2/-1}
-  #tab-accounts .asset-row .amt{grid-column:3;font-size:15px}
-  #tab-accounts .asset-row.total{background:#FAF9F7}
-  #tab-accounts .asset-row.nav{background:#171615;border-radius:0} #tab-accounts .asset-row.nav .lbl,#tab-accounts .asset-row.nav .lbl small{color:#fff}
-  #tab-accounts .asset-row.nav .amt{font-size:21px;color:#FFB13B} #tab-accounts .asset-row.nav .amt.neg{color:#FF9B85}
+  section.ui .asset-row{grid-template-columns:minmax(0,1fr) 210px 170px}
+  section.ui .asset-row .wide{grid-column:2/-1}
+  section.ui .asset-row .amt{grid-column:3;font-size:15px}
+  section.ui .asset-row.total{background:#FAF9F7}
+  section.ui .asset-row.nav{background:#171615;border-radius:0} section.ui .asset-row.nav .lbl,section.ui .asset-row.nav .lbl small{color:#fff}
+  section.ui .asset-row.nav .amt{font-size:21px;color:#FFB13B} section.ui .asset-row.nav .amt.neg{color:#FF9B85}
   /* 图 */
-  #tab-accounts .bottom-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
-  #tab-accounts .where{grid-template-columns:minmax(110px,1.2fr) 2.4fr minmax(118px,.9fr);gap:11px 10px}
-  #tab-accounts .where .lbl{font-size:12px;font-weight:450} #tab-accounts .where .track{height:8px;background:#EFEDE9;border-radius:20px;overflow:hidden}
-  #tab-accounts .where .bar{height:100%;background:#FF8A00;border-radius:20px} #tab-accounts .where .val{font-size:12px;font-weight:700} #tab-accounts .where .val small{font-size:11px;font-weight:450}
-  #tab-accounts .nc{display:flex;gap:12px;align-items:stretch} #tab-accounts .nc-col{flex:1;min-width:0;text-align:center}
-  #tab-accounts .nc-plot{position:relative;height:120px;margin:18px auto 0;max-width:42px} #tab-accounts .nc.minus .nc-plot{margin-bottom:18px}
-  #tab-accounts .nc-plot i{position:absolute;left:0;right:0;background:#E7A03A;border-radius:5px 5px 0 0;min-height:2px} #tab-accounts .nc-plot i.neg{background:var(--stop);border-radius:0 0 5px 5px}
-  #tab-accounts .nc-col.unsaved i{opacity:.5} #tab-accounts .nc-plot b{position:absolute;left:-12px;right:-12px;font-size:11px;font-weight:700;color:#555;white-space:nowrap}
-  #tab-accounts .nc-col small{display:block;font-size:11px;color:#746F68;margin-top:5px} #tab-accounts .nc-col.cur small{color:var(--ink);font-weight:800}
-  #tab-accounts .legend{flex-wrap:wrap;gap:4px 12px;font-size:11px;margin-top:8px}
+  section.ui .bottom-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+  section.ui .where{grid-template-columns:minmax(110px,1.2fr) 2.4fr minmax(118px,.9fr);gap:11px 10px}
+  section.ui .where .lbl{font-size:12px;font-weight:450} section.ui .where .track{height:8px;background:#EFEDE9;border-radius:20px;overflow:hidden}
+  section.ui .where .bar{height:100%;background:#FF8A00;border-radius:20px} section.ui .where .val{font-size:12px;font-weight:700} section.ui .where .val small{font-size:11px;font-weight:450}
+  section.ui .nc{display:flex;gap:12px;align-items:stretch} section.ui .nc-col{flex:1;min-width:0;text-align:center}
+  section.ui .nc-plot{position:relative;height:120px;margin:18px auto 0;max-width:42px} section.ui .nc.minus .nc-plot{margin-bottom:18px}
+  section.ui .nc-plot i{position:absolute;left:0;right:0;background:#E7A03A;border-radius:5px 5px 0 0;min-height:2px} section.ui .nc-plot i.neg{background:var(--stop);border-radius:0 0 5px 5px}
+  section.ui .nc-col.unsaved i{opacity:.5} section.ui .nc-plot b{position:absolute;left:-12px;right:-12px;font-size:11px;font-weight:700;color:#555;white-space:nowrap}
+  section.ui .nc-col small{display:block;font-size:11px;color:#746F68;margin-top:5px} section.ui .nc-col.cur small{color:var(--ink);font-weight:800}
+  section.ui .legend{flex-wrap:wrap;gap:4px 12px;font-size:11px;margin-top:8px}
   /* 表格 */
-  #tab-accounts th{background:#F8F7F5;color:#746F68;font-size:11px;font-weight:700;padding:10px 12px} #tab-accounts td{font-size:13px;padding:11px 12px;border-bottom:0;border-top:1px solid #EFEDE9} #tab-accounts td.r{font-size:13px}
+  section.ui th{background:#F8F7F5;color:#746F68;font-size:11px;font-weight:700;padding:10px 12px} section.ui td{font-size:13px;padding:11px 12px;border-bottom:0;border-top:1px solid #EFEDE9} section.ui td.r{font-size:13px}
   @media (max-width:1050px){
-    body.on-acc main{padding:21px 17px 110px}
-    #tab-accounts .pl-hero b{font-size:18px} #tab-accounts .pl-hero .verdict b{font-size:24px}
-    #tab-accounts .pl-row{grid-template-columns:minmax(0,1fr) 135px}
+    body.on-ui main{padding:21px 17px 110px}
+    section.ui .pl-hero b{font-size:18px} section.ui .pl-hero .verdict b{font-size:24px}
+    section.ui .pl-row{grid-template-columns:minmax(0,1fr) 135px}
   }
 
   /* ---------- 对话框 ---------- */
@@ -448,36 +435,63 @@
   .dlg-box.wide{width:min(820px,100%)}
   .dlg-box h2{font-size:18px;margin-bottom:12px}
   .dlg-box p{margin:0}
-  .dlg-box textarea{padding:8px 10px;border:1px solid #CBD2D8;border-radius:var(--r-s);width:100%;font:inherit;resize:vertical}
+  .dlg-box textarea{padding:8px 10px;border:1px solid #DCD8D1;border-radius:var(--r-s);width:100%;font:inherit;resize:vertical}
   .dlg-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
-  /* ---------- Overview ---------- */
-  .ov-mlabel{min-width:110px;text-align:center;font-weight:600}
-  .ov-hero{background:#1F2A36;color:#fff;border-radius:var(--r-m);padding:20px 22px 12px;margin-bottom:16px}
-  .ov-hero-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start}
-  .ov-hero .ov-k{color:#AEB9C4}
-  .ov-k{display:block;font-size:13px;color:var(--muted)}
-  .ov-big{display:block;font-family:var(--num);font-size:40px;font-weight:600;line-height:1.15;margin:2px 0 4px}
-  .ov-delta{font-size:13px;color:#AEB9C4}
-  .ov-delta.up{color:#7FD8B0}
-  .ov-delta.down{color:#FF9B85}
-  .ov-st{display:flex;flex-direction:column;align-items:flex-end;gap:6px;font-size:12.5px;color:#C9D2DB}
-  .ov-hero .st-closed{background:#fff;color:#1F2A36}
-  .ov-chart{margin-top:6px}
-  .ov-chart svg{width:100%;height:auto;display:block}
-  .ov-chart .ov-val{font-size:11px;fill:#ddd;font-family:var(--num)}
-  .ov-chart .ov-val.cur{fill:#FAD117;font-weight:600;font-size:12px}
-  .ov-chart .ov-mon{font-size:11.5px;fill:#aaa}
-  .ov-foot{margin:2px 0 0;font-size:12px;color:#8FA0B1}
-  .ov-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
-  .ov-tile{padding:16px 18px;display:flex;flex-direction:column;gap:10px}
-  .ov-tile > b{font-family:var(--num);font-size:22px;font-weight:600}
-  .ov-tile .split-legend{margin-top:0}
-  .ov-tile .split-legend div{grid-template-columns:auto 1fr auto;font-size:12.5px}
-  .ov-tile .split-legend small{display:none}
-  .ov-dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:12.5px;color:var(--muted)}
-  .ov-dl dd{margin:0;text-align:right;font-family:var(--num);color:var(--ink)}
-
-  @media (max-width:1100px){ .ov-tiles{grid-template-columns:1fr 1fr} }
+  /* ---------- Overview / 员工 / 历史 / 设定 / 备份（设计图） ---------- */
+  .bdg{display:inline-flex;align-items:center;padding:4px 10px;border-radius:99px;font-size:11px;font-weight:800;white-space:nowrap;background:#EFEEEB;color:#555}
+  .bdg.green{background:var(--good-soft);color:var(--good-ink)} .bdg.amber{background:#FFF0D9;color:#8A4B00} .bdg.red{background:#FBECE8;color:#963A2B}
+  .prog{height:7px;min-width:110px;background:#EEECE8;border-radius:20px;overflow:hidden} .prog i{display:block;height:100%;background:#FF8A00;border-radius:20px}
+  .g2,.g3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px;align-items:stretch} .g3{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .strip{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:12px 15px} .strip > b{font-size:13px}
+  .ov-mlabel{min-width:104px;text-align:center;font-weight:750;font-size:13px}
+  .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi{padding:16px 18px;min-width:0} .kpis .kpi:nth-child(odd){border-right:1px solid var(--line)} .kpis .kpi:nth-child(n+3){border-top:1px solid var(--line)}
+  .kpi span{display:block;font-size:12px;color:var(--muted);margin-bottom:6px} .kpi small{display:block;font-size:11px;color:var(--muted);margin-top:4px}
+  .kpi b{display:block;font-size:22px;font-weight:750;letter-spacing:-.5px;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .kpi.feature{background:#171615} .kpi.feature span,.kpi.feature small{color:#D0CAC1} .kpi.feature b{font-size:27px;color:#FFB13B} .kpi.feature.loss b{color:#FF9B85}
+  .kpi small.up{color:#8FD6AC} .kpi small.down{color:#FF9B85}
+  .rowb{display:flex;justify-content:space-between;gap:12px;font-size:13px} .rowb b{font-variant-numeric:tabular-nums}
+  .barl{display:grid;grid-template-columns:minmax(110px,1.1fr) 2fr minmax(104px,.9fr);gap:10px;align-items:center;font-size:12px} .barl b{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+  .barl .track{height:8px;background:#EFEDE9;border-radius:20px;overflow:hidden} .barl .track i{display:block;height:100%;border-radius:20px}
+  .sub-h{margin:16px 0 8px;padding-top:13px;border-top:1px solid #EFEDE9}
+  .navbig{font-size:28px;font-weight:850;letter-spacing:-.6px;line-height:1.25;font-variant-numeric:tabular-nums} .navbig.neg{color:var(--stop)}
+  .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px} .facts span{display:block;font-size:12px;color:var(--muted)} .facts b{white-space:nowrap;font-size:14px;font-weight:750;font-variant-numeric:tabular-nums}
+  .lv{padding:14px;border:1px solid var(--line);border-radius:10px} .lv-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px} .lv-h b{font-size:13px}
+  .lv-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px} .lv-m div{background:#F8F7F5;padding:9px;border-radius:7px} .lv-m b{display:block;font-size:17px;line-height:1.35} .lv-m small{display:block;font-size:11px;line-height:1.35;color:var(--muted)}
+  section.ui .kcards{margin-bottom:14px} section.ui .kcards .panel{margin:0}
+  .ui:not(#tab-accounts) .notice{margin-bottom:14px}
+  section.ui .btn.danger{color:var(--stop);border-color:#E6BCB3}
+  .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .who2{display:flex;align-items:center;gap:10px} .who2 b{display:block} .ava{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:9px;background:#FFF0DC;color:#8A4B00;font-weight:850}
+  td .sub{font-size:12px;color:var(--muted);line-height:1.45;white-space:normal} td .sub.nw{white-space:nowrap} tr.left td{color:#8D877F} tr.left .ava{background:#EFEEEB;color:#746F68}
+  section.ui .switch{font-size:12px;min-width:80px;padding:5px 11px}
+  section.ui tbody tr:hover td{background:#FCFBF9}
+  .cards-m td.acts,.cards-m th:last-child:empty{position:sticky;right:0} .cards-m td.acts{background:#fff} td.acts .toolbar{flex-wrap:nowrap}   /* 窄画面：按钮固定在右边，不用滑 */
+  /* 设定：左边标题、右边格子 */
+  .set-block{display:grid;grid-template-columns:205px minmax(0,1fr);gap:22px;padding:20px;border-top:1px solid var(--line)} .set-block:first-child{border-top:0} .set-block h2{margin-bottom:4px} .set-block .hint{line-height:1.5}
+  section.ui .set-block .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;max-width:820px;align-items:end}
+  section.ui .field{font-size:12px;font-weight:700;color:#5F5A54} section.ui .field input,section.ui .field select{height:40px;padding:0 10px;font-size:14px;font-weight:500;border-radius:7px}
+  .tier-t{max-width:560px} section.ui .tier-t td{padding:7px 8px;border:0} section.ui .tier-t th{padding:8px} .tier-t .rng{display:flex;align-items:center;gap:8px;white-space:nowrap;color:#5F5A54} .tier-t .rng span{flex:none;width:86px}
+  .tier-t input{width:100%;min-width:0;height:38px;padding:0 9px;border:1px solid #DCD8D1;border-radius:7px;background:#fff;color:var(--ink);font-variant-numeric:tabular-nums}
+  .tier-t input:focus{border-color:#FF8A00;outline:none;box-shadow:0 0 0 3px #FFEFD9} .set-save{display:flex;justify-content:flex-end;padding:16px 20px;border-top:1px solid var(--line)}
+  /* 备份 */
+  .bk-st{display:flex;align-items:center;gap:13px;padding:15px;background:#F8F7F5;border-radius:9px} .bk-st > div:nth-child(2){flex:1;min-width:0} .bk-st b{display:block;font-size:14px}
+  .bk-i{width:42px;height:42px;flex:none;border-radius:11px;background:#FFF0DC;color:#8A4B00;display:grid;place-items:center} .bk-i .ni{width:22px;height:22px}
+  .bk-list{max-height:262px;overflow-y:auto} .bk-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #EFEDE9} .bk-row:last-child{border:0} .bk-row b{font-size:13px;display:block}
+  .dz{border:1px dashed #C9C4BB;border-radius:10px;padding:24px 18px;text-align:center;background:#FBFAF8} .dz .ni{width:26px;height:26px;color:#8A4B00} .dz b{display:block;margin:6px 0 3px;font-size:13px} .dz .hint{margin-bottom:12px}
+  .lv p.hint{margin:0 0 12px} label.btn{display:inline-block;cursor:pointer}
+  @media (max-width:1050px){ .kpi b{font-size:18px} .kpi.feature b{font-size:22px} .set-block{grid-template-columns:175px minmax(0,1fr)} }
+  @media (max-width:980px){ .g2{grid-template-columns:minmax(0,1fr)} .g3:not(.kcards){grid-template-columns:minmax(0,1fr)} }
+  @media (max-width:760px){
+    .kpi{padding:12px} .kpi b{font-size:17px} .kpi.feature b{font-size:20px} .g3{gap:9px} .kcards .kpi{padding:11px 12px} .kcards .kpi b{font-size:18px} .navbig{font-size:24px} .facts{gap:9px} .facts b{font-size:12.5px;letter-spacing:-.2px} #b-state .facts b{white-space:normal}
+    .set-block{grid-template-columns:minmax(0,1fr);gap:11px;padding:15px 13px} section.ui .set-block .grid{grid-template-columns:minmax(0,1fr)}
+    section.ui .field input,section.ui .field select,.tier-t input{font-size:16px;height:44px} .tier-t .rng span{width:74px} .set-save .btn{flex:1}
+    .barl{grid-template-columns:minmax(92px,1.1fr) 1.2fr minmax(98px,.9fr);gap:8px} section.ui .page-head > .btn{width:100%}
+    /* 表格在手机变成一张一张卡（每格左边写名称） */
+    .cards-m,.cards-m tbody{display:block} .cards-m thead{display:none} .cards-m tr{display:block;padding:11px 13px;border-top:1px solid var(--line)} .cards-m tr:first-child{border-top:0}
+    section.ui .cards-m td{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:5px 0;border:0;position:static;text-align:right;white-space:normal;background:none!important} .cards-m td::before{content:attr(data-l);flex:none;color:var(--muted);font-size:12px;text-align:left}
+    section.ui .cards-m td.lead{text-align:left} .cards-m td.lead::before{display:none} .cards-m td .prog{flex:1;max-width:150px} .cards-m td.acts .toolbar{flex:1;justify-content:flex-end} section.ui .cards-m .switch{min-height:40px}
+  }
   @media (max-width:860px){
     .notice{flex-wrap:wrap}
     .notice .btn{margin-left:0}
@@ -493,16 +507,12 @@
     .totals{grid-template-columns:1fr 1fr}
     .totals div:first-child{grid-column:1/-1}
     .breakdown{grid-template-columns:1fr}
-    .staff-row{grid-template-columns:1fr auto}
-    .set-block{grid-template-columns:1fr;gap:10px}
     .drawer .grid{grid-template-columns:1fr}
     .pl-hero{grid-template-columns:1fr 1fr}
     .pl-hero .verdict{grid-column:1/-1}
     .pl-hero > div:last-child{grid-column:1/-1}
     .pl-cols{grid-template-columns:1fr}
     .split-grid,.ver-grid{grid-template-columns:1fr}
-    .ov-tiles{grid-template-columns:1fr}
-    .ov-big{font-size:32px}
     .pending-note{min-width:0;width:100%}
     .where{grid-template-columns:1fr 110px}
     .asset-row{grid-template-columns:1fr 1fr}
@@ -512,7 +522,6 @@
   @media (max-width:1050px){ .app{grid-template-columns:200px minmax(0,1fr)} .actionbar{left:200px} }
   @media (max-width:760px){
     .app{display:block}
-    .tiers{grid-template-columns:auto minmax(0,140px) auto minmax(0,120px)}
     .side{position:relative;height:auto;padding:10px 12px;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;overflow:visible}
     .brand{padding:0 3px;border:0} .brand-logo{width:104px} .brand span,.side .foot{display:none}
     .brsel{margin:0;padding:0;flex:1 1 130px;max-width:220px} .brsel span{display:none} .brsel select{margin:0;height:44px}
@@ -523,27 +532,27 @@
     .actionbar{left:0}
   }
   @media (max-width:860px){
-    #tab-accounts .pl-hero{grid-template-columns:repeat(3,minmax(0,1fr))} #tab-accounts .pl-hero .verdict{border-right:0}
-    #tab-accounts .pl-hero > div:last-child{grid-column:auto}
-    #tab-accounts .asset-row .lbl,#tab-accounts .where .track{grid-column:auto;order:0} #tab-accounts .bottom-grid{grid-template-columns:minmax(0,1fr);gap:0}
+    section.ui .pl-hero{grid-template-columns:repeat(3,minmax(0,1fr))} section.ui .pl-hero .verdict{border-right:0}
+    section.ui .pl-hero > div:last-child{grid-column:auto}
+    section.ui .asset-row .lbl,section.ui .where .track{grid-column:auto;order:0} section.ui .bottom-grid{grid-template-columns:minmax(0,1fr);gap:0}
   }
   @media (max-width:760px){
-    body.on-acc main{padding:15px 11px 130px}
-    #tab-accounts .page-head{flex-direction:column;align-items:stretch;margin-bottom:13px;gap:10px} #tab-accounts h1{font-size:23px}
-    #tab-accounts .a-ctl{justify-content:space-between}
-    #tab-accounts .panel,#tab-accounts .pl-hero{margin-bottom:11px} #tab-accounts .pl-head,#tab-accounts .chart-body{padding:12px} #tab-accounts .pl-head .hint{text-align:right}
-    #tab-accounts .pl-hero{grid-template-columns:1fr 1fr} #tab-accounts .pl-hero > div,#tab-accounts .pl-hero .verdict{grid-column:auto;padding:12px;border-bottom:1px solid var(--line)}
-    #tab-accounts .pl-hero .verdict{border-right:1px solid var(--line)} #tab-accounts .pl-hero > div:nth-child(2n){border-right:0} #tab-accounts .pl-hero > div:nth-child(n+3){border-bottom:0}
-    #tab-accounts .pl-hero b{font-size:17px} #tab-accounts .pl-hero .verdict b{font-size:20px}
-    #tab-accounts .split-grid,#tab-accounts .pl-cols,#tab-accounts .bottom-grid{grid-template-columns:minmax(0,1fr);gap:10px} #tab-accounts .pl-cols,#tab-accounts .bottom-grid{gap:0}
-    #tab-accounts .pl-row{grid-template-columns:minmax(0,1fr) minmax(115px,42%);padding:9px 11px}
-    #tab-accounts .asset-row{grid-template-columns:minmax(0,1fr) 42%;padding:9px 11px} #tab-accounts .asset-row .lbl{grid-column:1;grid-row:1}
-    #tab-accounts .asset-row .date{grid-column:1/-1;grid-row:2} #tab-accounts .asset-row .money,#tab-accounts .asset-row .amt{grid-column:2;grid-row:1}
-    #tab-accounts .asset-row .wide{grid-column:1/-1;grid-row:2} #tab-accounts .asset-row.nav .amt{font-size:18px}
-    #tab-accounts .where{grid-template-columns:minmax(92px,1.1fr) 1.6fr minmax(104px,.9fr);gap:10px 7px} #tab-accounts .where .track{grid-column:auto;order:0}
-    #tab-accounts .money input,#tab-accounts .note input,#tab-accounts input.note,#tab-accounts .date input{font-size:16px} #tab-accounts .money input::placeholder{font-size:12px}
-    #tab-accounts .btn{min-height:40px} #tab-accounts .statusbar > .btn{width:100%} #tab-accounts .seg button{padding:10px 12px}
-    #tab-accounts .nc{gap:6px} #accbar{padding:10px 11px} #accbar .status{flex:1 1 100%} #accbar .btn{flex:1;min-height:42px}
+    body.on-ui main{padding:15px 11px 130px}
+    section.ui .page-head{flex-direction:column;align-items:stretch;margin-bottom:13px;gap:10px} section.ui h1{font-size:23px}
+    section.ui .a-ctl{justify-content:space-between}
+    section.ui .panel,section.ui .pl-hero{margin-bottom:11px} section.ui .pl-head,section.ui .chart-body{padding:12px} section.ui .pl-head .hint{text-align:right}
+    section.ui .pl-hero{grid-template-columns:1fr 1fr} section.ui .pl-hero > div,section.ui .pl-hero .verdict{grid-column:auto;padding:12px;border-bottom:1px solid var(--line)}
+    section.ui .pl-hero .verdict{border-right:1px solid var(--line)} section.ui .pl-hero > div:nth-child(2n){border-right:0} section.ui .pl-hero > div:nth-child(n+3){border-bottom:0}
+    section.ui .pl-hero b{font-size:17px} section.ui .pl-hero .verdict b{font-size:20px}
+    section.ui .split-grid,section.ui .pl-cols,section.ui .bottom-grid{grid-template-columns:minmax(0,1fr);gap:10px} section.ui .pl-cols,section.ui .bottom-grid{gap:0}
+    section.ui .pl-row{grid-template-columns:minmax(0,1fr) minmax(115px,42%);padding:9px 11px}
+    section.ui .asset-row{grid-template-columns:minmax(0,1fr) 42%;padding:9px 11px} section.ui .asset-row .lbl{grid-column:1;grid-row:1}
+    section.ui .asset-row .date{grid-column:1/-1;grid-row:2} section.ui .asset-row .money,section.ui .asset-row .amt{grid-column:2;grid-row:1}
+    section.ui .asset-row .wide{grid-column:1/-1;grid-row:2} section.ui .asset-row.nav .amt{font-size:18px}
+    section.ui .where{grid-template-columns:minmax(92px,1.1fr) 1.6fr minmax(104px,.9fr);gap:10px 7px} section.ui .where .track{grid-column:auto;order:0}
+    section.ui .money input,section.ui .note input,section.ui input.note,section.ui .date input{font-size:16px} section.ui .money input::placeholder{font-size:12px}
+    section.ui .btn{min-height:40px} section.ui .statusbar > .btn{width:100%} section.ui .seg button{padding:10px 12px}
+    section.ui .nc{gap:6px} #accbar{padding:10px 11px} #accbar .status{flex:1 1 100%} #accbar .btn{flex:1;min-height:42px}
   }
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
   @media print{
@@ -675,20 +684,23 @@
       <div id="al-body"></div>
     </section>
 
-    <section id="tab-overview" hidden>
+    <section id="tab-overview" class="ui" hidden>
       <div class="page-head">
-        <div><h1>Overview</h1><p class="lede" id="ov-lede"></p></div>
-        <div class="picker" id="ov-nav">
-          <button class="btn" id="ov-prev" aria-label="上个月">‹</button>
-          <span class="ov-mlabel" id="ov-month"></span>
-          <button class="btn" id="ov-next" aria-label="下个月">›</button>
+        <div><div class="eyebrow">BUSINESS SNAPSHOT</div><h1>Overview</h1><p class="lede">营运、财务与员工状况</p></div>
+        <div class="a-ctl">
+          <span class="a-branch" id="ov-lede" title="在选单切换分行"></span>
+          <div class="picker" id="ov-nav">
+            <button class="btn" id="ov-prev" aria-label="上个月">‹</button>
+            <span class="ov-mlabel" id="ov-month"></span>
+            <button class="btn" id="ov-next" aria-label="下个月">›</button>
+          </div>
         </div>
       </div>
       <div id="ov-body"></div>
     </section>
 
     <!-- ================= 月账 ================= -->
-    <section id="tab-accounts" hidden>
+    <section id="tab-accounts" class="ui" hidden>
       <div class="page-head">
         <div><div class="eyebrow">FINANCE MANAGEMENT</div><h1 id="a-title">月账</h1><p class="lede">每月收入、支出与资产记录</p></div>
         <div class="a-ctl">
@@ -738,27 +750,37 @@
     </section>
 
     <!-- ================= 员工 ================= -->
-    <section id="tab-staff" hidden>
+    <section id="tab-staff" class="ui" hidden>
       <div class="page-head">
-        <div><h1>员工</h1><p class="lede">员工离职时，把状态切换成「已离职」就好，旧月份的记录会保留。</p></div>
-        <button class="btn primary" id="s-add">新增员工</button>
+        <div><div class="eyebrow">PEOPLE MANAGEMENT</div><h1>员工</h1><p class="lede">管理员工资料、职位、薪资与在职状态</p></div>
+        <button class="btn primary" id="s-add">＋ 新增员工</button>
       </div>
-      <div style="margin-bottom:12px" class="seg" role="group" aria-label="筛选">
-        <button data-filter="active" aria-pressed="true">在职</button><button data-filter="left" aria-pressed="false">已离职</button><button data-filter="all" aria-pressed="false">全部</button>
+      <div class="g3 kcards" id="s-kpi"></div>
+      <div class="panel">
+        <div class="pl-head"><div class="seg" role="group" aria-label="筛选">
+          <button data-filter="active" aria-pressed="true">在职</button><button data-filter="left" aria-pressed="false">已离职</button><button data-filter="all" aria-pressed="false">全部</button>
+        </div></div>
+        <div class="scroll" id="s-list"></div>
       </div>
-      <div class="panel" id="s-list"></div>
+      <div class="notice warn"><b>离职</b><span>员工离职时，把状态切换成「已离职」就好，不要删除，旧月份的记录会保留。</span></div>
     </section>
 
     <!-- ================= 历史 ================= -->
-    <section id="tab-history" hidden>
-      <div class="page-head"><div><h1>历史记录</h1><p class="lede">已保存的月份。打开后可以重印薪水单或修改。</p></div></div>
-      <div class="panel scroll" id="h-list"></div>
+    <section id="tab-history" class="ui" hidden>
+      <div class="page-head"><div><div class="eyebrow">PAYROLL ARCHIVE</div><h1>历史记录</h1><p class="lede">已保存的月份。打开后可以重印薪水单或修改。</p></div><span class="a-branch" id="h-branch" title="在选单切换分行"></span></div>
+      <div class="g3 kcards" id="h-kpi"></div>
+      <div class="panel">
+        <div class="pl-head"><h2>薪资历史</h2><span class="hint">最新的在最上面</span></div>
+        <div class="scroll" id="h-list"></div>
+      </div>
+      <div class="notice warn"><b>删除提醒</b><span>删除后没办法复原（除非有备份）。已经 Closed 的月份锁住了，不能删除。</span></div>
     </section>
 
     <!-- ================= 设定 ================= -->
-    <section id="tab-settings" hidden>
-      <div class="page-head"><div><h1>设定</h1><p class="lede">改了设定只影响还没保存的月份，已保存的月份会维持当时的算法。</p></div></div>
-      <div class="panel" style="padding:24px 26px">
+    <section id="tab-settings" class="ui" hidden>
+      <div class="page-head"><div><div class="eyebrow">SYSTEM CONFIGURATION</div><h1>设定</h1><p class="lede">公司资料、分行门槛与薪资计算的设定</p></div><span class="a-branch" id="c-brname" title="在选单切换分行"></span></div>
+      <div class="notice warn"><b>请注意</b><span>改了设定只影响还没保存的月份，已保存的月份会维持当时的算法。</span></div>
+      <div class="panel">
         <div class="set-block">
           <div><h2>公司资料</h2><p class="hint">会出现在薪水单最上面</p></div>
           <div class="grid">
@@ -769,7 +791,7 @@
           </div>
         </div>
         <div class="set-block">
-          <div><h2>月账</h2><p class="hint">新的月份会自动填入租金和网络，每个月还是可以改。</p></div>
+          <div><h2>月账默认值</h2><p class="hint">新的月份会自动填入租金和网络，每个月还是可以改。</p></div>
           <div class="grid">
             <label class="field">分行名字<input id="c-branch"></label>
             <label class="field">网络 (RM / 月)<input type="number" step="0.01" min="0" id="ac-internet"></label>
@@ -783,28 +805,27 @@
           <div class="grid">
             <label class="field" id="r-brbox">分行<select id="r-branch"></select></label>
             <label class="field">新增分行（例 Dato Onn）<input id="r-newbr" placeholder="分行名字"></label>
-          </div>
-          <button class="btn" id="r-addbr" type="button" style="margin-top:8px">加这间分行</button>
-        </div>
-        <div class="set-block">
-          <div><h2>抽成</h2><p class="hint">TCG卡牌 + 烟 + 饮料。每位员工各拿 Gross Profit 的这个巴仙。</p></div>
-          <div class="tiers">
-            <span>业绩不超过</span><input type="number" min="0" id="r-t1"><span>→</span><input type="number" step="0.01" min="0" id="r-r1">
-            <span>介于两者之间</span><span></span><span>→</span><input type="number" step="0.01" min="0" id="r-r2">
-            <span>业绩达到或超过</span><input type="number" min="0" id="r-t2"><span>→</span><input type="number" step="0.01" min="0" id="r-r3">
-          </div>
-          <p class="hint" style="margin-top:8px">左边是业绩 (RM)，右边是巴仙 (%)。</p>
-        </div>
-        <div class="set-block">
-          <div><h2>津贴</h2><p class="hint">赛车模拟器 + PS5。每位员工拿同样的数目。</p></div>
-          <div class="tiers">
-            <span>业绩达到</span><input type="number" min="0" id="a-t1"><span>→ RM</span><input type="number" min="0" id="a-v1">
-            <span>业绩达到</span><input type="number" min="0" id="a-t2"><span>→ RM</span><input type="number" min="0" id="a-v2">
-            <span>业绩达到</span><input type="number" min="0" id="a-t3"><span>→ RM</span><input type="number" min="0" id="a-v3">
+            <div><button class="btn" id="r-addbr" type="button" style="height:40px">＋ 加这间分行</button></div>
           </div>
         </div>
         <div class="set-block">
-          <div><h2>货物损失</h2><p class="hint">员工那一份只由「有扣 EPF/SOCSO」的在职员工分担，名额没人的那一份算公司。</p></div>
+          <div><h2>抽成 Commission</h2><p class="hint">TCG卡牌 + 烟 + 饮料。每位员工各拿 Gross Profit 的这个巴仙。</p></div>
+          <table class="tier-t"><thead><tr><th>业绩 (RM)</th><th>抽成 (%)</th></tr></thead><tbody>
+            <tr><td><label class="rng"><span>不超过</span><input type="number" min="0" id="r-t1"></label></td><td><input type="number" step="0.01" min="0" id="r-r1" aria-label="不超过：抽成 %"></td></tr>
+            <tr><td><div class="rng"><span>介于两者之间</span></div></td><td><input type="number" step="0.01" min="0" id="r-r2" aria-label="介于两者之间：抽成 %"></td></tr>
+            <tr><td><label class="rng"><span>达到或超过</span><input type="number" min="0" id="r-t2"></label></td><td><input type="number" step="0.01" min="0" id="r-r3" aria-label="达到或超过：抽成 %"></td></tr>
+          </tbody></table>
+        </div>
+        <div class="set-block">
+          <div><h2>津贴 Allowance</h2><p class="hint">赛车模拟器 + PS5。每位员工拿同样的数目。</p></div>
+          <table class="tier-t"><thead><tr><th>业绩 (RM)</th><th>津贴 (RM)</th></tr></thead><tbody>
+            <tr><td><label class="rng"><span>达到</span><input type="number" min="0" id="a-t1"></label></td><td><input type="number" min="0" id="a-v1" aria-label="第 1 级津贴 RM"></td></tr>
+            <tr><td><label class="rng"><span>达到</span><input type="number" min="0" id="a-t2"></label></td><td><input type="number" min="0" id="a-v2" aria-label="第 2 级津贴 RM"></td></tr>
+            <tr><td><label class="rng"><span>达到</span><input type="number" min="0" id="a-t3"></label></td><td><input type="number" min="0" id="a-v3" aria-label="第 3 级津贴 RM"></td></tr>
+          </tbody></table>
+        </div>
+        <div class="set-block">
+          <div><h2>货物损失 Stock Loss</h2><p class="hint">员工那一份只由「有扣 EPF/SOCSO」的在职员工分担，名额没人的那一份算公司。</p></div>
           <div class="grid">
             <label class="field">公司承担 (%)<input type="number" step="1" min="0" id="sl-pct"></label>
             <label class="field">员工那一份分成几份<input type="number" step="1" min="1" id="sl-slots"></label>
@@ -812,7 +833,7 @@
           </div>
         </div>
         <div class="set-block">
-          <div><h2>其他</h2></div>
+          <div><h2>其他薪资设定</h2><p class="hint">全勤奖、加班费、打卡 App 和 EPF / SOCSO / EIS 的算法</p></div>
           <div class="grid">
             <label class="field">全勤奖 (RM)<input type="number" min="0" id="o-att"></label>
             <label class="field">新员工的预设加班费 (RM / 次)<input type="number" min="0" id="o-ot"></label>
@@ -824,34 +845,41 @@
               </select></label>
           </div>
         </div>
-        <div class="set-block">
-          <div></div>
-          <div><button class="btn primary" id="c-save">保存设定</button></div>
-        </div>
+        <div class="set-save"><button class="btn primary" id="c-save">保存设定</button></div>
       </div>
       <p class="hint" style="margin-top:12px">EPF 依 KWSP 第三附表（员工 11%，雇主 13%；月薪超过 RM5,000 雇主 12%）。SOCSO / EIS 依 PERKESO 表，上限 RM6,000。只适用于 60 岁以下的马来西亚公民 / PR。</p>
     </section>
 
     <!-- ================= 备份 ================= -->
-    <section id="tab-backup" hidden>
-      <div class="page-head"><div><h1>备份</h1><p class="lede" id="b-lede">员工资料和每月记录只存在这台电脑的浏览器里。清除浏览器资料、换电脑或换浏览器都会不见。</p></div></div>
-      <div class="panel" id="b-cloud" style="padding:22px 24px;margin-bottom:14px" hidden>
-        <h2>云端每日备份</h2>
-        <p class="hint" style="margin:4px 0 14px">每天第一次保存之前，云端会自动留一份前一次的资料。要回到某一天：下载那一份，再用下面的「读取全部…」读进去。</p>
-        <div id="b-cloudList" class="hint">载入中…</div>
+    <section id="tab-backup" class="ui" hidden>
+      <div class="page-head"><div><div class="eyebrow">DATA &amp; SECURITY</div><h1>备份</h1><p class="lede">保护员工资料、设定与每月记录</p></div></div>
+      <div class="notice warn"><b>重要</b><span id="b-lede">员工资料和每月记录只存在这台电脑的浏览器里。清除浏览器资料、换电脑或换浏览器都会不见。</span></div>
+      <div class="panel">
+        <div class="pl-head"><h2>备份状态</h2></div>
+        <div class="chart-body" id="b-state"></div>
       </div>
-      <div class="panel" style="padding:22px 24px;margin-bottom:14px">
-        <h2>下载备份</h2>
-        <p class="hint" style="margin:4px 0 14px">每个月出完薪水后下载一次，把文件放进 SALARY APP 里的 data 文件夹。这个文件夹不会上传到 GitHub。</p>
-        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn primary" id="b-export">下载备份</button><span class="hint" id="b-last"></span></div>
-      </div>
-      <div class="panel" style="padding:22px 24px">
-        <h2>读取备份</h2>
-        <p class="hint" style="margin:4px 0 14px">「读取全部」会取代现在所有资料。「只更新员工」只更新文件里的员工，设定和每月记录都保留。</p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <label class="btn">读取全部…<input type="file" id="b-import" accept=".json" hidden></label>
-          <label class="btn">只更新员工…<input type="file" id="b-importStaff" accept=".json" hidden></label>
+      <div class="g2" id="b-grid">
+        <div class="panel" id="b-cloud" hidden>
+          <div class="pl-head"><h2>云端每日备份</h2><span class="hint">最近 60 天</span></div>
+          <div class="chart-body">
+            <div id="b-cloudList" class="bk-list">载入中…</div>
+            <p class="hint" style="margin-top:10px">每天第一次保存之前，云端会自动留一份前一次的资料。要回到某一天：下载那一份，再用下面的「读取全部…」读进去。</p>
+          </div>
         </div>
+        <div class="panel">
+          <div class="pl-head"><h2>下载备份</h2><span class="hint" id="b-last"></span></div>
+          <div class="chart-body">
+            <div class="dz"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.500 11l4.500 4.500L16.500 11M5 20h14"/></svg><b>下载一份完整备份</b><p class="hint">包含员工资料、设定和每月记录</p><button class="btn primary" id="b-export">下载备份</button></div>
+            <p class="hint" style="margin-top:10px">每个月出完薪水后下载一次，把文件放进 SALARY APP 里的 data 文件夹。这个文件夹不会上传到 GitHub。</p>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="pl-head"><h2>读取备份</h2><span class="bdg amber">请小心</span></div>
+        <div class="chart-body"><div class="g2" style="gap:12px">
+          <div class="lv"><div class="lv-h"><b>读取全部资料</b><span class="bdg red">会取代现有资料</span></div><p class="hint">员工、设定和每月记录全部换成备份文件里的。</p><label class="btn danger">读取全部…<input type="file" id="b-import" accept=".json" hidden></label></div>
+          <div class="lv"><div class="lv-h"><b>只更新员工资料</b><span class="bdg">保留其他资料</span></div><p class="hint">只更新文件里的员工，设定和每月记录都保留。</p><label class="btn">只更新员工…<input type="file" id="b-importStaff" accept=".json" hidden></label></div>
+        </div><div class="notice warn" style="margin:14px 0 0"><b>读取之前</b><span>「读取全部」之前，请先下载一份现在的资料，万一读错可以换回来。</span></div></div>
       </div>
     </section>
   </main>
@@ -2016,7 +2044,7 @@ function go(name){
   $$('main > section').forEach(s => s.hidden = s.id !== 'tab-' + name);
   $('#actionbar').hidden = name !== 'month';
   $('#accbar').hidden = name !== 'accounts';
-  document.body.classList.toggle('on-acc', name === 'accounts');
+  document.body.classList.toggle('on-ui', name !== 'month' && name !== 'all');   // 有新设计图的页面
   if (name === 'all') renderAll();
   if (name === 'overview') renderOverview();
   if (name === 'month') renderMonthAll();
@@ -2785,8 +2813,7 @@ $('#p-print').onclick = () => window.print();
 /* =================================================================
    月账
 ================================================================= */
-const COL = {sim:'#2E6DB4', retail:'#1FA39B', other:'#9AA4AE', exp:'#D0722A', gain:'#0B7A55', loss:'#B4381F'};
-const ACOL = {sim:'#F0A12D', retail:'#333333', other:'#B9B2A8', exp:'#B83B29', gain:'#16804B', loss:'#B83B29'};   // 月账这一页的颜色（照设计图）；Overview 照旧用 COL
+const ACOL = {sim:'#F0A12D', retail:'#333333', other:'#B9B2A8', exp:'#B83B29', gain:'#16804B', loss:'#B83B29'};   // 图的颜色（照设计图）
 const STATUS = {draft:'Draft', pending:'Pending Closing', closed:'Closed'};
 const stBadge = s => `<span class="st st-${s}">${STATUS[s] || STATUS.draft}</span>`;
 const accStatus = m => (db.accounts[m] && db.accounts[m].status) || 'draft';
@@ -3033,12 +3060,12 @@ function renderAccountsLive(){
 }
 
 /* 收入与毛利分两类 */
-function splitBar(parts, total, col = COL){
+function splitBar(parts, total, col = ACOL){
   if (!(total > 0)) return '<div class="split-empty">还没有数字</div>';
   return `<div class="split-bar">` + parts.filter(p => p.v > 0).map(p =>
     `<div style="flex:${p.v};background:${col[p.c]}" title="${p.l}：${rm(p.v)}（${(p.v / total * 100).toFixed(1)}%）"></div>`).join('') + `</div>`;
 }
-function splitLegend(parts, total, col = COL){
+function splitLegend(parts, total, col = ACOL){
   return `<div class="split-legend">` + parts.map(p => `<div><i class="cat-dot" style="background:${col[p.c]}"></i><span>${p.l}</span><b>${rm(p.v)}</b><small>${total > 0 ? (p.v / total * 100).toFixed(1) + '%' : '—'}</small></div>`).join('') + `</div>`;
 }
 function renderSplit(r){
@@ -3084,13 +3111,13 @@ let trendMode = 'net';
 $$('#tab-accounts [data-trend]').forEach(b => b.onclick = () => {
   trendMode = b.dataset.trend; $$('#tab-accounts [data-trend]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderTrend();
 });
-function netBars(d){
+function netBars(d, cur = acc && acc.month){
   const hi = Math.max(0, ...d.map(x => x.net)), lo = Math.min(0, ...d.map(x => x.net)), rng = (hi - lo) || 1;
   return `<div class="nc${lo < 0 ? ' minus' : ''}">` + d.map(x => {
     const top = (hi - Math.max(0, x.net)) / rng * 100, h = Math.abs(x.net) / rng * 100, neg = x.net < 0;
-    return `<div class="nc-col${x.saved ? '' : ' unsaved'}${x.m === acc.month ? ' cur' : ''}" title="${monthLabel(x.m)}：收入 ${rm(x.inc)}，支出 ${rm(x.exp)}，Net Profit ${neg ? '−' : ''}${rm(Math.abs(x.net))}${x.saved ? '' : '（还没保存）'}">
+    return `<div class="nc-col${x.saved ? '' : ' unsaved'}${x.m === cur ? ' cur' : ''}" title="${monthLabel(x.m)}：收入 ${rm(x.inc)}，支出 ${rm(x.exp)}，Net Profit ${neg ? '−' : ''}${rm(Math.abs(x.net))}${x.saved ? '' : '（还没保存）'}">
       <div class="nc-plot"><i class="${neg ? 'neg' : ''}" style="top:${top.toFixed(2)}%;height:${h.toFixed(2)}%"></i><b style="${neg ? `top:calc(${(top + h).toFixed(2)}% + 1px)` : `bottom:calc(${(100 - top).toFixed(2)}% + 1px)`}">${kfmt(x.net)}</b></div>
-      <small>${shortM(x.m).split('\n')[0]}</small></div>`; }).join('') + '</div>';
+      <small>${shortM(x.m).split('\n')[0]}${x.closed ? ' ✓' : ''}</small></div>`; }).join('') + '</div>';
 }
 function renderTrend(){
   const d = trendData(); const box = $('#a-trend');
@@ -3352,7 +3379,8 @@ function renderAll(){
     <div class="panel chart-panel"><div class="pl-head"><h2>员工薪资 ${monthLabel(m)}</h2><span class="hint">只显示已保存的薪资</span></div><div class="scroll"><table class="all-t" id="al-pay"><thead><tr><th>员工</th><th>分行</th><th class="r">底薪 / 时薪</th><th class="r">抽成 + 津贴</th><th class="r">总薪</th><th class="r">公司 EPF 等</th><th class="r">实发</th></tr></thead><tbody>
       ${people}${paid.length ? `<tr class="sum"><td>合计 ${paid.length} 人</td><td></td><td class="r">${tot(p => p.basic)}</td><td class="r">${tot(p => p.commission + p.allowance)}</td><td class="r">${tot(p => p.gross)}</td><td class="r">${tot(p => p.epfEr + p.socsoEr + p.eisEr)}</td><td class="r">${tot(p => p.net)}</td></tr>` : ''}
     </tbody></table></div></div>
-    <div class="panel chart-panel"><div class="pl-head"><h2>在职员工 ${staff.length} 人</h2></div><div class="scroll"><table class="all-t" id="al-staff"><thead><tr><th>员工</th><th>分行</th><th>职位</th><th>薪资</th><th>入职</th><th></th></tr></thead><tbody>${staff.join('') || '<tr><td colspan="6" class="hint">还没有员工</td></tr>'}</tbody></table></div></div>`;
+    <div class="panel chart-panel"><div class="pl-head"><h2>在职员工 ${staff.length} 人</h2></div><div class="scroll"><table class="all-t" id="al-staff"><thead><tr><th>员工</th><th>分行</th><th>职位</th><th>薪资</th><th>入职</th><th></th></tr></thead><tbody>${staff.join('') || '<tr><td colspan="6" class="hint">还没有员工</td></tr>'}</tbody></table></div></div>
+    <div class="panel chart-panel"><div class="pl-head"><h2>分行月度状态 ${monthLabel(m)}</h2><span class="hint">薪资与月账进度</span></div><div class="scroll"><table class="all-t" id="al-state"><thead><tr><th>分行</th><th>薪资</th><th>月账</th><th class="r">Net Profit</th><th>完成进度</th><th>下一步</th></tr></thead><tbody>${B.map(b => `<tr><td><b>${esc(b.name)}</b></td><td>${payBadge(!!b.pr)}</td><td>${accBadge(b.st)}</td><td class="r">${netCell(b.r)}</td>${progCells(!!b.pr, b.st)}</tr>`).join('')}</tbody></table></div></div>`;
 }
 $('#al-prev').onclick = () => { allMonth = shiftMonth(allMonth, -1); renderAll(); };
 $('#al-next').onclick = () => { allMonth = shiftMonth(allMonth, 1); renderAll(); };
@@ -3366,7 +3394,7 @@ function ovMonths(){ return [...new Set([...Object.keys(db.accounts), ...Object.
 function renderOverview(){
   const accMs = Object.keys(db.accounts).sort();
   const box = $('#ov-body');
-  $('#ov-lede').textContent = (db.settings.company.branch ? db.settings.company.branch + ' 分行' : '') ;
+  $('#ov-lede').textContent = db.settings.company.branch || ''; $('#ov-lede').hidden = !db.settings.company.branch;
   if (!accMs.length){
     $('#ov-nav').hidden = true;
     box.innerHTML = `<div class="panel empty" style="padding:48px 20px">
@@ -3393,58 +3421,60 @@ function renderOverview(){
   const sp = [{c:'sim', l:'赛车模拟器 + PS5', v:r.sales.sim}, {c:'retail', l:'TCG卡牌 + 烟 + 饮料', v:r.sales.retail}];
   const gp = [{c:'sim', l:'赛车模拟器 + PS5', v:r.grossProfit.sim}, {c:'retail', l:'TCG卡牌 + 烟 + 饮料', v:r.grossProfit.retail}];
   const late = daysSince(db.meta.lastBackup);
+  const st = progressOf(!!db.months[ovMonth], cur.status), left = (db.months[ovMonth] ? 0 : 1) + (cur.status === 'closed' ? 0 : 1);
+  const ex = k => (r.expenses.find(x => x.key === k) || {}).amount || 0, asv = k => as && as.filled ? rm(as[k]) : '—';
 
   box.innerHTML = `
     ${late === null || late > 31 ? `<div class="notice warn"><span>${late === null ? '还没下载过备份。' : `上次备份是 ${late} 天前。`}资料只存在这台电脑的浏览器里，建议现在下载一次。</span><button class="btn sm" onclick="go('backup')">去备份</button></div>` : ''}
-    <div class="ov-hero">
-      <div class="ov-hero-top">
-        <div><span class="ov-k">Net Profit，${monthLabel(ovMonth)}</span>
-          <b class="ov-big">${cur.net < 0 ? '−' : ''}${rm(Math.abs(cur.net))}</b>
-          <span class="ov-delta ${delta === null ? '' : delta >= 0 ? 'up' : 'down'}">${delta === null ? '第一个月的记录' : `${delta >= 0 ? '▲' : '▼'} ${rm(Math.abs(delta))}${pct === null ? '' : `（${Math.abs(pct).toFixed(1)}%）`}，比 ${monthLabel(prev.m)}`}</span></div>
-        <div class="ov-st">${stBadge(cur.status)}${cur.status === 'pending' && db.accounts[ovMonth].pendingNote ? `<span>等待：${esc(db.accounts[ovMonth].pendingNote)}</span>` : ''}</div>
+    <div class="panel strip"><b>${monthLabel(ovMonth)}进度</b>${payBadge(!!db.months[ovMonth], '薪资：')}<span class="bdg ${st.c}">月账：${STATUS[cur.status]}</span>
+      <span class="hint">${cur.status === 'pending' && db.accounts[ovMonth].pendingNote ? `等待：${esc(db.accounts[ovMonth].pendingNote)}` : left ? `还有 ${left} 项需要完成` : '全部完成'}</span></div>
+    <div class="g2">
+      <div class="panel kpis">
+        <div class="kpi feature${cur.net < 0 ? ' loss' : ''}"><span>Net Profit</span><b class="ov-big">${cur.net < 0 ? '−' : ''}${rm(Math.abs(cur.net))}</b>
+          <small class="${delta === null ? '' : delta >= 0 ? 'up' : 'down'}">${delta === null ? '第一个月的记录' : `${delta >= 0 ? '▲' : '▼'} ${rm(Math.abs(delta))}${pct === null ? '' : `（${Math.abs(pct).toFixed(1)}%）`}，比 ${monthLabel(prev.m)}`}</small></div>
+        <div class="kpi"><span>总收入</span><b>${rm(r.totalIncome)}</b><small>本月收入</small></div>
+        <div class="kpi"><span>Gross Profit</span><b>${rm(r.grossProfit.total)}</b><small>毛利</small></div>
+        <div class="kpi"><span>总支出</span><b>${rm(r.totalExpense)}</b><small>本月支出</small></div>
       </div>
-      <div class="ov-chart" id="ov-chart"></div>
+      <div class="panel"><div class="pl-head"><h2>Net Profit 每月走势</h2><span class="hint">RM，✓ = 已 Closed</span></div><div class="chart-body" id="ov-chart"></div></div>
     </div>
-    <div class="ov-tiles">
-      <div class="panel ov-tile"><span class="ov-k">收入</span><b>${rm(r.totalIncome)}</b>${splitBar(sp, r.sales.total)}${splitLegend(sp, r.sales.total)}</div>
-      <div class="panel ov-tile"><span class="ov-k">Gross Profit（毛利）</span><b>${rm(r.grossProfit.total)}</b>${splitBar(gp, r.grossProfit.total)}${splitLegend(gp, r.grossProfit.total)}</div>
-      <div class="panel ov-tile"><span class="ov-k">总支出</span><b>${rm(r.totalExpense)}</b>
-        <dl class="ov-dl"><dt>薪资成本（含公司 EPF / SOCSO / EIS）</dt><dd>${rm(payCost)}</dd><dt>COST</dt><dd>${rm((r.expenses.find(x => x.key === 'cost') || {}).amount || 0)}</dd><dt>租金</dt><dd>${rm((r.expenses.find(x => x.key === 'rent') || {}).amount || 0)}</dd></dl></div>
-      <div class="panel ov-tile"><span class="ov-k">Net Assets Value</span><b>${as && as.filled ? (as.nav < 0 ? '−' : '') + rm(Math.abs(as.nav)) : '—'}</b>
-        <dl class="ov-dl"><dt>Gross Asset</dt><dd>${as && as.filled ? rm(as.gross) : '—'}</dd><dt>Outstanding</dt><dd>${as && as.filled ? rm(as.outstanding) : '—'}</dd><dt>利润率</dt><dd>${r.margin === null ? '—' : (r.margin * 100).toFixed(1) + '%'}</dd></dl></div>
+    <div class="g2">
+      <div class="panel"><div class="pl-head"><h2>收入结构</h2><span class="hint">本月销售和毛利</span></div><div class="chart-body">
+        <div class="rowb"><span>总销售额</span><b>${rm(r.sales.total)}</b></div><div style="margin:10px 0 12px">${splitBar(sp, r.sales.total)}</div>${bars(sp, r.sales.total)}
+        <div class="rowb sub-h"><span>Gross Profit（毛利）</span><b>${rm(r.grossProfit.total)}</b></div><div style="margin:10px 0 12px">${splitBar(gp, r.grossProfit.total)}</div>${bars(gp, r.grossProfit.total)}
+      </div></div>
+      <div class="panel"><div class="pl-head"><h2>Net Assets Value</h2><span class="hint">Gross Asset − Outstanding</span></div><div class="chart-body">
+        <div class="navbig${as && as.filled && as.nav < 0 ? ' neg' : ''}">${as && as.filled ? (as.nav < 0 ? '−' : '') + rm(Math.abs(as.nav)) : '—'}</div>
+        <div class="facts"><div><span>Cash</span><b>${asv('cash')}</b></div><div><span>Stock</span><b>${asv('stock')}</b></div><div><span>Bank</span><b>${asv('bank')}</b></div></div>
+        <div class="facts sub-h"><div><span>Gross Asset</span><b>${asv('gross')}</b></div><div><span>Outstanding</span><b>${asv('outstanding')}</b></div><div><span>利润率</span><b>${r.margin === null ? '—' : (r.margin * 100).toFixed(1) + '%'}</b></div></div>
+      </div></div>
     </div>
-    <div class="panel chart-panel">
-      <div class="pl-head"><h2>每月收入（分两类）</h2><div class="legend"><span><i class="sq" style="background:${COL.sim}"></i>赛车模拟器 + PS5</span><span><i class="sq" style="background:${COL.retail}"></i>TCG卡牌 + 烟 + 饮料</span></div></div>
-      <div class="chart-body" id="ov-rev"></div>
+    <div class="g2">
+      <div class="panel"><div class="pl-head"><h2>每月收入（分两类）</h2><div class="legend"><span><i class="sq" style="background:${ACOL.sim}"></i>赛车 + PS5</span><span><i class="sq" style="background:${ACOL.retail}"></i>TCG + 烟 + 饮料</span></div></div><div class="chart-body" id="ov-rev"></div></div>
+      <div class="panel"><div class="pl-head"><h2>主要支出</h2><span class="hint">占总支出的比例</span></div><div class="chart-body">
+        ${bars([{l:'薪资成本（含公司 EPF / SOCSO / EIS）', v:payCost, col:'#FF8A00'}, {l:'COST', v:ex('cost'), col:'#FF8A00'}, {l:'租金', v:ex('rent'), col:'#FF8A00'}], r.totalExpense)}
+      </div></div>
     </div>
     ${ovLeavePanel()}
     ${ovStatusTable()}`;
-  drawNetChart(win);
+  $('#ov-chart').innerHTML = netBars(win.map(x => ({m:x.m, net:x.net, inc:x.r.totalIncome, exp:x.r.totalExpense, saved:true, closed:x.status === 'closed'})), ovMonth);
   drawRevChart(win);
   bindOvStatus();
 }
 $('#ov-prev').onclick = () => { const ms = Object.keys(db.accounts).sort(); ovMonth = ms[Math.max(0, ms.indexOf(ovMonth) - 1)]; renderOverview(); };
 $('#ov-next').onclick = () => { const ms = Object.keys(db.accounts).sort(); ovMonth = ms[Math.min(ms.length - 1, ms.indexOf(ovMonth) + 1)]; renderOverview(); };
 
-/* Net Profit 柱状图（参考范例：深色卡片、灰色柱、这个月用黄色） */
-function drawNetChart(win){
-  const W = Math.max(420, Math.round($('#ov-chart').clientWidth) || 760), H = 230, L = 14, R = 14, T = 26, B = 26, ch = H - T - B, step = (W - L - R) / Math.max(win.length, 6), bw = Math.min(56, step * .5);
-  const max = Math.max(0, ...win.map(x => x.net)), min = Math.min(0, ...win.map(x => x.net)), rng = (max - min) || 1;
-  const y = v => T + (max - v) / rng * ch, y0 = y(0);
-  const off = (W - L - R - step * win.length) / 2;
-  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="每月 Net Profit">`;
-  for (let i = 0; i <= 3; i++){ const yy = T + ch / 3 * i; s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#fff" stroke-opacity=".08"/>`; }
-  if (min < 0) s += `<line x1="${L}" x2="${W - R}" y1="${y0}" y2="${y0}" stroke="#fff" stroke-opacity=".35"/>`;
-  win.forEach((x, i) => {
-    const cx = L + off + step * (i + .5), xx = cx - bw / 2, last = i === win.length - 1;
-    const yv = y(x.net), h = Math.max(1.5, Math.abs(yv - y0));
-    const fill = last ? '#FAD117' : x.net < 0 ? '#C8705F' : '#696B72';
-    s += `<path d="${x.net >= 0 ? roundTop(xx, y0 - h, bw, h, 4) : roundBot(xx, y0, bw, h, 4)}" fill="${fill}"><title>${monthLabel(x.m)}：${x.net < 0 ? '−' : ''}${rm(Math.abs(x.net))}（${STATUS[x.status]}）</title></path>`;
-    s += `<text x="${cx}" y="${x.net >= 0 ? y0 - h - 7 : y0 + h + 14}" text-anchor="middle" class="ov-val${last ? ' cur' : ''}">${kfmt(x.net)}</text>`;
-    s += `<text x="${cx}" y="${H - 6}" text-anchor="middle" class="ov-mon">${Number(x.m.slice(5))}月${x.status === 'closed' ? ' ✓' : ''}</text>`;
-  });
-  $('#ov-chart').innerHTML = s + `</svg><p class="ov-foot">✓ = 已 Closed。黄色是 ${monthLabel(win[win.length - 1].m)}。</p>`;
+/* 一行 = 名字 + 横条 + 数目 */
+const bars = (d, total) => d.map(x => `<div class="barl" style="margin-top:9px"><span>${x.l}</span><div class="track"><i style="width:${total > 0 ? Math.min(100, Math.max(0, x.v / total * 100)).toFixed(1) : 0}%;background:${x.col || ACOL[x.c]}"></i></div><b>${rm(x.v)}</b></div>`).join('');
+/* 薪资 + 月账做到哪里（只是显示）：薪资保存 = 一半，月账 Closed = 另一半 */
+const payBadge = (ok, pre = '') => `<span class="bdg ${ok ? 'green' : 'amber'}">${pre}${ok ? '已保存' : '还没保存'}</span>`;
+function progressOf(paid, st){
+  return {p: (paid ? 50 : 0) + ({draft:15, pending:35, closed:50}[st] || 0), c: {pending:'amber', closed:'green'}[st] || '',
+    next: !paid ? '完成薪资' : !st ? '填月账' : st !== 'closed' ? '完成月账' : '已完成'};
 }
+const accBadge = st => st ? `<span class="bdg ${progressOf(true, st).c}">${STATUS[st]}</span>` : '<span class="hint">还没开始</span>';
+const progCells = (paid, st) => { const g = progressOf(paid, st); return `<td data-l="完成进度"><div class="prog" role="img" aria-label="${g.p}%"><i style="width:${g.p}%"></i></div></td><td data-l="下一步"><span class="bdg ${g.p === 100 ? 'green' : 'amber'}">${g.next}</span></td>`; };
+const netCell = r => r ? (r.net < 0 ? '−' : '') + fmt(Math.abs(r.net)) : '—';
 
 /* 每月收入堆叠柱 */
 function drawRevChart(win){
@@ -3452,17 +3482,17 @@ function drawRevChart(win){
   const W = Math.max(420, Math.round($('#ov-rev').clientWidth - 36) || 760), H = 220, L = 52, R = 14, T = 20, B = 26, ch = H - T - B, step = (W - L - R) / Math.max(d.length, 6), bw = Math.min(48, step * .5);
   const max = niceMax(Math.max(...d.map(x => x.sim + x.retail))), y = v => T + ch - v / max * ch;
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="每月收入分两类">`;
-  for (let i = 0; i <= 4; i++){ const v = max / 4 * i, yy = y(v); s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#E6EAED"/><text x="${L - 8}" y="${yy + 4}" text-anchor="end">${tick(v)}</text>`; }
+  for (let i = 0; i <= 4; i++){ const v = max / 4 * i, yy = y(v); s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#EFEDE9"/><text x="${L - 8}" y="${yy + 4}" text-anchor="end">${tick(v)}</text>`; }
   d.forEach((x, i) => {
     const cx = L + step * (i + .5), xx = cx - bw / 2;
     const hs = x.sim / max * ch, hr = x.retail / max * ch;
-    if (hs > .3) s += x.retail > 0 ? `<rect x="${xx}" y="${y(x.sim)}" width="${bw}" height="${hs}" fill="${COL.sim}"><title>${monthLabel(x.m)} 赛车模拟器 + PS5：${rm(x.sim)}</title></rect>`
-      : `<path d="${roundTop(xx, y(x.sim), bw, hs, 4)}" fill="${COL.sim}"><title>${monthLabel(x.m)} 赛车模拟器 + PS5：${rm(x.sim)}</title></path>`;
-    if (hr > 2.3) s += `<path d="${roundTop(xx, y(x.sim + x.retail), bw, hr - (hs > .3 ? 2 : 0), 4)}" fill="${COL.retail}"><title>${monthLabel(x.m)} TCG卡牌 + 烟 + 饮料：${rm(x.retail)}</title></path>`;
+    if (hs > .3) s += x.retail > 0 ? `<rect x="${xx}" y="${y(x.sim)}" width="${bw}" height="${hs}" fill="${ACOL.sim}"><title>${monthLabel(x.m)} 赛车模拟器 + PS5：${rm(x.sim)}</title></rect>`
+      : `<path d="${roundTop(xx, y(x.sim), bw, hs, 4)}" fill="${ACOL.sim}"><title>${monthLabel(x.m)} 赛车模拟器 + PS5：${rm(x.sim)}</title></path>`;
+    if (hr > 2.3) s += `<path d="${roundTop(xx, y(x.sim + x.retail), bw, hr - (hs > .3 ? 2 : 0), 4)}" fill="${ACOL.retail}"><title>${monthLabel(x.m)} TCG卡牌 + 烟 + 饮料：${rm(x.retail)}</title></path>`;
     s += `<text x="${cx}" y="${H - 6}" text-anchor="middle" class="cap">${Number(x.m.slice(5))}月</text>`;
   });
   const last = d[d.length - 1], lx = L + step * (d.length - .5);
-  s += `<text x="${lx}" y="${y(last.sim + last.retail) - 6}" text-anchor="middle" style="fill:#18202B;font-weight:600">${kfmt(last.sim + last.retail)}</text>`;
+  s += `<text x="${lx}" y="${y(last.sim + last.retail) - 6}" text-anchor="middle" style="fill:#191817;font-weight:700">${kfmt(last.sim + last.retail)}</text>`;
   $('#ov-rev').innerHTML = s + '</svg>';
   $('#ov-rev').classList.add('trend');
 }
@@ -3475,6 +3505,7 @@ function ovLeavePanel(){
   const asOf = today < start ? start : today, Y = asOf.slice(0, 4), upto = asOf.slice(0, 7);
   const months = []; for (let k = 1; k <= 12; k++){ const p = `${Y}-${String(k).padStart(2, '0')}`; if (p >= Calc.LEAVE_FROM && p <= upto) months.push(p); }
   const savedMs = months.filter(p => db.months[p]);
+  const S = {n:0, ap:0, apU:0, mc:0, mcU:0, hmcU:0, ap0:0, mc0:0, unp:0, unpN:0, pb:0, notice:0};   // 3 张卡的合计
   const rows = staff.map(e => {
     const ms = []; let unpaid = 0;
     for (let p = Calc.leaveSince(e, upto); p <= upto; p = shiftMonth(p, 1)){
@@ -3485,35 +3516,41 @@ function ovLeavePanel(){
       const pr = savedPayroll(p); const r = pr && pr.rows.find(x => x.emp.id === e.id); if (r) unpaid += Number(r.p.unpaidDays) || 0;
     });
     const used = Calc.leaveRun(e, ms).used, ent = Calc.leaveEntitled(e, asOf);
+    if (unpaid){ S.unp += unpaid; S.unpN++; } if (!e.confirmed) S.pb++; if (e.notice) S.notice++;
     const name = `<b>${esc(e.name)}</b>`;
-    if (!e.joined) return `<tr><td>${name}</td><td colspan="5" class="hint">请到「员工」填入职日期</td></tr>`;
+    if (!e.joined) return `<tr><td class="lead">${name}</td><td colspan="5" class="hint">请到「员工」填入职日期</td></tr>`;
     const unp = unpaid ? `<b class="no">${unpaid} 天</b>` : '0';
-    if (!ent.eligible) return `<tr><td>${name}</td><td><span class="hint">PB（还没转正）</span></td>
-      <td>已累计 ${ent.al + ent.ph} 天<br><span class="hint">转正后才能用</span></td><td>已累计 ${ent.mc} 天</td><td>已累计 ${ent.hmc} 天</td><td class="r">${unp}</td></tr>`;
+    if (!ent.eligible) return `<tr><td class="lead">${name}</td><td data-l="状态"><span class="hint">PB（还没转正）</span></td>
+      <td data-l="AL/PH"><div>已累计 ${ent.al + ent.ph} 天<br><span class="hint">转正后才能用</span></div></td><td data-l="MC">已累计 ${ent.mc} 天</td><td data-l="住院 MC">已累计 ${ent.hmc} 天</td><td class="r" data-l="今年无薪假">${unp}</td></tr>`;
     const ap = ent.al + ent.ph;
-    return `<tr><td>${name}</td><td>已转正 ${esc(e.confirmed)}${ent.frozen ? `<br><span class="no">Notice period，假期暂停${e.notice.last ? `（最后一天 ${esc(e.notice.last)}）` : ''}</span>` : ''}</td>
-      <td><b>剩 ${ap - used.ap} 天</b><br><span class="hint">${ent.frozen ? `停在 ${ap} 天` : `AL ${ent.al} + PH ${ent.ph} = ${ap}`}，用了 ${used.ap}</span></td>
-      <td><b>剩 ${ent.mc - used.mc} 天</b><br><span class="hint">${ent.mc} 天，用了 ${used.mc}</span></td>
-      <td><b>剩 ${ent.hmc - used.hmc} 天</b><br><span class="hint">${ent.hmc} 天，用了 ${used.hmc}</span></td><td class="r">${unp}</td></tr>`;
+    S.n++; S.ap += ap - used.ap; S.apU += used.ap; S.mc += ent.mc - used.mc; S.mcU += used.mc; S.hmcU += used.hmc; if (ap - used.ap <= 0) S.ap0++; if (ent.mc - used.mc <= 0) S.mc0++;
+    return `<tr><td class="lead">${name}</td><td data-l="状态"><div>已转正 ${esc(e.confirmed)}${ent.frozen ? `<br><span class="no">Notice period，假期暂停${e.notice.last ? `（最后一天 ${esc(e.notice.last)}）` : ''}</span>` : ''}</div></td>
+      <td data-l="AL/PH"><div><b>剩 ${ap - used.ap} 天</b><br><span class="hint">${ent.frozen ? `停在 ${ap} 天` : `AL ${ent.al} + PH ${ent.ph} = ${ap}`}，用了 ${used.ap}</span></div></td>
+      <td data-l="MC"><div><b>剩 ${ent.mc - used.mc} 天</b><br><span class="hint">${ent.mc} 天，用了 ${used.mc}</span></div></td>
+      <td data-l="住院 MC"><div><b>剩 ${ent.hmc - used.hmc} 天</b><br><span class="hint">${ent.hmc} 天，用了 ${used.hmc}</span></div></td><td class="r" data-l="今年无薪假">${unp}</td></tr>`;
   }).join('');
   const note = today < start ? `${monthLabel(Calc.LEAVE_FROM)} 1 日开始计算。下面是 1 月 1 日刷新后的天数。`
     : `以 ${asOf} 计算。用了几天来自已保存的月份（${savedMs.length ? savedMs.map(p => Number(p.slice(5)) + '月').join('、') : `${Y} 年还没有`}）。`;
-  return `<div class="panel chart-panel"><div class="pl-head"><h2>员工假期 ${Y}</h2><span class="hint">${note}</span></div>
-    <div class="scroll"><table><thead><tr><th>员工</th><th>状态</th><th>AL/PH</th><th>MC</th><th>住院 MC</th><th class="r">今年无薪假</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  const avg = v => S.n ? (Math.round(v / S.n * 10) / 10) : '—', flag = n => n ? `<span class="bdg amber">${n} 人剩 0 天</span>` : S.n ? '<span class="bdg green">正常</span>' : '';
+  const card = (title, badge, xs) => `<div class="lv"><div class="lv-h"><b>${title}</b>${badge}</div><div class="lv-m">${xs.map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div></div>`;
+  return `<div class="panel"><div class="pl-head"><h2>员工假期与状态 ${Y}</h2><span class="hint">${note}</span></div>
+    <div class="chart-body g3" id="ov-leave">${card('AL / PH', flag(S.ap0), [[avg(S.ap), '平均剩余天数'], [S.apU, '已使用天数'], [S.n, '已转正员工']])}
+      ${card('MC / 住院 MC', flag(S.mc0), [[avg(S.mc), 'MC 平均剩余'], [S.mcU, '今年 MC 天数'], [S.hmcU, '住院 MC 天数']])}
+      ${card('Unpaid Leave', '<span class="bdg">今年累计</span>', [[S.unp, '无薪假总天数'], [S.unpN, '涉及员工'], [S.pb + S.notice, 'PB / Notice']])}</div>
+    <div class="scroll"><table class="cards-m"><thead><tr><th>员工</th><th>状态</th><th>AL/PH</th><th>MC</th><th>住院 MC</th><th class="r">今年无薪假</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
 /* 月份状态 */
 function ovStatusTable(){
   const ms = ovMonths().reverse().slice(0, 8);
   if (!ms.length) return '';
-  return `<div class="panel chart-panel"><div class="pl-head"><h2>月份状态</h2><span class="hint">每个月的薪资和月账做到哪里</span></div>
-    <div class="scroll"><table><thead><tr><th>月份</th><th>每月薪资</th><th>月账</th><th class="r">Net Profit</th><th></th></tr></thead><tbody>` +
-    ms.map(m => { const a = db.accounts[m]; const st = accStatus(m); const r = a ? accResult(m, a) : null;
-      return `<tr><td><b>${monthLabel(m)}</b></td>
-        <td>${db.months[m] ? '<span class="st st-closed" style="background:#E2F2EA;color:#075C40">已保存</span>' : '<span class="st st-draft">还没保存</span>'}</td>
-        <td>${a ? stBadge(st) + (st === 'pending' && a.pendingNote ? ` <span class="hint">等待：${esc(a.pendingNote)}</span>` : '') : '<span class="hint">还没开始</span>'}</td>
-        <td class="r">${r ? (r.net < 0 ? '−' : '') + fmt(Math.abs(r.net)) : '—'}</td>
-        <td style="text-align:right"><button class="btn sm" data-ovpay="${m}">薪资</button> <button class="btn sm" data-ovacc="${m}">月账</button></td></tr>`; }).join('') +
+  return `<div class="panel"><div class="pl-head"><h2>月份状态</h2><span class="hint">每个月的薪资和月账进度</span></div>
+    <div class="scroll"><table class="cards-m"><thead><tr><th>月份</th><th>薪资</th><th>月账</th><th class="r">Net Profit</th><th>完成进度</th><th>下一步</th><th></th></tr></thead><tbody>` +
+    ms.map(m => { const a = db.accounts[m]; const st = a ? accStatus(m) : ''; const r = a ? accResult(m, a) : null;
+      return `<tr><td class="lead"><b>${monthLabel(m)}</b></td><td data-l="薪资">${payBadge(!!db.months[m])}</td>
+        <td data-l="月账"><div>${accBadge(st)}${st === 'pending' && a.pendingNote ? ` <span class="hint">等待：${esc(a.pendingNote)}</span>` : ''}</div></td>
+        <td class="r" data-l="Net Profit">${netCell(r)}</td>${progCells(!!db.months[m], st)}
+        <td class="acts"><div class="toolbar" style="justify-content:flex-end"><button class="btn sm" data-ovpay="${m}">薪资</button><button class="btn sm" data-ovacc="${m}">月账</button></div></td></tr>`; }).join('') +
     `</tbody></table></div></div>`;
 }
 function bindOvStatus(){
@@ -3532,6 +3569,8 @@ function renderStaff(){
   const all = db.employees;
   const nAct = all.filter(e => e.active !== false).length;
   $('[data-filter=active]').textContent = `在职 ${nAct}`; $('[data-filter=left]').textContent = `已离职 ${all.length - nAct}`; $('[data-filter=all]').textContent = `全部 ${all.length}`;
+  const act = all.filter(e => e.active !== false), full = act.filter(e => Calc.employmentOf(e) === 'full').length, kpi = (l, v, s) => `<div class="panel kpi"><span>${l}</span><b>${v}</b><small>${s}</small></div>`;
+  $('#s-kpi').innerHTML = kpi('在职员工', act.length, esc(db.settings.company.branch || '')) + kpi('全职', full, 'Full-time') + kpi('兼职', act.length - full, 'Part-time');
   const list = all.filter(e => staffFilter === 'all' || (staffFilter === 'active') === (e.active !== false));
   const box = $('#s-list');
   if (!list.length){
@@ -3539,14 +3578,17 @@ function renderStaff(){
   }
   const can = e => { const el = e.eligible || {commission:true, allowance:true, attendance:true};
     const a = [el.commission && '抽成', el.allowance && '津贴', el.attendance && '全勤'].filter(Boolean); return a.length ? '可拿' + a.join('、') : '只拿薪资'; };
-  box.innerHTML = list.map(e => `<div class="staff-row${e.active === false ? ' left' : ''}">
-      <div><b>${esc(e.name)}</b><div class="sub">${Calc.employmentOf(e) === 'full' ? (e.confirmed ? '全职' : '全职（PB）') : '兼职'}，${esc(e.position || '—')}${e.notice ? `，<span style="color:var(--amber)">Notice period 到 ${esc(e.notice.last || '—')}</span>` : ''}${e.ic ? '，IC ' + esc(e.ic) : '，<span style="color:var(--amber)">未填 IC</span>'}</div></div>
-      <div><span class="col-label">薪资</span><span class="pay">${e.payType === 'hourly' ? rm(e.hourlyRate) + ' / 小时' : rm(e.basic)}</span><div class="sub">${can(e)}${Number(e.otRate) > 0 ? '，加班 ' + rm(e.otRate) + ' / 次' : ''}</div></div>
-      <div><span class="col-label">银行</span>${esc(e.bank || '—')}<div class="sub">${esc(e.acc || '')}</div></div>
-      <div><span class="col-label">EPF + SOCSO + EIS</span><button class="switch${e.statutory !== false ? ' on' : ''}" data-stat="${e.id}" aria-pressed="${e.statutory !== false}">${e.statutory !== false ? '✓ 有扣' : '不扣'}</button></div>
-      <div><span class="col-label">状态</span><button class="switch${e.active !== false ? ' on' : ''}" data-act="${e.id}" aria-pressed="${e.active !== false}">${e.active !== false ? '在职' : '已离职'}</button></div>
-      <div><button class="btn sm" data-edit="${e.id}">修改</button></div>
-    </div>`).join('');
+  box.innerHTML = `<table class="cards-m"><thead><tr><th>员工</th><th>职位 / 分行</th><th>雇佣类型</th><th>入职日期</th><th>底薪 / 时薪</th><th>银行</th><th>EPF + SOCSO + EIS</th><th>状态</th><th></th></tr></thead><tbody>` + list.map(e => `<tr class="staff-row${e.active === false ? ' left' : ''}">
+      <td class="lead"><div class="who2"><div class="ava" aria-hidden="true">${esc(([...String(e.name || '').trim()][0] || '?').toUpperCase())}</div><div><b>${esc(e.name)}</b><div class="sub nw">${e.ic ? 'IC ' + esc(e.ic) : '<span style="color:#8A4B00">未填 IC</span>'}</div></div></div></td>
+      <td data-l="职位 / 分行"><div style="white-space:normal">${esc(e.position || '—')}<div class="sub">${esc(e.branch || '')}</div></div></td>
+      <td data-l="雇佣类型"><div>${Calc.employmentOf(e) === 'full' ? (e.confirmed ? '全职' : '全职（PB）') : '兼职'}${e.notice ? `<div class="sub" style="color:#8A4B00">Notice period 到 ${esc(e.notice.last || '—')}</div>` : ''}</div></td>
+      <td data-l="入职日期">${esc(e.joined || '—')}</td>
+      <td data-l="底薪 / 时薪"><div><b>${e.payType === 'hourly' ? rm(e.hourlyRate) + ' / 小时' : rm(e.basic)}</b><div class="sub">${can(e)}${Number(e.otRate) > 0 ? '<br>加班 ' + rm(e.otRate) + ' / 次' : ''}</div></div></td>
+      <td data-l="银行"><div>${esc(e.bank || '—')}<div class="sub nw">${esc(e.acc || '')}</div></div></td>
+      <td data-l="EPF + SOCSO + EIS"><button class="switch${e.statutory !== false ? ' on' : ''}" data-stat="${e.id}" aria-pressed="${e.statutory !== false}">${e.statutory !== false ? '✓ 有扣' : '不扣'}</button></td>
+      <td data-l="状态"><button class="switch${e.active !== false ? ' on' : ''}" data-act="${e.id}" aria-pressed="${e.active !== false}">${e.active !== false ? '在职' : '已离职'}</button></td>
+      <td class="acts"><div class="toolbar"><button class="btn sm" data-edit="${e.id}">修改</button></div></td>
+    </tr>`).join('') + '</tbody></table>';
   box.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openDrawer(b.dataset.edit));
   box.querySelectorAll('[data-stat]').forEach(b => b.onclick = () => {
     const e = db.employees.find(x => x.id === b.dataset.stat); e.statutory = e.statutory === false; persist(`${e.name}：EPF/SOCSO/EIS ${e.statutory !== false ? '扣' : '不扣'}`); renderStaff();
@@ -3621,13 +3663,18 @@ $('#f-delete').onclick = () => {
 ================================================================= */
 function renderHistory(){
   const ms = Object.keys(db.months).sort().reverse(); const box = $('#h-list');
+  $('#h-branch').textContent = db.settings.company.branch || ''; $('#h-branch').hidden = !db.settings.company.branch;
+  const last = ms.length ? ms.reduce((a, m) => (db.months[m].savedAt || 0) > (db.months[a].savedAt || 0) ? m : a) : '', kpi = (l, v, s) => `<div class="panel kpi"><span>${l}</span><b>${v}</b><small>${s}</small></div>`;
+  $('#h-kpi').innerHTML = kpi('已保存月份', ms.length, '每月薪资') + kpi('最近保存', last ? monthLabel(last) : '—', last ? when(db.months[last].savedAt) : '还没有') + kpi('已 Closed', ms.filter(payrollLocked).length, '锁住，不能改');
   if (!ms.length){ box.innerHTML = '<div class="empty">还没有保存任何月份。做好一个月的薪资后，按「保存这个月」。</div>'; return; }
-  box.innerHTML = `<table><thead><tr><th>月份</th><th class="r">员工</th><th class="r">转账给员工</th><th class="r">公司总支出</th><th>保存时间</th><th></th></tr></thead><tbody>` +
+  box.innerHTML = `<table class="cards-m"><thead><tr><th>月份</th><th class="r">员工人数</th><th class="r">总薪资</th><th class="r">公司 EPF</th><th class="r">SOCSO + EIS</th><th class="r">转账给员工</th><th class="r">公司总支出</th><th>保存时间</th><th>状态</th><th></th></tr></thead><tbody>` +
     ms.map(m => {
-      const mo = db.months[m];
+      const mo = db.months[m], lock = payrollLocked(m);
       const rs = savedPayroll(m).rows.map(r => r.p); const s = k => rs.reduce((a, p) => a + p[k], 0);
-      return `<tr><td><b>${monthLabel(m)}</b></td><td class="r">${rs.length}</td><td class="r">${fmt(s('net'))}</td><td class="r">${fmt(s('employerCost'))}</td>
-        <td>${when(mo.savedAt)}${payrollLocked(m) ? ' ' + stBadge('closed') : ''}</td><td style="text-align:right"><button class="btn sm" data-open="${m}">打开</button> ${payrollLocked(m) ? '' : `<button class="btn sm ghost" data-del="${m}">删除</button>`}</td></tr>`;
+      return `<tr><td class="lead"><b>${monthLabel(m)}</b></td><td class="r" data-l="员工人数">${rs.length}</td><td class="r" data-l="总薪资">${fmt(s('gross'))}</td><td class="r" data-l="公司 EPF">${fmt(s('epfEr'))}</td><td class="r" data-l="公司 SOCSO + EIS">${fmt(s('socsoEr') + s('eisEr'))}</td>
+        <td class="r" data-l="转账给员工">${fmt(s('net'))}</td><td class="r" data-l="公司总支出">${fmt(s('employerCost'))}</td>
+        <td data-l="保存时间">${when(mo.savedAt)}</td><td data-l="状态">${lock ? stBadge('closed') : '<span class="bdg green">已保存</span>'}</td>
+        <td class="acts"><div class="toolbar" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm primary" data-open="${m}">打开</button>${lock ? '' : `<button class="btn sm danger" data-del="${m}">删除</button>`}</div></td></tr>`;
     }).join('') + '</tbody></table>';
   box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { go('month'); openMonth(b.dataset.open); });
   box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
@@ -3643,6 +3690,7 @@ function renderHistory(){
 ================================================================= */
 function renderSettings(){
   const s = db.settings; const set = (sel, v) => $(sel).value = v ?? '';
+  $('#c-brname').textContent = s.company.branch || ''; $('#c-brname').hidden = !s.company.branch;
   set('#c-name', s.company.name); set('#c-reg', s.company.reg); set('#c-addr', s.company.addr); set('#c-epf', s.company.epf);
   ruleDraft = structuredClone(s.branchRules); ruleBr = brKey(s.company.branch) in ruleDraft ? brKey(s.company.branch) : Object.keys(ruleDraft)[0];
   renderRuleBranches(); showRules();
@@ -3724,10 +3772,18 @@ $('#c-save').onclick = () => {
 ================================================================= */
 function renderBackup(){
   const t = db.meta.lastBackup;
-  $('#b-last').textContent = t ? `上次下载：${when(t)}` : '还没下载过备份';
+  $('#b-last').textContent = t ? `上次下载：${when(t)}` : '还没下载过备份'; $('#b-grid').classList.toggle('g2', cloudOn);
+  backupState(cloudOn ? null : t);
   if (!cloudOn) return;
   $('#b-lede').textContent = '资料存在云端，每天自动备份。这里也可以下载一份放在电脑里（例如每个月出完薪水后）。';
   $('#b-cloud').hidden = false; loadCloudBackups();
+}
+// 备份状态（只是显示）：云端 = 最近一份每日备份；没用云端 = 上次下载
+function backupState(at, r){
+  const ico = '<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.950A6 6 0 0 0 6.200 9.200 4.500 4.500 0 0 0 7 18z"/></svg>', fact = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`;
+  const last = cloudOn ? (!r ? '载入中…' : !r.ok ? '载入不到' : r.json.length ? esc(r.json[0].day) : '还没有') : at ? when(at) : '还没下载过', ok = cloudOn ? r && r.ok && r.json.length : at;
+  $('#b-state').innerHTML = `<div class="bk-st"><div class="bk-i">${ico}</div><div><b>${cloudOn ? '云端每天自动备份' : '手动下载备份'}</b><span class="hint">最近一次：${last}</span></div>${!cloudOn || r ? `<span class="bdg ${ok ? 'green' : 'amber'}">${ok ? '有备份' : '还没有备份'}</span>` : ''}</div>
+    <div class="facts">${fact('最近备份', last)}${fact('备份频率', cloudOn ? '每天第一次保存前' : '自己下载')}${fact('备份内容', '员工、设定、每月记录')}</div>`;
 }
 const bkFilter = () => cloud.branch ? '&branch=eq.' + encodeURIComponent(cloud.branch) : '';
 // 备份文件是别间分行的 → 不能读进这一间
@@ -3738,10 +3794,10 @@ function wrongBranch(d){
 async function loadCloudBackups(){
   const box = $('#b-cloudList');
   const r = await api('/rest/v1/payroll_backups?select=day,rev,created_at&order=day.desc&limit=60' + bkFilter());
+  backupState(null, r);
   if (!r.ok){ box.textContent = '载入不到云端备份，请检查网络'; return; }
   if (!r.json.length){ box.textContent = '还没有（明天第一次保存时会留第一份）'; return; }
-  box.innerHTML = `<table><thead><tr><th>日期</th><th class="r">版本</th><th></th></tr></thead><tbody>${r.json.map(b =>
-    `<tr><td>${esc(b.day)}</td><td class="r">${b.rev}</td><td style="text-align:right"><button class="btn sm" data-bk="${esc(b.day)}">下载</button></td></tr>`).join('')}</tbody></table>`;
+  box.innerHTML = r.json.map(b => `<div class="bk-row"><div><b>${esc(b.day)}</b><span class="hint">版本 ${b.rev}</span></div><button class="btn sm" data-bk="${esc(b.day)}">下载</button></div>`).join('');
   box.querySelectorAll('[data-bk]').forEach(b => b.onclick = async () => {
     const x = await api(`/rest/v1/payroll_backups?select=data&day=eq.${b.dataset.bk}${bkFilter()}`);
     if (!x.ok || !x.json.length) return toast('下载不到，请再试一次');
