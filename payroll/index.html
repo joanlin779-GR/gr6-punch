@@ -3425,7 +3425,7 @@ function renderOverview(){
   const ex = k => (r.expenses.find(x => x.key === k) || {}).amount || 0, asv = k => as && as.filled ? rm(as[k]) : '—';
 
   box.innerHTML = `
-    ${late === null || late > 31 ? `<div class="notice warn"><span>${late === null ? '还没下载过备份。' : `上次备份是 ${late} 天前。`}资料只存在这台电脑的浏览器里，建议现在下载一次。</span><button class="btn sm" onclick="go('backup')">去备份</button></div>` : ''}
+    ${late === null || late > 31 ? `<div class="notice ${cloudOn ? 'info' : 'warn'}" id="ov-bk"><span>${late === null ? '还没下载过备份。' : `上次下载备份是 ${late} 天前。`}${cloudOn ? '资料存在云端，每天自动备份。建议每个月也下载一份放在电脑里。' : '资料只存在这台电脑的浏览器里，建议现在下载一次。'}</span><button class="btn sm" onclick="go('backup')">去备份</button></div>` : ''}
     <div class="panel strip"><b>${monthLabel(ovMonth)}进度</b>${payBadge(!!db.months[ovMonth], '薪资：')}<span class="bdg ${st.c}">月账：${STATUS[cur.status]}</span>
       <span class="hint">${cur.status === 'pending' && db.accounts[ovMonth].pendingNote ? `等待：${esc(db.accounts[ovMonth].pendingNote)}` : left ? `还有 ${left} 项需要完成` : '全部完成'}</span></div>
     <div class="g2">
