@@ -839,7 +839,7 @@
           <div><h2>其他薪资设定</h2><p class="hint">全勤奖、加班费、打卡 App 和 EPF / SOCSO / EIS 的算法</p></div>
           <div class="grid">
             <label class="field">全勤奖 (RM)<input type="number" min="0" id="o-att"></label>
-            <label class="field">新员工的预设加班费 (RM / 次)<input type="number" min="0" id="o-ot"></label>
+            <label class="field" id="o-otbox">新员工的预设加班费 (RM / 次，只用在 2026 年 12 月)<input type="number" min="0" id="o-ot"></label>
             <label class="field">打卡 App 开始日期（这天起：OT 按小时 ×1.5、兼职迟到只标记；空 = 还没用）<input type="date" id="o-punchFrom"></label>
             <label class="field" style="grid-column:1/-1">EPF / SOCSO / EIS 用什么来算
               <select id="o-mode">
@@ -939,7 +939,7 @@
         <label class="field full" id="f-frombox" hidden>全职 / 兼职从哪个月开始照新的算（整个月）<input type="month" id="f-from"></label>
         <label class="field" data-for="monthly">底薪 (RM / 月)<input type="number" step="0.01" min="0" id="f-basic"></label>
         <label class="field" data-for="hourly">时薪 (RM / 小时)<input type="number" step="0.01" min="0" id="f-hourlyRate"></label>
-        <label class="field">每次加班费 (RM，没有填 0)<input type="number" step="0.01" min="0" id="f-ot"></label>
+        <label class="field" id="f-otbox">每次加班费 (RM，只用在 2026 年 12 月，没有填 0)<input type="number" step="0.01" min="0" id="f-ot"></label>
         <div class="field full">可以拿
           <div class="checks">
             <button type="button" class="chip" id="f-elComm" aria-pressed="false">抽成</button>
@@ -1106,7 +1106,7 @@ const Calc = (() => {
     const allow = el.allowance ? part(toSen(allowance(month.salesB, settings.allowance))) : 0;
     const attendance = (el.attendance && entry.attendance) ? toSen(settings.attendanceBonus) : 0;
     const otRate = toSen(emp.otRate);
-    const otCount = Number(entry.otCount) || 0;
+    const otCount = String(month.month || '') >= RULE_FROM ? 0 : Number(entry.otCount) || 0;      // 2027 年 1 月起只按小时（老板 2026-12-31）
     // 打卡 App 之后的加班：几小时 × 底薪÷26÷8 × 1.5（只有月薪员工）
     const otHours = hourly ? 0 : Math.max(0, Number(entry.otHours) || 0);
     const otHoursPay = Math.round(toSen(emp.basic) * 1.5 * otHours / 208);
@@ -1486,7 +1486,8 @@ const Calc = (() => {
       if (t === 'UNKNOWN'){ r.unknown.push({d, raw: c.raw}); continue; }
       if (t === 'WORK' || t === 'OT' || t === 'OTHER'){
         r.workDays++;
-        if (t === 'OT' && !hourly){ if (punched && c.hours !== null) r.otHours += c.hours; else r.otCount++; }
+        if (t === 'OT' && !hourly){ if ((punched || by27) && c.hours !== null) r.otHours += c.hours;
+          else { r.otCount++; if (by27 && !(punched && c.span != null)) r.notes.push(`${d}日 写了 OT 但没写几小时，没有算加班费`); } }
         if (hourly){
           let h = c.hours;
           if (h === null && c.span != null){ h = c.span; r.notes.push(`${d}日 没有打卡结果，按排班时间算 ${h} 小时`); }
@@ -1676,7 +1677,7 @@ const Calc = (() => {
     return {byMonth, used};
   }
 
-  const VERSION = '2027.01-9';   // 计算方式版本：（2027.01-9：月账支出加货损整笔；2027.01-8：迟到 / 早退按分钟、旷工、做满 7 天 ×1.5、货损照天数 + RM2,000、无薪假上限、辞职那年的假期上限；2027.01-7：做到一半入职 / 离职按在职天数算；2027.01-6：notice period 假期暂停；2027.01-5：津贴刚好到门槛也拿、每间分行自己的门槛、住院 MC、MC 每月累计）保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记；2027.01-4：补打卡第 4 次起每次罚 RM50）
+  const VERSION = '2027.01-10';   // 计算方式版本：（2027.01-10：2027 年 1 月起没有「每次加班费」，加班只按小时；2027.01-9：月账支出加货损整笔；2027.01-8：迟到 / 早退按分钟、旷工、做满 7 天 ×1.5、货损照天数 + RM2,000、无薪假上限、辞职那年的假期上限；2027.01-7：做到一半入职 / 离职按在职天数算；2027.01-6：notice period 假期暂停；2027.01-5：津贴刚好到门槛也拿、每间分行自己的门槛、住院 MC、MC 每月累计）保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记；2027.01-4：补打卡第 4 次起每次罚 RM50）
   const FIX_FREE = 3, FIX_FINE = 50;   // 补打卡：每月 3 次免费，第 4 次起每次罚 RM50（老板直接补也算次数；被拒绝、App 问题的不算，老板 2026-12-27）
   return {VERSION, epf, socso, eis, commissionRate, allowance, payslip, assets, stockLossSplit, stockLossShare, month, RULE_FROM, CUT_DAYS, noticeCap, employmentOf, isDigitalMarketing, rentFor, accounts,
     parseTable, parseCell, parseRoster, matchRoster, lateHalfHours, attendanceOf, htmlTableToTsv,
@@ -2140,6 +2141,8 @@ function savedPayroll(m){
   if (mo.computed) return {rows: mo.computed.rows, stockLoss: mo.computed.stockLoss, stored: true};
   return {...liveCalcOf(mo), stored: false};
 }
+// 「每次加班费」只用在 2026 年 12 月（老板 2026-12-31）：12 月还没 Closed 才显示；其他分行从 2027 年 1 月开始，用不到
+const perTimeOt = () => firstMonth() < Calc.RULE_FROM && !payrollLocked('2026-12');
 function payrollLocked(m){ const a = db.accounts[m]; return !!(a && a.status === 'closed'); }
 function monthCalc(){
   const saved = db.months[current.month];
@@ -2196,7 +2199,7 @@ function renderPeople(){
       <div class="ctl">
         ${hourly ? `<label class="hours">工时<input type="number" min="0" step="0.5" data-f="hours" value="${esc(en.hours)}" inputmode="decimal">小时</label>` : ''}
         ${el.attendance ? `<button type="button" class="chip" data-toggle="attendance" aria-pressed="${!!en.attendance}">全勤</button>` : ''}
-        ${Number(emp.otRate) > 0 ? `<div class="stepper" title="每次 ${rm(emp.otRate)}"><span>加班</span><button type="button" data-step="-1" aria-label="减少加班">−</button><input type="number" min="0" step="1" data-f="otCount" value="${esc(en.otCount || 0)}" aria-label="加班次数"><button type="button" data-step="1" aria-label="增加加班">+</button></div>` : ''}
+        ${current.month < Calc.RULE_FROM && Number(emp.otRate) > 0 ? `<div class="stepper" title="每次 ${rm(emp.otRate)}"><span>加班</span><button type="button" data-step="-1" aria-label="减少加班">−</button><input type="number" min="0" step="1" data-f="otCount" value="${esc(en.otCount || 0)}" aria-label="加班次数"><button type="button" data-step="1" aria-label="增加加班">+</button></div>` : ''}
         <button type="button" class="linkbtn" data-more aria-expanded="${!!hasMore}">${hasMore ? '迟到 / 其他加减 / 报销（有填）' : '迟到 / 其他加减 / 报销'}</button>
       </div>
       <div class="net"><span>实发</span><b data-net></b></div>
@@ -2276,7 +2279,7 @@ function applyAttendance(att){
   staffForMonth().forEach(emp => {
     const r = att.rows[emp.id]; if (!r) return;
     const s = r.sum; const en = entryFor(emp.id);
-    if (s.hourly) en.hours = String(s.hours); else en.otCount = s.otCount;
+    if (s.hourly) en.hours = String(s.hours); else en.otCount = current.month < Calc.RULE_FROM ? s.otCount : 0;
     if (s.lateMins !== undefined){ en.lateMins = s.lateMins ? String(s.lateMins) : ''; en.earlyMins = s.earlyMins ? String(s.earlyMins) : ''; en.restWork = s.restWork.length ? String(s.restWork.length) : ''; }
     if ((emp.eligible || {}).attendance) en.attendance = s.fullAttendance;
     en.lateHours = s.lateHours ? String(s.lateHours) : '';
@@ -2725,7 +2728,7 @@ function renderAttendance(){
       if (s.hourly && s.unpaid.length) warn.push('兼职的 UNPAID 不另外扣钱（本来就只算工时）');
       const nf = (att.fixes || {})[emp.id];
       if (nf) warn.push(nf > Calc.FIX_FREE ? `<b class="no">补打卡 ${nf} 次，罚 ${nf - Calc.FIX_FREE} 次（${rm((nf - Calc.FIX_FREE) * Calc.FIX_FINE)}）</b>` : `补打卡 ${nf} 次（${Calc.FIX_FREE} 次内不罚）`);
-      return `<tr data-att="${emp.id}"><td><b>${esc(emp.name)}</b></td><td class="num">${s.workDays} 天</td><td class="num">${s.hourly ? '—' : [s.otCount || !s.otHours ? s.otCount + ' 次' : '', s.otHours ? s.otHours + ' 小时' : ''].filter(Boolean).join('、')}</td>
+      return `<tr data-att="${emp.id}"><td><b>${esc(emp.name)}</b></td><td class="num">${s.workDays} 天</td><td class="num">${s.hourly ? '—' : [current.month < Calc.RULE_FROM && (s.otCount || !s.otHours) ? s.otCount + ' 次' : '', current.month >= Calc.RULE_FROM && !s.otHours ? '0 小时' : '', s.otHours ? s.otHours + ' 小时' : ''].filter(Boolean).join('、')}</td>
         <td>${[s.late.length ? `${s.late.length} 次，扣 ${s.lateMins !== undefined ? s.lateMins + ' 分钟' : s.lateHours + ' 小时'}<br><span class="hint">${s.late.map(x => `${x.d}日 ${x.min} 分钟`).join('、')}</span>` : '',
           (s.early || []).length ? `早退 ${s.early.length} 次，扣 ${s.earlyMins !== undefined ? s.earlyMins + ' 分钟' : s.earlyHours + ' 小时'}<br><span class="hint">${s.early.map(x => `${x.d}日 ${x.min} 分钟`).join('、')}</span>` : '',
           (s.lateFlag || []).length ? `<span class="hint">只标记、不扣：${s.lateFlag.map(x => `${x.d}日${x.early ? '早退' : '迟到'} ${x.min} 分钟`).join('、')}</span>` : ''].filter(Boolean).join('<br>') || '—'}</td>
@@ -2804,6 +2807,8 @@ function renderLive(){
   }
   if (current.gpA === '' || current.gpA == null) n.push(['warn', '还没填 Gross Profit，抽成会是 0。']);
   const nr = missingReasons(); if (nr && !locked) n.push(['bad', `考勤有 ${nr} 个排班改动还没写原因（第 2 步红色框），写好才能保存。`]);
+  const bare = locked || !current.attendance ? [] : staffForMonth().flatMap(e => { const r = current.attendance.rows[e.id], d = ((r && r.sum.notes) || []).filter(x => / 写了 OT 但没写几小时/.test(x)).map(x => x.split(' ')[0]); return d.length ? [`${esc(e.name)} ${d.join('、')}`] : []; });
+  if (bare.length) n.push(['warn', `写了 OT 但没写几小时，没有算加班费：${bare.join('；')}。请在 Google Sheet 那一格写例 OT 3 hours，再重新读取考勤；或在第 3 步自己填「加班几小时」。`]);
   const np = noPunchList(); if (np.length && !locked) n.push(['bad', `有排班、但没有打卡结果：${np.map(esc).join('；')}。请到打卡 App 的 Month 处理好（补打卡 / 改班 / MC / 请假 / Absent），等几分钟再重新读取考勤，才能保存。`]);
   if (!locked && current.month >= Calc.RULE_FROM) staffForMonth().forEach(e => {
     const x = cutOf(e), en = entryFor(e.id); if (x) n.push(['warn', `${esc(e.name)} 无薪假 ${esc(en.unpaidDays)} 天（超过 ${Calc.CUT_DAYS} 天）：${en.cutIncentive ? `已经扣抽成 + 津贴 ${rm(x)}` : `你可以决定扣抽成 + 津贴 ${rm(x)}（第 3 步那位员工的「扣抽成 + 津贴」）`}。`]);
@@ -3834,7 +3839,7 @@ function renderStaff(){
       <td data-l="职位 / 分行"><div style="white-space:normal">${esc(e.position || '—')}<div class="sub">${esc(e.branch || '')}</div></div></td>
       <td data-l="雇佣类型"><div>${Calc.employmentOf(e) === 'full' ? (e.confirmed ? '全职' : '全职（PB）') : '兼职'}${e.notice ? `<div class="sub" style="color:#8A4B00">Notice period 到 ${esc(e.notice.last || '—')}</div>` : ''}</div></td>
       <td data-l="入职日期">${esc(e.joined || '—')}</td>
-      <td data-l="底薪 / 时薪"><div><b>${e.payType === 'hourly' ? rm(e.hourlyRate) + ' / 小时' : rm(e.basic)}</b><div class="sub">${can(e)}${Number(e.otRate) > 0 ? '<br>加班 ' + rm(e.otRate) + ' / 次' : ''}</div></div></td>
+      <td data-l="底薪 / 时薪"><div><b>${e.payType === 'hourly' ? rm(e.hourlyRate) + ' / 小时' : rm(e.basic)}</b><div class="sub">${can(e)}${perTimeOt() && Number(e.otRate) > 0 ? '<br>加班 ' + rm(e.otRate) + ' / 次' : ''}</div></div></td>
       <td data-l="银行"><div>${esc(e.bank || '—')}<div class="sub nw">${esc(e.acc || '')}</div></div></td>
       <td data-l="EPF + SOCSO + EIS"><button class="switch${e.statutory !== false ? ' on' : ''}" data-stat="${e.id}" aria-pressed="${e.statutory !== false}">${e.statutory !== false ? '✓ 有扣' : '不扣'}</button></td>
       <td data-l="状态">${e.moved ? `<span class="hint" style="white-space:normal">已搬去 ${esc(titleBr(e.moved.to))}<br>${esc(monthLabel(e.moved.from))}起</span>` : ''}<button${e.moved ? ' hidden' : ''} class="switch${e.active !== false ? ' on' : ''}" data-act="${e.id}" aria-pressed="${e.active !== false}">${e.active !== false ? '在职' : '已离职'}</button></td>
@@ -3901,7 +3906,7 @@ function openDrawer(id){
   const set = (sel, v) => $(sel).value = v ?? '';
   set('#f-name', e.name); set('#f-ic', e.ic); set('#f-position', e.position); set('#f-joined', e.joined); set('#f-confirmed', e.confirmed); set('#f-last', e.last || (e.notice && e.notice.last) || ''); set('#f-branch', e.branch);
   set('#f-bank', e.bank); set('#f-acc', e.acc); set('#f-payType', e.payType || 'monthly'); set('#f-employment', Calc.employmentOf(e)); set('#f-basic', e.basic || '');
-  set('#f-hourlyRate', e.hourlyRate || ''); set('#f-ot', e.otRate ?? 0); set('#f-statutory', e.statutory === false ? '0' : '1');
+  set('#f-hourlyRate', e.hourlyRate || ''); set('#f-ot', e.otRate ?? 0); $('#f-otbox').hidden = !perTimeOt(); set('#f-statutory', e.statutory === false ? '0' : '1');
   set('#f-lindung', e.lindung ? '1' : '0'); set('#f-epfno', e.epfNo); set('#f-socsono', e.socsoNo); set('#f-active', e.active === false ? '0' : '1');
   const el = e.eligible || {commission:true, allowance:true, attendance:true};
   $('#f-elComm').setAttribute('aria-pressed', !!el.commission); $('#f-elAllow').setAttribute('aria-pressed', !!el.allowance); $('#f-elAtt').setAttribute('aria-pressed', !!el.attendance);
@@ -4011,7 +4016,7 @@ function renderSettings(){
     $('#r-brbox').hidden = true; $('#c-branch').readOnly = true; $('#r-brh').textContent = '新增分行';
     $('#r-brhint').textContent = `现在的设定是 ${titleBr(cloud.branch)} 的，每间分行分开。开新分行时在这里加，加了选单就可以切换过去。`;
   }
-  set('#o-att', s.attendanceBonus); set('#o-ot', s.defaultOt); set('#o-mode', s.mode); set('#o-punchFrom', s.punchFrom);
+  set('#o-att', s.attendanceBonus); set('#o-ot', s.defaultOt); $('#o-otbox').hidden = !perTimeOt(); set('#o-mode', s.mode); set('#o-punchFrom', s.punchFrom);
   set('#sl-pct', s.stockLoss.companyPct); set('#sl-slots', s.stockLoss.slots); set('#sl-limit', s.stockLoss.limit ?? 2000);
   set('#c-branch', s.company.branch); set('#ac-internet', s.accounts.internet); set('#ac-rent', s.accounts.rent);
   set('#ac-rentNew', s.accounts.rentNew); set('#ac-rentNewFrom', s.accounts.rentNewFrom);
