@@ -408,7 +408,7 @@
     <div id="t-sched" class="hide"><div id="s-roster"></div><div id="sched"></div></div>
     <div id="t-leave" class="hide"><div id="leave"><p class="mute">Loading…</p></div></div>
     <div id="t-claim" class="hide"><div id="claim"><p class="mute">Loading…</p></div></div>
-    <div id="t-me" class="hide"><div id="mine"><p class="mute">Loading…</p></div><button class="btn light" id="logout-me">Log out</button></div>
+    <div id="t-me" class="hide"><div id="m-push" style="margin-bottom:12px"></div><div id="mine"><p class="mute">Loading…</p></div><button class="btn light" id="logout-me">Log out</button></div>
   </section>
 
   <!-- 老板 / 股东 -->
@@ -561,9 +561,20 @@ function cellSay(cell){
 }
 const NO_WORK = {OFF:'Today is your OFF day', MC:'You are on MC today'};
 const inText = () => me && me.today && me.today.noWork ? 'Clock in anyway' : 'CLOCK IN';
+const wfhHome = () => me.roster ? 'sched' : 'claim';
 function renderMe(r){
   me = r;
-  $('#nav-claim').classList.toggle('hide', !r.claim); $('#staff-nav').classList.toggle('five', !!r.claim);
+  $('#nav-claim').classList.toggle('hide', !r.claim); $('#staff-nav').classList.toggle('five', !!r.claim && !r.wfh);
+  const nav = k => $(`#staff-nav [data-tab="${k}"]`);
+  ['punch', 'leave'].forEach(k => nav(k).classList.toggle('hide', !!r.wfh)); nav('sched').classList.toggle('hide', !!r.wfh && !r.roster);
+  $('#m-push').innerHTML = '';
+  // 在家工作（老板 2026-12-30）：没有打卡、请假；只有老板勾了的 SCHEDULE / CLAIM + ME（名字、通知、Log out）
+  if (r.wfh){
+    renderPush(r);
+    const on = $('#staff-nav button.on');
+    if (!on || on.classList.contains('hide')) nav(wfhHome()).click(); else if (on.dataset.tab === 'me') loadMine();
+    return;
+  }
   $('#s-name').textContent = 'Hi, ' + r.name;
   const t = r.today || {};
   $('#s-date').textContent = t.date ? niceDate(t.date) : '';
@@ -635,13 +646,14 @@ const PUSH_HELP = {
   blocked:'Notifications are blocked.' + (isIOS ? steps(['Open iPhone <b>Settings</b>', 'Tap <b>Notifications</b>, then <b>GR6 Punch</b>', 'Turn on <b>Allow Notifications</b>', 'Open this app again'])
     : steps(['In Chrome, tap <b>⋮</b>, then <b>Settings</b>', 'Tap <b>Site settings</b>, then <b>Notifications</b>', 'Find this app and choose <b>Allow</b>', 'Open this app again']))};
 function renderPush(r){
-  const p = r.push, boss = r.role !== 'staff', el = $(boss ? '#b-push' : '#s-push');
+  const p = r.push, boss = r.role !== 'staff', el = $(boss ? '#b-push' : r.wfh ? '#m-push' : '#s-push');
   const showIt = !!(p && p.on && !p.have && !p.skip);
   if (boss) $('#b-pushcard').classList.toggle('hide', !showIt);
   else $('#b-in').classList.toggle('dim', showIt && !!p.must);          // 还不能打卡 → 按钮变灰
   if (!showIt){ el.innerHTML = ''; return; }
   const can = pushCan();
   const why = boss ? 'Get a message when staff ask for leave or a punch fix, send an MC photo, or do not clock in.'
+    : r.wfh ? 'Turn on notifications: a message when your boss answers your claim or roster.'
     : p.must ? `<b class="wt">Turn on notifications to clock in</b>${PUSH_HELP[can] ? '' : '<br>You will be reminded about your shift, clock-out and leave.'}`
     : `Turn on notifications: reminders for your shift, clock-out and leave.${p.from ? ` From <b>${esc(shortDate(p.from))}</b> you cannot clock in without it.` : ''}`;
   el.innerHTML = `<div class="warn pw${p.must ? ' bad' : ''}">${why}${PUSH_HELP[can] ? `<div style="margin-top:8px">${PUSH_HELP[can]}</div>` : `<br><button class="btn${p.must ? '' : ' mini'}" style="margin-top:10px">Turn on notifications</button>`}<div class="msg"></div></div>`;
@@ -664,7 +676,7 @@ function renderPush(r){
 // 按了通知进来 → 去那一页
 function goTab(go){
   const staff = !$('#v-staff').classList.contains('hide'), bossV = !$('#v-boss').classList.contains('hide');
-  const b = staff ? $(`#staff-nav [data-tab="${{leave:'leave', me:'me', sched:'sched', claims:me && me.claim ? 'claim' : 'punch'}[go] || 'punch'}"]`) : bossV ? $(`#v-boss [data-tab="${{leave:'leave', sched:'sched', staff:'staff', claims:'claims'}[go] || 'today'}"]`) : null;
+  const b = staff ? $(`#staff-nav [data-tab="${{leave:'leave', me:'me', sched:'sched', claims:me && me.claim ? 'claim' : 'punch'}[go] || (me && me.wfh ? wfhHome() : 'punch')}"]`) : bossV ? $(`#v-boss [data-tab="${{leave:'leave', sched:'sched', staff:'staff', claims:'claims'}[go] || 'today'}"]`) : null;
   if (b) b.click();
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && 'go' in e.data && store.get('in')){ start(); goTab(e.data.go); } });
@@ -879,6 +891,7 @@ const MON_LONG = ['January','February','March','April','May','June','July','Augu
 const monthName = ym => MON_LONG[Number(ym.slice(5)) - 1] + ' ' + ym.slice(0, 4);
 const longDate = s => { if (!s) return ''; const [y, m, d] = s.split('-').map(Number); return `${d} ${MON[m - 1]} ${y}`; };
 function loadMine(){
+  if (me && me.wfh){ $('#mine').innerHTML = `<div class="card"><div class="mhead"><div class="avatar">${esc((me.name || '?').trim().charAt(0))}</div><div><div class="mname">${esc(me.name)}</div><div class="mute">Work from home · ${esc(titleCase(me.branch))}</div></div></div></div>`; return; }
   const key = 'mine' + (mineMonth ? '_' + mineMonth : ''), old = cache.get(key);
   if (old) renderMine(old);
   call('myPage', mineMonth ? {month:mineMonth} : {}).then(r => {
@@ -1537,7 +1550,7 @@ function renderStaffForm(m, x){
   const el = $('#b-staff'), isNew = !x.id;
   const opt = (list, cur) => list.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('');
   const brs = m.canAll ? m.branches.map(b => [b, titleCase(b)]).concat([['ALL', 'All branches (boss / viewer)']]) : [[x.branch || m.myBranch, titleCase(x.branch || m.myBranch)]];
-  const reset = !isNew && (x.linked || x.locked), pskip = !isNew && x.push && x.role === 'staff', perm = !isNew && x.role === 'staff' && x.type !== 'wfh' && x.active;
+  const reset = !isNew && (x.linked || x.locked), pskip = !isNew && x.push && x.role === 'staff' && x.type !== 'wfh', perm = !isNew && x.role === 'staff' && x.active;
   el.innerHTML = `<div class="form"><div class="card"><h2>Staff</h2>
     <div class="row"><b>${isNew ? 'Add staff' : esc(x.name)}</b><button class="btn light mini" id="f-back">Back</button></div>
     <label>Name</label><input id="f-name" type="text" value="${esc(x.name)}" autocomplete="off" autocapitalize="characters">
@@ -1564,7 +1577,7 @@ function renderStaffForm(m, x){
     <button class="btn" id="f-save">${isNew ? 'Add staff' : 'Save'}</button>
     <div class="msg" id="f-msg"></div>
     <p class="mute">Changes also go into the payroll system, and into the Staff tab of the Google Sheet within 5 minutes.${isNew ? ' The new staff logs in with this phone number and sets a PIN.' : ''}</p></div>
-    ${pskip || perm ? `<div class="card"><h2>Permissions</h2><p class="mute" style="margin:0 0 4px">Saved when you tick.</p>
+    ${pskip || perm ? `<div class="card"><h2>Permissions</h2><p class="mute" style="margin:0 0 4px">Saved when you tick.</p>${x.type === 'wfh' ? '<p class="mute" id="f-wfh" style="margin:0 0 4px">Works from home: tick at least one, then they can log in with this phone number. They only see what you tick. No clock-in.</p>' : ''}
       ${perm ? `<label class="chk"><input type="checkbox" id="f-claim"${x.canClaim ? ' checked' : ''}> Can send claims (shop purchases)</label>
       <label class="chk"><input type="checkbox" id="f-petty"${x.petty ? ' checked' : ''}> Keeps the petty cash of this shop</label>
       <div class="hint">Only one person per shop keeps the petty cash.</div>
