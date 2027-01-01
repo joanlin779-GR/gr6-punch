@@ -991,7 +991,7 @@ const CAL_LG = '<div class="lg"><span><i class="q-WORK"></i>On time</span><span>
 const UNP = '<div class="res bad">Unpaid: no MC or AL / PH left</div>';
 function calGrid(month, today, by, sel, mark){
   const [y, m] = month.split('-').map(Number), n = new Date(Date.UTC(y, m, 0)).getUTCDate(), pad0 = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
-  const tag = x => x.tag !== undefined ? x.tag : x.unp ? 'UNPAID' : x.missing ? 'MISSED' : x.k === 'LEAVE' ? 'L ' + (x.lv || '') : x.soon ? x.k : /LATE/.test(x.result) ? 'LATE' : /EARLY/.test(x.result) ? 'EARLY' : x.k === 'UNPAID' ? 'UNPAID' : x.k === 'WORK' ? '' : x.k;
+  const tag = x => x.tag !== undefined ? x.tag : x.unp ? 'UNPAID' : x.missing ? 'MISSED' : x.k === 'LEAVE' ? (x.lv ? 'L ' + x.lv : 'LEAVE') : x.soon ? x.k : /LATE/.test(x.result) ? 'LATE' : /EARLY/.test(x.result) ? 'EARLY' : x.k === 'UNPAID' ? 'UNPAID' : x.k === 'WORK' ? '' : x.k;
   let h = ['S','M','T','W','T','F','S'].map(d => `<div class="h">${d}</div>`).join('') + '<div></div>'.repeat(pad0);
   for (let d = 1; d <= n; d++){
     const date = `${month}-${String(d).padStart(2, '0')}`, x = by[date], w = x && mark ? mark(x) : '';
@@ -1015,7 +1015,7 @@ function drawCal(r, cal){
 }
 
 /* ---------- 申请假期（老板 2026-12-21）：AL/PH、MC（要照片）、住院 MC、无薪假 → 分行老板批准 → 自动写进排班表 ---------- */
-const LV_KIND = {AL:'AL / PH', MC:'MC', HMC:'Hospital MC', UNPAID:'Unpaid leave', MCNS:'MC (no slip)'};
+const LV_KIND = {AL:'AL / PH', MC:'MC', HMC:'Hospital MC', UNPAID:'Unpaid leave', MCNS:'MC (no slip)', PT:'Cannot work'};
 const LV_ST = {pending:'Waiting', approved:'Approved', rejected:'Rejected', cancelled:'Cancelled'};
 const lvKindText = x => x.as ? `${LV_KIND[x.kind]} → ${LV_KIND[x.as]}` : LV_KIND[x.kind];
 const dayKL = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
@@ -1052,6 +1052,7 @@ function fileBase64(file){
 function leaveWarnings(kind, days, asked, b, notice, boss){
   const W = [];
   if (!days.length) return W;
+  if (kind === 'PT') return boss ? [['', 'Already on the schedule. If you approve, find someone to cover.']] : W;
   if (kind === 'AL'){ const late = days.filter(d => dayDiff(asked, d) < notice); if (late.length) W.push(['', `Less than 2 weeks' notice (${daysText(late)}): leave counts as "LEAVE <2" — no full attendance bonus that month.`]); }
   if (!boss && ['AL', 'UNPAID'].includes(kind) && days.includes(asked)) W.push(['bad', 'This is for today: wait for your boss to approve, or call your boss. If it is not approved and you do not come, it counts as absent.']);
   if (kind === 'UNPAID') W.push(['', 'Unpaid leave: 1 day of basic salary is deducted for each day.']);
@@ -1111,32 +1112,33 @@ function loadLeave(){
 function renderLeave(r){
   const el = $('#leave');
   if (leaveOpen && el.querySelector('#lv-form')) return;   // 正在填，不要盖掉
-  const b = r.balance, c = r.committed || {ap:0, mc:0, hmc:0};
+  const b = r.balance, c = r.committed || {ap:0, mc:0, hmc:0}, pt = !!r.part;
+  if (pt) lvKind = 'PT'; else if (lvKind === 'PT') lvKind = 'AL';
   const tile = (n, l, sub) => `<div class="tile"><div class="n">${n}</div><div class="l">${esc(l)}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
   let bal = '';
-  if (!r.can) bal = '<p class="mute" style="margin:0">Part-time staff do not need to apply for leave. Please tell your boss if you cannot come.</p>';
+  if (pt) bal = '<p class="mute" style="margin:0">Cannot work on some days? Tell us here <b>at least 3 days before</b>. You do not need to message your boss.</p><ul class="mute" style="margin:8px 0 0;padding-left:18px"><li>No shift on that day yet: approved at once.</li><li>Already have a shift: your boss must approve. Until then, <b>you still have to come</b>.</li><li>Less than 3 days before: call your boss.</li></ul>';
   else if (b.kind === 'later') bal = `<p class="mute" style="margin:0">Leave balance starts on <b>${esc(longDate(b.from))}</b>.</p>`;
   else if (b.kind === 'unknown') bal = '<p class="mute" style="margin:0">Balance not available yet. Please ask your boss.</p>';
   else bal = `<div class="tiles t3">${tile(b.alph, 'AL / PH left', b.kind === 'pb' ? 'Can use after confirmation' : c.ap ? `${c.ap} more already asked` : 'Annual leave + public holiday')}
       ${tile(b.mc, 'MC left', c.mc ? `${c.mc} more already asked` : '')}${tile(b.hmc ?? 0, 'Hospital MC left', c.hmc ? `${c.hmc} more already asked` : '')}</div>`;
-  if (r.can) bal += noticeNote(b);
+  if (!pt) bal += noticeNote(b);
   const list = r.list.length ? r.list.map(x => `<div class="fx"><div class="row"><b>${esc(lvKindText(x))}</b><span class="fst ${x.status}">${esc(LV_ST[x.status])}</span></div>
       <div class="lvdays">${esc(daysText(x.days.map(d => d.d)))} · ${x.days.length} day${x.days.length > 1 ? 's' : ''}</div>
       <div class="mute">${x.reason ? esc(x.reason) + ' · ' : ''}asked ${esc(when(x.asked))}${x.file ? ` · <a class="sync" href="${esc(x.file)}" target="_blank" rel="noopener">my MC</a>` : ''}</div>
-      ${x.status !== 'pending' && x.by ? `<div class="mute">${esc(LV_ST[x.status])} by ${esc(x.by)}${x.note ? `: “${esc(x.note)}”` : ''}</div>` : ''}
+      ${x.status !== 'pending' && x.by ? `<div class="mute">${esc(LV_ST[x.status])} ${x.by === 'auto' ? 'automatically' : 'by ' + esc(x.by)}${x.note ? `: “${esc(x.note)}”` : ''}</div>` : ''}
       ${slipStaffHTML(x)}${x.status === 'pending' ? `<button class="btn light mini" data-lvc="${x.id}" style="margin-top:8px">Cancel request</button>` : ''}</div>`).join('') : '<p class="mute">No requests yet.</p>';
-  const form = !r.can ? '' : leaveOpen ? `<div class="form" id="lv-form">
-      <label>Type of leave</label>
-      <div class="opts" style="flex-wrap:wrap">${['AL', 'MC', 'HMC', 'UNPAID'].map(k => `<label style="flex:1 1 40%"><input type="radio" name="lv-k" value="${k}"${k === lvKind ? ' checked' : ''}><span>${esc(LV_KIND[k])}</span></label>`).join('')}</div>
+  const form = leaveOpen ? `<div class="form" id="lv-form">
+      <label class="${pt ? 'hide' : ''}">Type of leave</label>
+      <div class="opts${pt ? ' hide' : ''}" style="flex-wrap:wrap">${['AL', 'MC', 'HMC', 'UNPAID'].map(k => `<label style="flex:1 1 40%"><input type="radio" name="lv-k" value="${k}"${k === lvKind ? ' checked' : ''}><span>${esc(LV_KIND[k])}</span></label>`).join('')}</div>
       <div class="hint" id="lv-hint"></div>
-      <label>Choose the day(s)</label><div id="lv-cal"></div>
+      <label>${pt ? 'Days you cannot work' : 'Choose the day(s)'}</label><div id="lv-cal"></div>
       <div id="lv-file-box"><label for="lv-file">Photo of your MC (you can add it later)</label><input type="file" id="lv-file" accept="image/*,application/pdf,.pdf" style="color:var(--mute)"></div>
       <label for="lv-r" id="lv-rl">Reason</label><input type="text" id="lv-r" maxlength="200">
       <div id="lv-sum"></div>
-      <button class="btn" id="lv-send">Send to boss</button><button class="btn light" id="lv-cancel">Cancel</button><div class="msg" id="lv-msg"></div></div>`
-    : `<button class="btn" id="lv-open">Apply for leave</button>`;
+      <button class="btn" id="lv-send">${pt ? 'Send' : 'Send to boss'}</button><button class="btn light" id="lv-cancel">Cancel</button><div class="msg" id="lv-msg"></div></div>`
+    : `<button class="btn" id="lv-open">${pt ? 'I cannot work on…' : 'Apply for leave'}</button>`;
   el.innerHTML = `<div class="card"><h2>My leave</h2>${bal}${form}</div><div class="card"><h2>My requests</h2>${list}</div>
-    <p class="foot2">Your boss approves each request. Approved leave goes into the schedule automatically. Final numbers are confirmed by your boss at the end of the month.</p>`;
+    <p class="foot2">${pt ? 'Approved days go into the schedule automatically. Need to cancel an approved day? Ask your boss.' : 'Your boss approves each request. Approved leave goes into the schedule automatically. Final numbers are confirmed by your boss at the end of the month.'}</p>`;
   el.querySelectorAll('[data-lvc]').forEach(btn => btn.onclick = async () => {
     if (!confirm('Cancel this leave request?')) return;
     btn.disabled = true;
@@ -1155,15 +1157,18 @@ function renderLeave(r){
 // 种类换了：提示、日历、照片、原因
 function lvForm(r){
   const mc = lvKind === 'MC' || lvKind === 'HMC';
-  $('#lv-hint').textContent = mc ? 'Not feeling well? Tell your boss at least 2 hours before your shift. Apply first. After your boss approves, add the photo of your MC by 11:59pm the next day. No photo = AL / PH is used. Apply by 11:59pm the day after your first MC day.'
+  $('#lv-hint').textContent = lvKind === 'PT' ? '' : mc ? 'Not feeling well? Tell your boss at least 2 hours before your shift. Apply first. After your boss approves, add the photo of your MC by 11:59pm the next day. No photo = AL / PH is used. Apply by 11:59pm the day after your first MC day.'
     : lvKind === 'AL' ? `From today (before your shift starts), up to 3 months ahead. Apply at least ${r.notice || 14} days before to keep your full attendance bonus.`
     : 'Only when your AL / PH is used up. From today (before your shift starts), up to 3 months ahead.';
   $('#lv-file-box').classList.toggle('hide', !mc);
   $('#lv-rl').textContent = mc ? 'Note (optional)' : 'Reason';
-  $('#lv-r').placeholder = mc ? 'e.g. Fever' : 'e.g. Family wedding';
+  $('#lv-r').placeholder = mc ? 'e.g. Fever' : lvKind === 'PT' ? 'e.g. Exam' : 'e.g. Family wedding';
   if (!lvMonth) lvMonth = r.ranges[lvKind][0].slice(0, 7);
   lvCal(r);
 }
+// 兼职：那天已经排了班 → 要老板批准
+const hasShift = (r, d) => /^\s*(WORK|OT)\b/i.test(r.roster[d] || '');
+const partWarn = (r, days) => { if (!r.part) return []; const a = days.filter(d => hasShift(r, d)); return a.length ? [['', `You already have a shift on ${daysText(a)}: your boss must approve. Until then, you still have to come.`]] : []; };
 function lvCal(r){
   const [lo, hi] = r.ranges[lvKind], box = $('#lv-cal');
   const [y, m] = lvMonth.split('-').map(Number), first = `${lvMonth}-01`, nDays = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -1173,7 +1178,7 @@ function lvCal(r){
   for (let d = 1; d <= nDays; d++){
     const date = `${lvMonth}-${String(d).padStart(2, '0')}`, txt = r.roster[date] || '', off = /^\s*OFF\b/i.test(txt), tk = r.taken[date];
     const can = date >= lo && date <= hi && !off && !tk, sel = lvSel.has(date);
-    const sub = tk ? (tk === 'approved' ? 'LEAVE' : 'ASKED') : off ? 'OFF' : date === r.today ? 'TODAY' : '';
+    const sub = tk ? (tk === 'approved' ? 'LEAVE' : 'ASKED') : off ? 'OFF' : date === r.today ? 'TODAY' : r.part && hasShift(r, date) ? 'SHIFT' : '';
     cells += `<button data-d="${date}" class="${sel ? 'sel' : ''}${tk ? ' tk' : ''}${date === r.today ? ' today' : ''}"${can ? '' : ' disabled'}>${d}${sub ? `<small>${sub}</small>` : ''}</button>`;
   }
   box.innerHTML = `<div class="calnav"><button data-mv="-1"${prevOk ? '' : ' disabled'}>‹</button><span>${esc(monthName(lvMonth))}</span><button data-mv="1"${nextOk ? '' : ' disabled'}>›</button></div><div class="cal">${cells}</div>`;
@@ -1181,14 +1186,14 @@ function lvCal(r){
   box.querySelectorAll('[data-d]').forEach(x => x.onclick = () => { const d = x.dataset.d; if (lvSel.has(d)) lvSel.delete(d); else lvSel.add(d); lvCal(r); });
   const days = [...lvSel].sort();
   $('#lv-sum').innerHTML = (days.length ? `<div class="warn" style="color:var(--text);background:var(--card2);border-color:var(--line)"><b>${days.length} day${days.length > 1 ? 's' : ''}:</b> ${esc(daysText(days))}</div>` : '')
-    + warnHTML(leaveWarnings(lvKind, days, r.today, r.balance, r.notice || 14));
+    + warnHTML(leaveWarnings(lvKind, days, r.today, r.balance, r.notice || 14).concat(partWarn(r, days)));
 }
 async function leaveSend(r){
   const mm = $('#lv-msg'), days = [...lvSel].sort(), mc = lvKind === 'MC' || lvKind === 'HMC', reason = $('#lv-r').value.trim(), sd = $('#lv-send');
   if (!days.length) return msg(mm, 'Please choose the day(s) on the calendar.');
   if (!mc && reason.length < 3) return msg(mm, 'Please write the reason.');
-  const W = leaveWarnings(lvKind, days, r.today, r.balance, r.notice || 14).concat(mc && !lvFile ? [['', 'No MC photo yet: add it by 11:59pm the day after your boss approves. No photo = AL / PH is used (or unpaid leave).']] : []).map(w => '• ' + w[1]).join('\n');
-  if (!confirm(`Send to your boss?\n\n${LV_KIND[lvKind]}: ${daysText(days)} (${days.length} day${days.length > 1 ? 's' : ''})` + (W ? '\n\n' + W : ''))) return;
+  const W = leaveWarnings(lvKind, days, r.today, r.balance, r.notice || 14).concat(partWarn(r, days), mc && !lvFile ? [['', 'No MC photo yet: add it by 11:59pm the day after your boss approves. No photo = AL / PH is used (or unpaid leave).']] : []).map(w => '• ' + w[1]).join('\n');
+  if (!confirm(`${r.part ? 'Send?' : 'Send to your boss?'}\n\n${LV_KIND[lvKind]}: ${daysText(days)} (${days.length} day${days.length > 1 ? 's' : ''})` + (W ? '\n\n' + W : ''))) return;
   sd.disabled = true; msg(mm, lvFile && mc ? 'Sending your MC…' : '', true);
   try {
     const file = mc && lvFile ? await fileBase64(lvFile) : undefined;
@@ -1328,7 +1333,7 @@ function renderMonth(){
   const times = n => `${n} time${n === 1 ? '' : 's'}`;
   const chips = (x, all) => [all && daysOf(x.name).filter(d => moMark(d) === 'fix').length ? ['fix', `! ${plural(daysOf(x.name).filter(d => moMark(d) === 'fix').length, 'day')} to fix`] : 0, x.type === 'part' && all ? ['', `${x.hours} hours`] : 0, ['', plural(x.workDays, 'day') + ' worked'], ['', `${x.off} OFF`],
     all && x.lateTimes ? ['r', `Late ${times(x.lateTimes)}, ${x.lateMin} min`] : 0, all && x.earlyTimes ? ['r', `Left early ${times(x.earlyTimes)}, ${x.earlyMin} min`] : 0, x.offences > 1 ? ['r', `Late + early: ${x.offences} times`] : 0, x.absent ? ['r', `Absent ${x.absent}`] : 0, x.restWork ? ['c', `7 days worked: +${x.restWork}`] : 0, all && x.otHours ? ['c', `OT ${x.otHours} h`] : 0,
-    x.mc ? ['r', `MC ${x.mc}`] : 0, x.hmc ? ['r', `Hospital MC ${x.hmc}`] : 0, x.mcNoSlip ? ['r', `MC no slip ${x.mcNoSlip}`] : 0, x.leaveEarly ? ['y', `Leave ${x.leaveEarly}`] : 0, x.leaveLate ? ['r', `Late-notice leave ${x.leaveLate}`] : 0, x.unpaid ? ['r', `Unpaid ${x.unpaid}`] : 0,
+    x.mc ? ['r', `MC ${x.mc}`] : 0, x.hmc ? ['r', `Hospital MC ${x.hmc}`] : 0, x.mcNoSlip ? ['r', `MC no slip ${x.mcNoSlip}`] : 0, x.leaveEarly ? ['y', `Leave ${x.leaveEarly}`] : 0, x.leaveLate ? (x.type === 'part' ? ['y', `Leave ${x.leaveLate}`] : ['r', `Late-notice leave ${x.leaveLate}`]) : 0, x.unpaid ? ['r', `Unpaid ${x.unpaid}`] : 0,
     x.noPunch ? ['r', `No punch ${x.noPunch}`] : 0, x.missing ? ['r', `${plural(x.missing, 'day')} not in the roster`] : 0, x.fixes ? ['', plural(x.fixes, 'punch fix')] : 0, x.fine ? ['r', `RM${x.fine} penalty`] : 0]
     .filter(Boolean).map(([c, t]) => `<span class="${c}">${esc(t)}</span>`).join('');
   const go = () => { el.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => { const [y, m] = r.month.split('-').map(Number); moMonth = new Date(Date.UTC(y, m - 1 + Number(b.dataset.mo), 1)).toISOString().slice(0, 7); moSel = ''; el.querySelectorAll('[data-mo]').forEach(z => z.disabled = true); loadMonth(); }); };
@@ -1785,7 +1790,7 @@ function renderLeaveBoss(r){
       ${x.reason ? `<div style="margin-top:4px">“${esc(x.reason)}”</div>` : ''}
       ${mc ? (x.file ? `<a class="btn light mini" href="${esc(x.file)}" target="_blank" rel="noopener" style="margin-top:8px;display:inline-block;text-decoration:none">View MC ${x.fileType === 'pdf' ? '(PDF)' : 'photo'}</a>` : '') + slipBoss(x) : ''}
       ${x.status === 'pending' ? `${balText(x.balance) ? `<div class="mute" style="margin-top:6px">${balText(x.balance)}</div>` : ''}${warnHTML(W)}` : ''}
-      ${x.status !== 'pending' ? `<div class="mute" style="margin-top:4px">${esc(LV_ST[x.status])}${x.by ? ' by ' + esc(x.by) : ''}${x.decided ? ' · ' + esc(when(x.decided)) : ''}${x.note ? ` · “${esc(x.note)}”` : ''}</div>` : ''}
+      ${x.status !== 'pending' ? `<div class="mute" style="margin-top:4px">${esc(LV_ST[x.status])}${x.by === 'auto' ? ' automatically (no shift that day yet)' : x.by ? ' by ' + esc(x.by) : ''}${x.decided ? ' · ' + esc(when(x.decided)) : ''}${x.note ? ` · “${esc(x.note)}”` : ''}</div>` : ''}
       ${st ? `<div class="mute" style="font-size:12px;margin-top:2px">${esc(st)}</div>` : ''}${btns}<div class="msg"></div></div>`;
   };
   const sec = (t, l, empty) => `<div class="card"><h2>${t}${l.length ? ` · ${l.length}` : ''}</h2>${l.length ? l.map(item).join('') : `<p class="mute" style="margin:0">${empty}</p>`}</div>`;
@@ -1889,7 +1894,7 @@ const rwEff = id => RW.draft[id] || RW.g.cells[id] || {};
 const rwLock = id => { const c = RW.g.cells[id] || {}; return c.lock || (c.at && !RW.draft[id] ? 'away' : ''); };
 const rwShift = (p, start, end) => { const [a, b] = spanOf({start, end}); return {type: !p.part && b - a >= 570 ? 'OT' : 'WORK', start, end}; };
 const timeText = v => v.start ? `${t12(v.start)} – ${t12(v.end)}` : v.type === 'OT' ? 'OT' : 'Work';
-const LV_SHORT = {'LEAVE >2':'Leave (2 weeks notice)', 'LEAVE <2':'Leave (short notice)', MC:'MC', 'MC NO SLIP':'MC, no slip', 'HOSPITAL MC':'Hospital MC', UNPAID:'Unpaid leave'};
+const LV_SHORT = {LEAVE:'Leave', 'LEAVE >2':'Leave (2 weeks notice)', 'LEAVE <2':'Leave (short notice)', MC:'MC', 'MC NO SLIP':'MC, no slip', 'HOSPITAL MC':'Hospital MC', UNPAID:'Unpaid leave'};
 function rwSet(id, v){
   if (rwLock(id)) return;
   const c = RW.g.cells[id] || {};
@@ -1957,7 +1962,7 @@ function rwDay(){
     <div class="rw-copy"><label for="rw-to">Copy this day to</label><select id="rw-to"><option value="">Choose a day…</option>${g.dates.filter(d => d >= g.from && d !== date).map(d => `<option value="${d}">${esc(niceDate(d))}</option>`).join('')}</select></div>`;
 }
 const hr = t => { const [h, m] = t.split(':').map(Number); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : ''); };
-const SLOT_L = ['11:30', '1:30', 'OT', '5pm', '6pm'], LV_L = {OFF:'OFF', 'LEAVE >2':'LV >2', 'LEAVE <2':'LV <2', MC:'MC', 'MC NO SLIP':'MC ns', 'HOSPITAL MC':'H MC', UNPAID:'UP'};
+const SLOT_L = ['11:30', '1:30', 'OT', '5pm', '6pm'], LV_L = {OFF:'OFF', LEAVE:'LV', 'LEAVE >2':'LV >2', 'LEAVE <2':'LV <2', MC:'MC', 'MC NO SLIP':'MC ns', 'HOSPITAL MC':'H MC', UNPAID:'UP'};
 function rwWeek(){
   const g = RW.g, B = RW.brush;
   const lab = (p, id) => { const v = rwEff(id), l = rwLock(id), i = slotOf(v); if (l === 'away') return ['away', shortBr(v.at)]; if (!v.type) return p.part || p.extra || p.home ? ['', '·'] : ['miss', '?'];
