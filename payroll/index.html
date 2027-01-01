@@ -1751,6 +1751,9 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const fmt = n => (Number(n)||0).toLocaleString('en-MY',{minimumFractionDigits:2, maximumFractionDigits:2});
 const rm = n => 'RM ' + fmt(n);
+// 内容一样就是一样：云端（jsonb）会改变栏位的次序，不能直接比 JSON 文字
+const sorted = o => Array.isArray(o) ? o.map(sorted) : o && typeof o === 'object' ? Object.fromEntries(Object.keys(o).sort().map(k => [k, sorted(o[k])])) : o;
+const sameData = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 const ym = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;  // 用本地时间，不用 UTC
@@ -1909,7 +1912,7 @@ async function pickData(){
     download(backupName('这台电脑没上传的'), JSON.stringify(local, null, 2), 'application/json');
     alert('这台电脑有之前没存到云端的改动，但云端已经被别的电脑改过。\n\n为了不盖掉，系统已下载一份这台电脑的资料（文件名「薪资备份_这台电脑没上传的」），现在用云端最新的资料。需要的话把那份文件交给 Claude 对照。');
     localStorage.removeItem(bk(PENDING_KEY));
-  } else if (hasLocal && !synced && JSON.stringify(normalize(structuredClone(local))) !== JSON.stringify(normalize(structuredClone(cloud.data)))){
+  } else if (hasLocal && !synced && !sameData(normalize(structuredClone(local)), normalize(structuredClone(cloud.data)))){
     keepLocal(local, '云端已经有资料，跟这台电脑原本的资料不一样。现在改用云端的资料。');
   }
   db = normalize(structuredClone(cloud.data));
@@ -2825,7 +2828,7 @@ function renderLive(){
   else if (current.snapshot) n.push(['info', `这个月已保存，用的是保存时的员工资料和设定。之后新增的员工或改过的资料不会出现在这里。`, `<button class="btn sm" id="m-refresh">改用最新员工资料</button>`]);
   if (!locked && saved && saved.computed && !isDirty()){
     const live = liveCalcOf(saved);
-    if (JSON.stringify(live.rows.map(r => r.p)) !== JSON.stringify(saved.computed.rows.map(r => r.p)))
+    if (!sameData(live.rows.map(r => r.p), saved.computed.rows.map(r => r.p)))
       n.push(['warn', '系统的计算方式更新过，用新方式算出来的数字跟保存时不一样。这里显示的是保存时的结果。', `<button class="btn sm" id="m-recalc">用新方式重新计算</button>`]);
   }
   if (current.gpA === '' || current.gpA == null) n.push(['warn', '还没填 Gross Profit，抽成会是 0。']);
