@@ -1089,6 +1089,13 @@ const Calc = (() => {
     const staffTotal = Object.values(by).reduce((a, x) => a + toSen(x), 0), n = Object.keys(by).length;
     return {total:toRM(t), each: n ? toRM(Math.round(staffPart / div)) : 0, staffCount:n, staffTotal:toRM(staffTotal), company:toRM(t - staffTotal), by};
   }
+  // 2026 年 12 月（只有 Gelang Patah）：名额照旧，没做满整个月的人那一份 ÷ 那个月几天 × 在职几天（老板 2027-01-01）
+  function lossByDays(sl, list, ym){
+    if (!list.some(e => employed(e, ym))) return sl;
+    const by = {}; list.forEach(e => { const x = employed(e, ym); by[e.id] = toRM(Math.round(toSen(sl.each) * (x ? x.days / x.dim : 1))); });
+    const staffTotal = Object.values(by).reduce((a, x) => a + toSen(x), 0);
+    return {...sl, staffTotal:toRM(staffTotal), company:toRM(toSen(sl.total) - staffTotal), by};
+  }
   function sharesStockLoss(emp){ return emp.statutory !== false && emp.active !== false; }
 
   function payslip(emp, entry, month, settings, extra){
@@ -1197,7 +1204,7 @@ const Calc = (() => {
   const daysIn = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); };
   function month(mo, staff, settings){
     const sl = String(mo.month || '') >= RULE_FROM ? stockLossShare(mo.stockLoss, settings.stockLoss, staff, mo.month)
-      : stockLossSplit(mo.stockLoss, settings.stockLoss, staff.filter(sharesStockLoss).length);
+      : lossByDays(stockLossSplit(mo.stockLoss, settings.stockLoss, staff.filter(sharesStockLoss).length), staff.filter(sharesStockLoss), mo.month);
     const rows = staff.map(emp => ({emp, p: payslip(emp, (mo.entries||{})[emp.id], mo, settings, {stockLossEach: sl.by ? sl.by[emp.id] || 0 : sl.each})}));
     return {rows, stockLoss: sl};
   }
@@ -1392,6 +1399,8 @@ const Calc = (() => {
       const cnt = {}; for (let r = r0; r < r1; r++) (rows[r] || []).forEach((v, c) => { if (c > 0 && isNum(v)) cnt[c] = (cnt[c] || 0) + 1; });
       const cols = Object.keys(cnt).map(Number).sort((a, b) => a - b);
       const dateCols = new Set(cols.filter((c, i) => cnt[c] >= 2 || i === 0));
+      // 最后一个星期也可以只有 1 天（例：2027-02-28 是星期日）：同一行前面那一栏刚好是 7 天前才算
+      cols.forEach(c => { if (!dateCols.has(c)) for (let r = r0; r < r1; r++){ const v = rows[r][c]; if (isNum(v) && [...dateCols].some(k => k < c && isNum(rows[r][k]) && Number(rows[r][k]) === Number(v) - 7)) dateCols.add(c); } });
       for (let r = r0; r < r1; r++){
         const w = wdOf(r); const row = rows[r];
         for (let c = 1; c < row.length; c++){
@@ -1603,9 +1612,11 @@ const Calc = (() => {
   const dayBefore = d => { const [y, m, x] = d.split('-').map(Number), t = new Date(y, m - 1, x - 1); return isoDay(t.getFullYear(), t.getMonth() + 1, t.getDate()); };
   /* 那个月在职几天（老板 2026-12-26，照 Handbook 第 8 节）：1 号到最后一天 / 入职那天到月底，OFF 也算在职。
      没做满 → 底薪、抽成、津贴 = 整个月 ÷ 那个月几天 × 在职几天。最后一天 = 员工资料填的，没填就看 notice period 的。
-     2027 年 1 月起；整个月都在职 → null。days = 0 → 那个月还没来 / 已经离开 */
+     2027 年 1 月起；Gelang Patah 从 2026 年 12 月起（老板 2027-01-01，那间的 12 月还没算过；Kebun Teh 的 12 月照旧）。
+     整个月都在职 → null。days = 0 → 那个月还没来 / 已经离开 */
+  const proFrom = emp => /^\s*gelang\s*patah\s*$/i.test((emp && emp.branch) || '') ? '2026-12' : LEAVE_FROM;
   function employed(emp, ym){
-    if (!emp || !ym || ym < LEAVE_FROM) return null;
+    if (!emp || !ym || ym < proFrom(emp)) return null;
     const [Y, M] = ym.split('-').map(Number), dim = new Date(Y, M, 0).getDate(), a = `${ym}-01`, b = isoDay(Y, M, dim);
     const joined = isDate(emp.joined) ? emp.joined : '', last = isDate(emp.last) ? emp.last : (emp.notice && isDate(emp.notice.last)) ? emp.notice.last : '';
     const from = joined > b ? dim + 1 : joined > a ? Number(joined.slice(8)) : 1, to = !last || last >= b ? dim : last < a ? 0 : Number(last.slice(8));
@@ -1677,11 +1688,11 @@ const Calc = (() => {
     return {byMonth, used};
   }
 
-  const VERSION = '2027.01-10';   // 计算方式版本：（2027.01-10：2027 年 1 月起没有「每次加班费」，加班只按小时；2027.01-9：月账支出加货损整笔；2027.01-8：迟到 / 早退按分钟、旷工、做满 7 天 ×1.5、货损照天数 + RM2,000、无薪假上限、辞职那年的假期上限；2027.01-7：做到一半入职 / 离职按在职天数算；2027.01-6：notice period 假期暂停；2027.01-5：津贴刚好到门槛也拿、每间分行自己的门槛、住院 MC、MC 每月累计）保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记；2027.01-4：补打卡第 4 次起每次罚 RM50）
+  const VERSION = '2027.01-11';   // 计算方式版本：（2027.01-11：Gelang Patah 的 2026 年 12 月也照在职天数算；2027.01-10：2027 年 1 月起没有「每次加班费」，加班只按小时；2027.01-9：月账支出加货损整笔；2027.01-8：迟到 / 早退按分钟、旷工、做满 7 天 ×1.5、货损照天数 + RM2,000、无薪假上限、辞职那年的假期上限；2027.01-7：做到一半入职 / 离职按在职天数算；2027.01-6：notice period 假期暂停；2027.01-5：津贴刚好到门槛也拿、每间分行自己的门槛、住院 MC、MC 每月累计）保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记；2027.01-4：补打卡第 4 次起每次罚 RM50）
   const FIX_FREE = 3, FIX_FINE = 50;   // 补打卡：每月 3 次免费，第 4 次起每次罚 RM50（老板直接补也算次数；被拒绝、App 问题的不算，老板 2026-12-27）
   return {VERSION, epf, socso, eis, commissionRate, allowance, payslip, assets, stockLossSplit, stockLossShare, month, RULE_FROM, CUT_DAYS, noticeCap, employmentOf, isDigitalMarketing, rentFor, accounts,
     parseTable, parseCell, parseRoster, matchRoster, lateHalfHours, attendanceOf, htmlTableToTsv,
-    FIX_FREE, FIX_FINE, LEAVE_FROM, ENCASH_MAX, MC_MAX, leaveCredits, yearsServed, leaveEligible, leaveEntitled, leaveSince, noticeOn, noticeManual, employed, encashAllowed, leaveMonth, leaveRun};
+    FIX_FREE, FIX_FINE, LEAVE_FROM, ENCASH_MAX, MC_MAX, leaveCredits, yearsServed, leaveEligible, leaveEntitled, leaveSince, noticeOn, noticeManual, proFrom, employed, encashAllowed, leaveMonth, leaveRun};
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
 </script>
@@ -2089,8 +2100,8 @@ let current = null, cleanState = '', view = 'simple';
 const openRows = new Set();
 
 // 薪资系统从 2026 年 12 月开始用（老板）：再早的月份 Sheet 是旧写法，读不准 → 一打开不跳去更早的月份，云端读取也会先问
-// Kebun Teh 从 2026 年 12 月开始用；其他分行 2027 年 1 月起
-const firstMonth = () => cloud.branch && cloud.branch !== HOME && cloud.branch !== ALL ? '2027-01' : '2026-12';
+// Kebun Teh、Gelang Patah 从 2026 年 12 月开始用（GP 是老板 2027-01-01 改的）；其他分行 2027 年 1 月起
+const firstMonth = () => cloud.branch && ![HOME, ALL, 'GELANG PATAH'].includes(cloud.branch) ? '2027-01' : '2026-12';
 function defaultMonth(){ const m = shiftMonth(ym(new Date()), -1), f = firstMonth(); return m < f ? f : m; }
 const cloudBtnText = () => `从云端读取 ${monthLabel(current.month)} 的考勤`;
 // 那个月还没入职 / 已经离开的（在职 0 天）不算进来
@@ -2115,11 +2126,23 @@ function staffForMonth(){
   if (current.snapshot) return current.snapshot;
   return db.employees.filter(e => inMonth(e, current.month)).map(e => { const x = asOf(e, current.month); return x.active === false ? {...x, active:true} : x; });
 }
+// 照在职天数算的全职 / 试用期（2027 年 1 月起，GP 从 2026 年 12 月）：每一天都要知道是上班、OFF 还是请假
+const needDays = e => current.month >= Calc.proFrom(e) && e.payType !== 'hourly' && Calc.employmentOf(e) === 'full' && !Calc.isDigitalMarketing(e);
+// 在职期间有空白的日子 → 不能保存（老板 2027-01-01：空白的不会扣钱，很容易多给薪水）
+function blankDays(){
+  const at = current && current.attendance; if (!at) return [];
+  return staffForMonth().filter(needDays).map(e => {
+    const r = at.rows[e.id]; if (!r) return `${e.name} 没有考勤：请检查排班表有没有这个人、名字一样不一样，再重新读取`;
+    const x = Calc.employed(e, current.month), was = r.sum.partMonth, k = y => y ? `${y.from}-${y.to}` : '';
+    if (k(x) !== k(was)) return `${e.name} 的入职日期或最后一天改过，请再读取一次考勤`;
+    const d = r.sum.missing || []; return d.length ? `${e.name} ${d.map(n => n + '日').join('、')} 是空白的` : '';
+  }).filter(Boolean);
+}
 // 还没填好、不能算薪水的（多数是打卡 App 新加的员工）
 function payMissing(){
   if (!current || current.snapshot) return [];
   return staffForMonth().map(e => {
-    const h = e.payType === 'hourly', no = [h ? !(Number(e.hourlyRate) > 0) && '时薪' : !(Number(e.basic) > 0) && '底薪', e.fresh && !h && !Calc.isDigitalMarketing(e) && !e.joined && '入职日期'].filter(Boolean);
+    const h = e.payType === 'hourly', no = [h ? !(Number(e.hourlyRate) > 0) && '时薪' : !(Number(e.basic) > 0) && '底薪', (e.fresh && !h && !Calc.isDigitalMarketing(e) || needDays(e)) && !e.joined && '入职日期'].filter(Boolean);
     return no.length ? `${e.name} 还没填${no.join('、')}` : ''; }).filter(Boolean);
 }
 function settingsForMonth(){ return current.settingsSnapshot ? normalize({settings: current.settingsSnapshot}).settings : liveSettings(); }
@@ -2141,7 +2164,7 @@ function savedPayroll(m){
   if (mo.computed) return {rows: mo.computed.rows, stockLoss: mo.computed.stockLoss, stored: true};
   return {...liveCalcOf(mo), stored: false};
 }
-// 「每次加班费」只用在 2026 年 12 月（老板 2026-12-31）：12 月还没 Closed 才显示；其他分行从 2027 年 1 月开始，用不到
+// 「每次加班费」只用在 2026 年 12 月（老板 2026-12-31）：12 月还没 Closed 才显示；从 2027 年 1 月才开始的分行用不到
 const perTimeOt = () => firstMonth() < Calc.RULE_FROM && !payrollLocked('2026-12');
 function payrollLocked(m){ const a = db.accounts[m]; return !!(a && a.status === 'closed'); }
 function monthCalc(){
@@ -2810,6 +2833,7 @@ function renderLive(){
   const bare = locked || !current.attendance ? [] : staffForMonth().flatMap(e => { const r = current.attendance.rows[e.id], d = ((r && r.sum.notes) || []).filter(x => / 写了 OT 但没写几小时/.test(x)).map(x => x.split(' ')[0]); return d.length ? [`${esc(e.name)} ${d.join('、')}`] : []; });
   if (bare.length) n.push(['warn', `写了 OT 但没写几小时，没有算加班费：${bare.join('；')}。请在 Google Sheet 那一格写例 OT 3 hours，再重新读取考勤；或在第 3 步自己填「加班几小时」。`]);
   const np = noPunchList(); if (np.length && !locked) n.push(['bad', `有排班、但没有打卡结果：${np.map(esc).join('；')}。请到打卡 App 的 Month 处理好（补打卡 / 改班 / MC / 请假 / Absent），等几分钟再重新读取考勤，才能保存。`]);
+  const bd = locked ? [] : blankDays(); if (bd.length) n.push(['bad', `${bd.map(esc).join('；')}。空白的日子不会扣薪水，所以要先弄清楚才能保存：在 Google Sheet 或打卡 App 写上 OFF / UNPAID / 上班时间，再重新读取考勤；如果那几天还没入职或已经离开，请到「员工」填对入职日期 / 最后一天。`]);
   if (!locked && current.month >= Calc.RULE_FROM) staffForMonth().forEach(e => {
     const x = cutOf(e), en = entryFor(e.id); if (x) n.push(['warn', `${esc(e.name)} 无薪假 ${esc(en.unpaidDays)} 天（超过 ${Calc.CUT_DAYS} 天）：${en.cutIncentive ? `已经扣抽成 + 津贴 ${rm(x)}` : `你可以决定扣抽成 + 津贴 ${rm(x)}（第 3 步那位员工的「扣抽成 + 津贴」）`}。`]);
     const o = owedBefore(e.id); if (o && !Number(en.carry)) n.push(['warn', `${esc(e.name)} 上个月薪水不够扣，还有 ${rm(o)} 没扣完。要这个月扣的话，请填在第 3 步「上个月没扣完、这个月扣的」。`]);
@@ -2956,6 +2980,7 @@ $('#m-save').onclick = () => {
   const nr = missingReasons();
   if (nr){ const f = $('#att-out input.reason.need'); if (f){ f.scrollIntoView({block:'center'}); f.focus(); } return toast(`有 ${nr} 个排班改动还没写原因，写好才能保存`); }
   const np = noPunchList(); if (np.length) return toast(`有排班没有打卡结果，处理好才能保存：${np[0]}`);
+  const bd = blankDays(); if (bd.length) return toast(`${bd[0]}，处理好才能保存`);
   const pm = payMissing(); if (pm.length) return toast(`${pm[0]}，请到「员工」填好才能保存`);
   const ee = encashErrors(); if (ee.length) return toast(ee[0]);
   const existing = db.months[current.month];
