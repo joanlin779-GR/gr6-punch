@@ -1106,9 +1106,11 @@ const Calc = (() => {
     const rate = commissionRate(month.salesA, settings.commission);
     const hours = Number(entry.hours) || 0;
     const hourlyRate = toSen(emp.hourlyRate);
-    // 做到一半入职 / 离职（只有月薪员工）：底薪、抽成、津贴照在职天数
+    // 做到一半入职 / 离职（只有月薪员工）：抽成、津贴照在职天数
     const pro = hourly ? null : employed(emp, month.month), part = sen => pro ? Math.round(sen * pro.days / pro.dim) : sen;
-    const basic = hourly ? Math.round(hourlyRate * hours) : part(toSen(emp.basic));
+    // 底薪 ÷ 26 × 做了几天（OFF 不算，MC / AL 算，最多 26 天；老板 2027-01-02）。不看排班的人、还没读取考勤 → 先照在职天数
+    const work = pro && byWorkDays(emp) && extra.workDays !== undefined ? Math.min(WORK_DAYS, Math.max(0, Number(extra.workDays) || 0)) : null;
+    const basic = hourly ? Math.round(hourlyRate * hours) : work !== null ? Math.round(toSen(emp.basic) * work / WORK_DAYS) : part(toSen(emp.basic));
     const commission = el.commission ? part(Math.round(toSen(month.gpA) * rate / 100)) : 0;
     const allow = el.allowance ? part(toSen(allowance(month.salesB, settings.allowance))) : 0;
     const attendance = (el.attendance && entry.attendance) ? toSen(settings.attendanceBonus) : 0;
@@ -1190,12 +1192,20 @@ const Calc = (() => {
       // 有迟到 / 无薪假才加这几项：旧的已保存月份结果完全不变
       ...(late || unpaid ? {lateHours, late:R(late), unpaidDays, unpaid:R(unpaid)} : {}),
       ...(lateMins ? {lateMins} : {}), ...(cut ? {cut:R(cut)} : {}), ...(restPay ? {restWork, restPay:R(restPay)} : {}), ...(carry ? {carry:R(carry)} : {}), ...(owed ? {owed:R(owed)} : {}),
-      ...(pro ? {pro:{...pro, full:R(toSen(emp.basic))}} : {}),
+      ...(pro ? {pro:{...pro, full:R(toSen(emp.basic)), ...(work !== null ? {work} : {})}} : {}),
       ...(encash ? {encashDays, encash:R(encash)} : {}),
       ...(otHoursPay ? {otHours, otHoursPay:R(otHoursPay)} : {}),
       ...(early ? {earlyHours, early:R(early), ...(earlyMins ? {earlyMins} : {})} : {}),
       ...(fixFine ? {fixFines, fixFine:R(fixFine)} : {})
     };
+  }
+
+  // 没做满整个月的全职 / 试用期：底薪 ÷ 26 × 考勤里面不是 OFF 的天数（老板 2027-01-02）
+  const WORK_DAYS = 26;
+  const byWorkDays = emp => emp.payType !== 'hourly' && employmentOf(emp) === 'full' && !isDigitalMarketing(emp);
+  function workDaysOf(mo, emp){      // 没有考勤、读取后改过入职 / 最后一天 → undefined
+    const row = ((mo.attendance || {}).rows || {})[emp.id], w = row && row.sum && row.sum.partMonth, x = w && employed(emp, mo.month);
+    return x && w.from === x.from && w.to === x.to ? w.work : undefined;
   }
 
   // 算一整个月（每月页面和历史记录都用这个）
@@ -1205,7 +1215,7 @@ const Calc = (() => {
   function month(mo, staff, settings){
     const sl = String(mo.month || '') >= RULE_FROM ? stockLossShare(mo.stockLoss, settings.stockLoss, staff, mo.month)
       : lossByDays(stockLossSplit(mo.stockLoss, settings.stockLoss, staff.filter(sharesStockLoss).length), staff.filter(sharesStockLoss), mo.month);
-    const rows = staff.map(emp => ({emp, p: payslip(emp, (mo.entries||{})[emp.id], mo, settings, {stockLossEach: sl.by ? sl.by[emp.id] || 0 : sl.each})}));
+    const rows = staff.map(emp => ({emp, p: payslip(emp, (mo.entries||{})[emp.id], mo, settings, {stockLossEach: sl.by ? sl.by[emp.id] || 0 : sl.each, workDays: workDaysOf(mo, emp)})}));
     return {rows, stockLoss: sl};
   }
 
@@ -1487,10 +1497,12 @@ const Calc = (() => {
     const didWork = d => { const c = days ? days[d] : null; return !c ? null : ['WORK', 'OT', 'OTHER'].includes(c.type) && !(isPunched(d) && c.span != null && c.hours === null && !c.late && !c.early) ? 1 : 0; };
     const defHours = d => { const w = new Date(Y, M-1, d).getDay(); return (w === 0 || w === 6) ? 6 : 5; };   // 兼职：平日 5 小时、周末 6 小时
     const emd = employed(emp, ym), out = d => !!emd && (d < emd.from || d > emd.to);
+    let inWork = 0;      // 在职期间不是 OFF 的天数
     for (let d = 1; d <= dim; d++){
       const c = days ? days[d] : null;
       if (!c){ if (!out(d)) r.missing.push(d); continue; }
       const t = c.type;
+      if (!out(d) && t !== 'OFF' && t !== 'UNKNOWN') inWork++;
       const punched = !!punchFrom && `${ym}-${String(d).padStart(2, '0')}` >= punchFrom;
       if (t === 'UNKNOWN'){ r.unknown.push({d, raw: c.raw}); continue; }
       if (t === 'WORK' || t === 'OT' || t === 'OTHER'){
@@ -1558,7 +1570,7 @@ const Calc = (() => {
     if (r.other.length) why.push('早退 / 其他 ' + r.other.map(d => d + '日').join('、'));
     if (r.deductAL.length) why.push('扣 AL/PH ' + r.deductAL.map(d => d + '日').join('、'));
     if (r.lateMissing.length) why.push('迟到没写几分钟 ' + r.lateMissing.map(d => d + '日').join('、'));
-    if (emd){ r.partMonth = {from: emd.from, to: emd.to}; why.push(`没有做满整个月（${emd.from}日到${emd.to}日在职）`); }
+    if (emd){ r.partMonth = {from: emd.from, to: emd.to, work: inWork}; why.push(`没有做满整个月（${emd.from}日到${emd.to}日在职）`); }
     if (r.missing.length) why.push(`有 ${r.missing.length} 天没写`);
     if (r.unknown.length) why.push('有格子看不懂');
     r.noFullReasons = why;
@@ -1611,7 +1623,7 @@ const Calc = (() => {
   const noticeManual = from => from <= LEAVE_FROM + '-01';
   const dayBefore = d => { const [y, m, x] = d.split('-').map(Number), t = new Date(y, m - 1, x - 1); return isoDay(t.getFullYear(), t.getMonth() + 1, t.getDate()); };
   /* 那个月在职几天（老板 2026-12-26，照 Handbook 第 8 节）：1 号到最后一天 / 入职那天到月底，OFF 也算在职。
-     没做满 → 底薪、抽成、津贴 = 整个月 ÷ 那个月几天 × 在职几天。最后一天 = 员工资料填的，没填就看 notice period 的。
+     没做满 → 抽成、津贴 = 整个月 ÷ 那个月几天 × 在职几天；底薪 ÷ 26 × 做了几天（workDaysOf）。最后一天 = 员工资料填的，没填就看 notice period 的。
      2027 年 1 月起；Gelang Patah 从 2026 年 12 月起（老板 2027-01-01，那间的 12 月还没算过；Kebun Teh 的 12 月照旧）。
      整个月都在职 → null。days = 0 → 那个月还没来 / 已经离开 */
   const proFrom = emp => /^\s*gelang\s*patah\s*$/i.test((emp && emp.branch) || '') ? '2026-12' : LEAVE_FROM;
@@ -1688,11 +1700,11 @@ const Calc = (() => {
     return {byMonth, used};
   }
 
-  const VERSION = '2027.01-11';   // 计算方式版本：（2027.01-11：Gelang Patah 的 2026 年 12 月也照在职天数算；2027.01-10：2027 年 1 月起没有「每次加班费」，加班只按小时；2027.01-9：月账支出加货损整笔；2027.01-8：迟到 / 早退按分钟、旷工、做满 7 天 ×1.5、货损照天数 + RM2,000、无薪假上限、辞职那年的假期上限；2027.01-7：做到一半入职 / 离职按在职天数算；2027.01-6：notice period 假期暂停；2027.01-5：津贴刚好到门槛也拿、每间分行自己的门槛、住院 MC、MC 每月累计）保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记；2027.01-4：补打卡第 4 次起每次罚 RM50）
+  const VERSION = '2027.01-12';   // 计算方式版本：（2027.01-12：没做满整个月的底薪 ÷ 26 × 做了几天（OFF 不算）；2027.01-11：Gelang Patah 的 2026 年 12 月也照在职天数算；2027.01-10：2027 年 1 月起没有「每次加班费」，加班只按小时；2027.01-9：月账支出加货损整笔；2027.01-8：迟到 / 早退按分钟、旷工、做满 7 天 ×1.5、货损照天数 + RM2,000、无薪假上限、辞职那年的假期上限；2027.01-7：做到一半入职 / 离职按在职天数算；2027.01-6：notice period 假期暂停；2027.01-5：津贴刚好到门槛也拿、每间分行自己的门槛、住院 MC、MC 每月累计）保存结果时一起记下来（12-3：迟到、无薪假；2027.01-1：假期 AL/PH/MC、Encashment；2027.01-2：Digital Marketing 固定薪资不扣迟到 / 无薪假；2027.01-3：打卡 App — OT 按小时 ×1.5、早退、兼职迟到只标记；2027.01-4：补打卡第 4 次起每次罚 RM50）
   const FIX_FREE = 3, FIX_FINE = 50;   // 补打卡：每月 3 次免费，第 4 次起每次罚 RM50（老板直接补也算次数；被拒绝、App 问题的不算，老板 2026-12-27）
   return {VERSION, epf, socso, eis, commissionRate, allowance, payslip, assets, stockLossSplit, stockLossShare, month, RULE_FROM, CUT_DAYS, noticeCap, employmentOf, isDigitalMarketing, rentFor, accounts,
     parseTable, parseCell, parseRoster, matchRoster, lateHalfHours, attendanceOf, htmlTableToTsv,
-    FIX_FREE, FIX_FINE, LEAVE_FROM, ENCASH_MAX, MC_MAX, leaveCredits, yearsServed, leaveEligible, leaveEntitled, leaveSince, noticeOn, noticeManual, proFrom, employed, encashAllowed, leaveMonth, leaveRun};
+    FIX_FREE, FIX_FINE, LEAVE_FROM, ENCASH_MAX, MC_MAX, leaveCredits, yearsServed, leaveEligible, leaveEntitled, leaveSince, noticeOn, noticeManual, proFrom, employed, WORK_DAYS, byWorkDays, encashAllowed, leaveMonth, leaveRun};
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
 </script>
@@ -2130,14 +2142,16 @@ function staffForMonth(){
   return db.employees.filter(e => inMonth(e, current.month)).map(e => { const x = asOf(e, current.month); return x.active === false ? {...x, active:true} : x; });
 }
 // 照在职天数算的全职 / 试用期（2027 年 1 月起，GP 从 2026 年 12 月）：每一天都要知道是上班、OFF 还是请假
-const needDays = e => current.month >= Calc.proFrom(e) && e.payType !== 'hourly' && Calc.employmentOf(e) === 'full' && !Calc.isDigitalMarketing(e);
+const needDays = e => current.month >= Calc.proFrom(e) && Calc.byWorkDays(e);
 // 在职期间有空白的日子 → 不能保存（老板 2027-01-01：空白的不会扣钱，很容易多给薪水）
 function blankDays(){
-  const at = current && current.attendance; if (!at) return [];
+  const at = current && current.attendance;
+  if (!at) return current && !current.snapshot ? staffForMonth().filter(e => needDays(e) && Calc.employed(e, current.month)).map(e => `${e.name} 没做满整个月，底薪要看考勤算做了几天：请先在第 2 步读取考勤`) : [];
   return staffForMonth().filter(needDays).map(e => {
     const r = at.rows[e.id]; if (!r) return `${e.name} 没有考勤：请检查排班表有没有这个人、名字一样不一样，再重新读取`;
     const x = Calc.employed(e, current.month), was = r.sum.partMonth, k = y => y ? `${y.from}-${y.to}` : '';
     if (k(x) !== k(was)) return `${e.name} 的入职日期或最后一天改过，请再读取一次考勤`;
+    if (was && was.work === undefined) return `${e.name} 没做满整个月，底薪的算法更新了，请再读取一次考勤`;
     const d = r.sum.missing || []; return d.length ? `${e.name} ${d.map(n => n + '日').join('、')} 是空白的` : '';
   }).filter(Boolean);
 }
@@ -2836,7 +2850,7 @@ function renderLive(){
   const bare = locked || !current.attendance ? [] : staffForMonth().flatMap(e => { const r = current.attendance.rows[e.id], d = ((r && r.sum.notes) || []).filter(x => / 写了 OT 但没写几小时/.test(x)).map(x => x.split(' ')[0]); return d.length ? [`${esc(e.name)} ${d.join('、')}`] : []; });
   if (bare.length) n.push(['warn', `写了 OT 但没写几小时，没有算加班费：${bare.join('；')}。请在 Google Sheet 那一格写例 OT 3 hours，再重新读取考勤；或在第 3 步自己填「加班几小时」。`]);
   const np = noPunchList(); if (np.length && !locked) n.push(['bad', `有排班、但没有打卡结果：${np.map(esc).join('；')}。请到打卡 App 的 Month 处理好（补打卡 / 改班 / MC / 请假 / Absent），等几分钟再重新读取考勤，才能保存。`]);
-  const bd = locked ? [] : blankDays(); if (bd.length) n.push(['bad', `${bd.map(esc).join('；')}。空白的日子不会扣薪水，所以要先弄清楚才能保存：在 Google Sheet 或打卡 App 写上 OFF / UNPAID / 上班时间，再重新读取考勤；如果那几天还没入职或已经离开，请到「员工」填对入职日期 / 最后一天。`]);
+  const bd = locked ? [] : blankDays(); if (bd.length) n.push(['bad', `${bd.map(esc).join('；')}。${bd.some(x => x.includes('是空白的')) ? '空白的日子不会扣薪水，所以要先弄清楚才能保存：在 Google Sheet 或打卡 App 写上 OFF / UNPAID / 上班时间，再重新读取考勤；如果那几天还没入职或已经离开，请到「员工」填对入职日期 / 最后一天。' : '处理好才能保存。'}`]);
   if (!locked && current.month >= Calc.RULE_FROM) staffForMonth().forEach(e => {
     const x = cutOf(e), en = entryFor(e.id); if (x) n.push(['warn', `${esc(e.name)} 无薪假 ${esc(en.unpaidDays)} 天（超过 ${Calc.CUT_DAYS} 天）：${en.cutIncentive ? `已经扣抽成 + 津贴 ${rm(x)}` : `你可以决定扣抽成 + 津贴 ${rm(x)}（第 3 步那位员工的「扣抽成 + 津贴」）`}。`]);
     const o = owedBefore(e.id); if (o && !Number(en.carry)) n.push(['warn', `${esc(e.name)} 上个月薪水不够扣，还有 ${rm(o)} 没扣完。要这个月扣的话，请填在第 3 步「上个月没扣完、这个月扣的」。`]);
@@ -2849,7 +2863,7 @@ function renderLive(){
     const ne = staffForMonth().filter(e => e.payType !== 'hourly' && Number(entryFor(e.id).encashDays) > 0).map(e => esc(e.name));
     if (ne.length) n.push(['warn', `${ne.join('、')} 填了 AL/PH Encashment，但这个月不是 12 月。确定是离职那个月吗？不是的话请清空。`]);
   }
-  rows.filter(r => r.p.pro).forEach(({emp, p:{pro}}) => n.push(['info', `${esc(emp.name)} 这个月在职 ${pro.from} 日到 ${pro.to} 日，共 ${pro.days} 天（OFF 也算）：底薪、抽成、津贴照 ${pro.days}/${pro.dim} 算，没有全勤奖。`]));
+  rows.filter(r => r.p.pro).forEach(({emp, p:{pro}}) => n.push(['info', `${esc(emp.name)} 这个月在职 ${pro.from} 日到 ${pro.to} 日，共 ${pro.days} 天：${pro.work !== undefined ? `底薪 ÷ ${Calc.WORK_DAYS} × ${pro.work} 天（OFF 不算）` : `底薪先照 ${pro.days}/${pro.dim} 算${Calc.byWorkDays(emp) ? '（读取考勤后才按做了几天算）' : ''}`}；抽成、津贴照 ${pro.days}/${pro.dim} 算，没有全勤奖。`]));
   if (!current.snapshot && !locked) notThere(current.month).forEach(e => n.push(['info', e.joined && e.joined > current.month + '-31' ? `${esc(e.name)} ${esc(e.joined)} 才入职，这个月不算。` : `${esc(e.name)} 已经离开（最后一天在这个月以前），这个月不算。请到「员工」改成「已离职」。`]));
   rows.filter(r => r.p.hourly && !r.p.hours).forEach(r => n.push(['warn', `${esc(r.emp.name)} 是时薪员工，还没填工时。`]));
   rows.filter(r => r.p.owed).forEach(r => n.push(['warn', `${esc(r.emp.name)} 的扣项比薪水多：实发先当 0（报销照给），还有 ${rm(r.p.owed)} 没扣完，可以带去下个月，由你决定。`]));
@@ -2920,12 +2934,12 @@ const FULL_COLS = [
 ];
 // 没做满整个月：（15/31 天）；整个月的薪水单跟以前一样
 const lateText = p => p.lateMins ? `${p.lateMins} 分钟` : `${p.lateHours || 0} 小时`, earlyText = p => p.earlyMins ? `${p.earlyMins} 分钟` : `${p.earlyHours || 0} 小时`;
-const proText = p => p.pro ? `（${p.pro.days}/${p.pro.dim} 天）` : '';
+const proText = p => p.pro ? `（${p.pro.days}/${p.pro.dim} 天）` : '', basicText = p => p.pro && p.pro.work !== undefined ? `（÷ ${Calc.WORK_DAYS} × ${p.pro.work} 天）` : proText(p);
 function breakdownHTML(p){
   const li = (k, v, show = true, minus = false) => show ? `<dt>${k}</dt><dd class="${minus ? 'minus' : ''}">${minus ? '−' : ''}${fmt(v)}</dd>` : '';
   return `<div class="breakdown">
     <div><h4>收入</h4><dl>
-      ${p.hourly ? li(`时薪（${p.hours} 小时）`, p.basic) : li('底薪' + proText(p), p.basic)}
+      ${p.hourly ? li(`时薪（${p.hours} 小时）`, p.basic) : li('底薪' + basicText(p), p.basic)}
       ${li(`抽成 ${p.rate}%${proText(p)}`, p.commission, p.eligible.commission)}${li('津贴' + proText(p), p.allowance, p.eligible.allowance)}
       ${li('全勤奖', p.attendance, p.eligible.attendance)}${li(`加班 ${p.otCount} 次`, p.overtime - (p.otHoursPay || 0), p.overtime - (p.otHoursPay || 0) > 0)}${li(`加班 ${p.otHours || 0} 小时`, p.otHoursPay, p.otHoursPay > 0)}
       ${li('其他 ' + esc(p.otherAddNote), p.otherAdd, p.otherAdd !== 0)}${li(`AL/PH Encashment ${p.encashDays || 0} 天`, p.encash, p.encash > 0)}${li(`做满 7 天 ×1.5（${p.restWork || 0} 次）`, p.restPay, p.restPay > 0)}${li('报销 ' + esc(p.claimNote), p.claimAds, p.claimAds !== 0)}${li('Claim Shop ' + esc(p.claimShopNote), p.claimShop, p.claimShop !== 0)}
@@ -3042,7 +3056,7 @@ function slipHTML(emp, p){
     </tbody></table>
     <div class="two">
       <table><thead><tr><th colspan="2">收入 Earnings (RM)</th></tr></thead><tbody>
-        ${p.hourly ? line(`时薪 Hourly Wages (${p.hours} 小时 × ${fmt(p.hourlyRate)})`, p.basic) : line('底薪 Basic Salary' + proText(p), p.basic)}
+        ${p.hourly ? line(`时薪 Hourly Wages (${p.hours} 小时 × ${fmt(p.hourlyRate)})`, p.basic) : line('底薪 Basic Salary' + basicText(p), p.basic)}
         ${line(`抽成 Commission (${p.rate}%)${proText(p)}`, p.commission, p.eligible.commission)}
         ${line('津贴 Allowance' + proText(p), p.allowance, p.eligible.allowance)}
         ${line('全勤奖 Attendance', p.attendance, p.eligible.attendance)}
